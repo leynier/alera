@@ -15,6 +15,7 @@
   },
   "vars": {
     "EVENT_DELIVERY_PUMP": "false",
+    "MCP_CODE_MODE_ENABLED": "false",
     "MCP_ENABLED": "true",
     "MCP_EVENTS_ENABLED": "false",
     "MCP_RESOURCE": "https://api.alera.build/v1/mcp",

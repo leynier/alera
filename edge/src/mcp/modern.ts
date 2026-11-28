@@ -1,4 +1,5 @@
 import type { EdgeEnvironment } from '../index';
+import { CODE_MODE_INSTRUCTIONS } from './code_mode';
 import { eventsEnabled } from './events';
 import {
   isJsonObject,
@@ -73,7 +74,7 @@ export function requestEra(message: Record<string, unknown>, id: JsonRpcId, head
 }
 
 /** The `server/discover` result. `events` is advertised only while MCP Events is on. */
-export function discoverResult(env: EdgeEnvironment): Record<string, unknown> {
+export function discoverResult(env: EdgeEnvironment, codeMode = false): Record<string, unknown> {
   const capabilities: Record<string, unknown> = { tools: { listChanged: false } };
   if (eventsEnabled(env)) capabilities.events = {};
   return {
@@ -82,6 +83,6 @@ export function discoverResult(env: EdgeEnvironment): Record<string, unknown> {
     capabilities,
     serverInfo: SERVER_INFO,
     _meta: { 'io.modelcontextprotocol/serverInfo': SERVER_INFO },
-    instructions: MCP_INSTRUCTIONS,
+    instructions: codeMode ? CODE_MODE_INSTRUCTIONS : MCP_INSTRUCTIONS,
   };
 }

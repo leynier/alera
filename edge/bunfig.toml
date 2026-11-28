@@ -1,0 +1,3 @@
+[test]
+# `@cloudflare/codemode` imports `cloudflare:workers`, which only workerd provides.
+preload = ["./test/workers_shim.ts"]
