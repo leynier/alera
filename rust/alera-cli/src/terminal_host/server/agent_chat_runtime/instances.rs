@@ -34,6 +34,8 @@ pub(crate) struct CatalogCache {
     pub(crate) value: Option<Value>,
     pub(crate) checked: Option<std::time::Instant>,
     pub(crate) revision: u64,
+    /// Consecutive transient check failures by provider instance.
+    pub(crate) failures: std::collections::HashMap<String, u32>,
 }
 
 impl InstanceDirectory {

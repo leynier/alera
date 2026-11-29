@@ -15,6 +15,8 @@ const DISCOVERY_TIMEOUT: Duration = Duration::from_secs(15);
 const CACHE_TTL: Duration = Duration::from_secs(120);
 const MAX_CONCURRENT_PROBES: usize = 4;
 
+#[path = "catalog_stability.rs"]
+mod stability;
 #[cfg(test)]
 #[path = "provider_catalog_tests.rs"]
 mod tests;
@@ -88,10 +90,13 @@ async fn refresh_catalog(
         .buffered(MAX_CONCURRENT_PROBES)
         .collect()
         .await;
-        let value = json!({"providers":providers,"checkedAt":chrono::Utc::now().to_rfc3339()});
         let mut cache = instances.catalog_cache.lock().await;
         // A settings edit during a probe must not publish the old configuration.
         if cache.revision == revision {
+            let cache = &mut *cache;
+            let providers =
+                stability::stabilize(cache.value.as_ref(), providers, &mut cache.failures);
+            let value = json!({"providers":providers,"checkedAt":chrono::Utc::now().to_rfc3339()});
             cache.checked = Some(Instant::now());
             cache.value = Some(value.clone());
             return value;

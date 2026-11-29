@@ -16,6 +16,17 @@ use std::collections::BTreeMap;
 #[path = "production_antigravity_models.rs"]
 mod antigravity_models;
 use std::path::{Path, PathBuf};
+/// The launch environment for status and model checks. A mise shim for a
+/// missing tool would download it on every check, as T3 Code 5dcf69ebfa;
+/// sessions keep the plain environment, so mise still installs there.
+async fn probe_environment(
+    instance: Option<&ProviderInstanceConfig>,
+) -> Result<BTreeMap<String, String>, ProviderError> {
+    let mut environment = hydrated_environment(instance, &BTreeMap::new()).await?;
+    environment.insert("MISE_OFFLINE".into(), "1".into());
+    Ok(environment)
+}
+
 pub(super) async fn status(
     factory: &super::ProductionProviderFactory,
     provider: &str,
@@ -51,7 +62,7 @@ pub(super) async fn status(
         result.unavailable_reason = Some("Provider credentials are unavailable.".into());
         return result;
     };
-    let Ok(environment) = hydrated_environment(instance.as_ref(), &BTreeMap::new()).await else {
+    let Ok(environment) = probe_environment(instance.as_ref()).await else {
         result.available = false;
         result.unavailable_reason = Some("Provider environment is unavailable.".into());
         return result;
@@ -137,7 +148,7 @@ pub(super) async fn models(
         Ok(instance) => instance,
         Err(_) => return Some(Err("Provider credentials are unavailable.".into())),
     };
-    let environment = match hydrated_environment(instance.as_ref(), &BTreeMap::new()).await {
+    let environment = match probe_environment(instance.as_ref()).await {
         Ok(env) => env,
         Err(_) => return Some(Err("Provider environment is unavailable.".into())),
     };
