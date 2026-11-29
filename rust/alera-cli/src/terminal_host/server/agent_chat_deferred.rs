@@ -355,32 +355,6 @@ pub(super) async fn dispatch(
                 )
                 .await
         }
-        "agentChat.feedback" => {
-            let request_id = required_string(payload, "requestId")?;
-            runtime
-                .command(
-                    &required_string(payload, "chatId")?,
-                    ChatOp::Feedback {
-                        reason: optional_string(payload, "reason")?,
-                    },
-                    ctx,
-                    Some(receipt(&request_id, request_type, payload)),
-                )
-                .await
-        }
-        "agentChat.mcpSignIn" => {
-            let request_id = required_string(payload, "requestId")?;
-            runtime
-                .command(
-                    &required_string(payload, "chatId")?,
-                    ChatOp::McpSignIn {
-                        server: required_string(payload, "server")?,
-                    },
-                    ctx,
-                    Some(receipt(&request_id, request_type, payload)),
-                )
-                .await
-        }
         "agentChat.respond" => {
             let request_id = required_string(payload, "requestId")?;
             runtime
@@ -478,8 +452,7 @@ pub(super) async fn dispatch(
                 .await
         }
         _ => {
-            super::agent_chat_relationship_requests::dispatch(runtime, request_type, payload, ctx)
-                .await
+            super::agent_chat_provider_requests::dispatch(runtime, request_type, payload, ctx).await
         }
     }
 }

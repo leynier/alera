@@ -159,6 +159,12 @@ try:
             else:
                 emit({"id": request_id, "result": {
                     "threadId": "fixture-feedback-" + params["threadId"]}})
+        elif method == "mcpServerStatus/list":
+            emit({"id": request_id, "result": {"data": []}})
+        elif method == "mcpServer/oauth/login":
+            emit({"id": request_id, "result": {"authorizationUrl":
+                "https://auth.fixture.test/authorize?state=fixture&redirect_uri="
+                "http%3A%2F%2F127.0.0.1%3A4567%2Fcallback"}})
         elif method is None and request_id == 7001:
             if pending is None or message.get("result", {}).get("decision") != "accept":
                 raise RuntimeError("unexpected native approval response")

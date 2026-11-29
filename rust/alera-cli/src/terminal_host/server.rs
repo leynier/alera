@@ -50,6 +50,7 @@ mod agent_chat_attachment_reads;
 mod agent_chat_attachment_requests;
 mod agent_chat_attachment_store;
 mod agent_chat_deferred;
+mod agent_chat_provider_requests;
 pub(crate) mod agent_chat_provider_settings;
 mod agent_chat_provider_settings_requests;
 mod agent_chat_relationship_requests;
