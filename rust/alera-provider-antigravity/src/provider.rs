@@ -16,6 +16,8 @@ pub struct AntigravityProvider<T> {
     /// Where the runtime keeps this profile's sessions.
     profile_root: Option<std::path::PathBuf>,
     outcome: Option<crate::turn_outcome::OutcomeWatch>,
+    /// Sub-agents followed through their own records.
+    children: crate::child_work::ChildWork,
 }
 
 impl<T: JsonTransport> AntigravityProvider<T> {
@@ -25,7 +27,13 @@ impl<T: JsonTransport> AntigravityProvider<T> {
     ) -> Result<Self, ProviderError> {
         config.validate()?;
         let profile_root = crate::session_files::profile_root(&config);
+        let children = crate::child_work::ChildWork::new(
+            profile_root.clone(),
+            ProviderKind::Other("antigravity".into()),
+            config.instance_id.clone(),
+        );
         Ok(Self {
+            children,
             inner: AcpProvider::with_transport(transport, acp_config(&config)),
             configured_model: config.model,
             goal: Default::default(),
@@ -63,6 +71,16 @@ impl<T: JsonTransport> Provider for AntigravityProvider<T> {
 
     fn capabilities(&self) -> alera_provider_protocol::ProviderCapabilities {
         self.inner.capabilities()
+    }
+
+    /// agy runs its sub-agents as conversations of their own, read from the
+    /// profile once a session of a supported runtime (1.5+, checked at the
+    /// handshake) runs. They cannot be stopped one by one.
+    fn subagent_capabilities(&self) -> alera_provider_protocol::SubagentCapabilities {
+        alera_provider_protocol::SubagentCapabilities {
+            native_child_sessions: self.children.enabled() && self.inner.session().is_some(),
+            stop: false,
+        }
     }
 
     fn turn_input_capabilities(&self) -> Option<alera_provider_protocol::TurnInputCapabilities> {
@@ -149,6 +167,20 @@ impl<T: JsonTransport> Provider for AntigravityProvider<T> {
         self.inner.interrupt(input).await
     }
 
+    /// Stop with no turn running: `session/cancel` ends agy's detached
+    /// children, so a followed one settles as stopped.
+    async fn stop_subagent(&mut self, task_id: &str) -> Result<(), ProviderError> {
+        let Some(session) = self.inner.session().cloned() else {
+            return self.inner.stop_subagent(task_id).await;
+        };
+        let native = session.native_thread_id.as_str();
+        let Some(stopped) = self.children.stop(native, &session.thread_id, task_id) else {
+            return self.inner.stop_subagent(task_id).await;
+        };
+        self.events.extend(stopped);
+        self.inner.cancel_session_work().await
+    }
+
     async fn respond(
         &mut self,
         response: alera_provider_protocol::RuntimeResponse,
@@ -159,34 +191,78 @@ impl<T: JsonTransport> Provider for AntigravityProvider<T> {
     async fn next_event(
         &mut self,
     ) -> Result<Option<alera_provider_protocol::ProviderEvent>, ProviderError> {
-        if let Some(event) = self.events.pop_front() {
-            return Ok(Some(event));
-        }
-        let mut event = self.inner.next_event().await?;
-        if let Some(event) = event.as_mut() {
-            if event.kind == alera_provider_protocol::EventKind::TurnCompleted {
-                if let Some(watch) = self.outcome.take() {
-                    if event.turn_id.as_deref() == Some(watch.turn_id()) {
-                        watch.settle(event).await;
-                    } else {
-                        self.outcome = Some(watch);
-                    }
-                }
+        loop {
+            if let Some(event) = self.events.pop_front() {
+                return Ok(Some(event));
             }
-            if let Some(update) = self.goal.observe(event) {
-                let thread_id = event.thread_id.clone();
-                self.queue_goal(&thread_id, update);
+            match self.next_inner_event().await? {
+                Next::Event(event) => return Ok(Some(*event)),
+                Next::Again => {}
+                Next::Ended => return Ok(None),
             }
         }
-        Ok(event)
     }
 
     async fn close(&mut self) -> Result<(), ProviderError> {
+        self.children.clear();
         self.inner.close().await
     }
 }
 
 impl<T: JsonTransport> AntigravityProvider<T> {
+    /// One event of the inner provider, followed by the sub-agent events it
+    /// causes, or the sub-agent reads that came due.
+    async fn next_inner_event(&mut self) -> Result<Next, ProviderError> {
+        use alera_provider_protocol::EventKind;
+        let now = std::time::Instant::now();
+        let session = self.inner.session().cloned();
+        if let Some(session) = &session {
+            if self.children.due(now) {
+                let events = self
+                    .children
+                    .tick(&session.native_thread_id, &session.thread_id, now);
+                if !events.is_empty() {
+                    self.events.extend(events);
+                    return Ok(Next::Again);
+                }
+            }
+        }
+        self.inner.set_event_tick(self.children.next_tick(now));
+        self.inner
+            .set_detached_children_working(self.children.working());
+        let Some(mut event) = self.inner.next_event().await? else {
+            self.children.clear();
+            return Ok(Next::Ended);
+        };
+        if event.kind == EventKind::Unknown(alera_provider_acp::ACP_TICK_EVENT.into()) {
+            return Ok(Next::Again);
+        }
+        if event.kind == EventKind::TurnCompleted {
+            if let Some(watch) = self.outcome.take() {
+                if event.turn_id.as_deref() == Some(watch.turn_id()) {
+                    watch.settle(&mut event).await;
+                } else {
+                    self.outcome = Some(watch);
+                }
+            }
+        }
+        if let Some(update) = self.goal.observe(&event) {
+            let thread_id = event.thread_id.clone();
+            self.queue_goal(&thread_id, update);
+        }
+        let native = session
+            .as_ref()
+            .map(|session| session.native_thread_id.clone())
+            .unwrap_or_default();
+        let (keep, follow) = self.children.observe(&event, &native);
+        self.events.extend(follow);
+        Ok(if keep {
+            Next::Event(Box::new(event))
+        } else {
+            Next::Again
+        })
+    }
+
     fn queue_goal(&mut self, thread_id: &str, update: alera_provider_protocol::ProviderGoalUpdate) {
         self.events
             .push_back(alera_provider_protocol::ProviderEvent::new(
@@ -198,6 +274,13 @@ impl<T: JsonTransport> AntigravityProvider<T> {
                 None,
             ));
     }
+}
+
+enum Next {
+    Event(Box<alera_provider_protocol::ProviderEvent>),
+    /// Only queued events, or nothing yet.
+    Again,
+    Ended,
 }
 
 /// A runtime that is not installed reads as the named missing runtime;

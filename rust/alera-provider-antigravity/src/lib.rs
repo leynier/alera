@@ -4,6 +4,19 @@
 //! contains launch/auth policy and delegates ACP lifecycle handling to the
 //! shared runtime.
 
+mod child_events;
+mod child_records;
+#[cfg(test)]
+mod child_records_tests;
+#[cfg(test)]
+mod child_testkit;
+mod child_tools;
+mod child_transcript;
+#[cfg(test)]
+mod child_transcript_tests;
+mod child_work;
+#[cfg(test)]
+mod child_work_tests;
 mod config;
 mod goal;
 mod models;
