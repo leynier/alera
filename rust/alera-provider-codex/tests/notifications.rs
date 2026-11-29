@@ -105,6 +105,7 @@ async fn failed_mcp_startup_preserves_server_status_and_failure_details() {
         notice.payload["message"],
         "MCP server alera failed to start: boom"
     );
+    assert_eq!(notice.payload["mcpSignIn"], json!({ "server": "alera" }));
     notice.validate().unwrap();
 }
 

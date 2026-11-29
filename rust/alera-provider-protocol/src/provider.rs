@@ -86,6 +86,15 @@ pub trait Provider: Send {
         ))
     }
 
+    /// Starts the agent's own OAuth sign-in for one of its MCP servers, the
+    /// one a `runtime.warning` with `mcpSignIn` named, and returns the page
+    /// to approve it on. The agent reports how it ended as
+    /// `mcp.oauth.completed`. Only an explicit request from the person may
+    /// call it.
+    async fn start_mcp_sign_in(&mut self, _server: &str) -> Result<McpSignInStart, ProviderError> {
+        Err(ProviderError::Unsupported("MCP server sign-in".into()))
+    }
+
     /// Stops one provider-native sub-agent by the task id its task events
     /// carry, leaving the session's own turn and other sub-agents running.
     async fn stop_subagent(&mut self, _task_id: &str) -> Result<(), ProviderError> {

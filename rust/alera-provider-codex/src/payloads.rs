@@ -17,6 +17,9 @@ pub(crate) fn normalized_payload(method: &str, params: &Value) -> Result<Value, 
             "delta": delta,
         }));
     }
+    if method == "mcpServer/oauthLogin/completed" {
+        return Ok(crate::mcp_sign_in::completed_payload(params));
+    }
     if let Some(payload) = crate::image_generation::item_payload(method, params) {
         return Ok(payload);
     }

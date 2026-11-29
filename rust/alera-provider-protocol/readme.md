@@ -16,6 +16,8 @@ The required upstream MIT copyright notice is preserved in `LICENSE`.
 
 `Provider::upload_feedback(FeedbackUploadInput)` sends the native thread and the agent's logs to its vendor as a bug report and returns the vendor's `feedbackId`, as T3 Code's `uploadFeedback` does. It is outward-facing, so only an explicit request from the person may call it; adapters without it answer `Unsupported`.
 
+`Provider::start_mcp_sign_in(server)` starts the agent's own OAuth sign-in for one of its MCP servers and returns `McpSignInStart { authorization_url }` (`None` when the server needs none any more), as T3 Code's `mcpSignIn.start` does. A `runtime.warning` whose payload carries `mcpSignIn: {server}` names a server that needs one, and `mcp.oauth.completed` (`McpSignInCompleted { name, success, error? }`) reports how it ended. Codex runs `mcpServer/oauth/login` and reports `mcpServer/oauthLogin/completed`; Claude sends the `mcp_authenticate` control request and reports completion once `mcp_status` shows the server connected. Adapters without it answer `Unsupported`.
+
 `NativeHistoryCapabilities.fileCheckpointing` distinguishes the ability to enable checkpoints from an already-enabled session's `rewindFiles`. `NativeRewindFilesResult` retains optional provider-reported outcome/statistic fields; missing `canRewind` means unknown. Internal raw response preservation does not authorize projecting it into public recovery views.
 
 ## Shared Payloads

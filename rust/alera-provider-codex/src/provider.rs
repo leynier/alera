@@ -310,6 +310,13 @@ impl<T: JsonTransport> Provider for CodexProvider<T> {
         self.upload_feedback_native(input).await
     }
 
+    async fn start_mcp_sign_in(
+        &mut self,
+        server: &str,
+    ) -> Result<alera_provider_protocol::McpSignInStart, ProviderError> {
+        self.start_mcp_sign_in_native(server).await
+    }
+
     async fn interrupt(&mut self, input: InterruptInput) -> Result<(), ProviderError> {
         let session = self
             .session

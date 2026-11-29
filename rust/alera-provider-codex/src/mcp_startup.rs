@@ -5,7 +5,9 @@
 //! keyed by native thread, until the server starts.
 
 use crate::provider::CodexProvider;
-use alera_provider_protocol::{EventKind, ProviderEvent, ProviderKind, RawEvent};
+use alera_provider_protocol::{
+    mcp_sign_in_notice, EventKind, ProviderEvent, ProviderKind, RawEvent, MCP_SIGN_IN_KEY,
+};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
@@ -43,6 +45,16 @@ fn record(thread: &str, server: &str, message: Option<&str>) -> bool {
     true
 }
 
+/// T3 Code's `codexMcpStartupNeedsSignIn`: Codex names an expired sign-in,
+/// but a missing one only in text that says to run `codex mcp login`.
+fn needs_sign_in(params: &Value) -> bool {
+    params.get("failureReason").and_then(Value::as_str) == Some("reauthenticationRequired")
+        || params
+            .get("error")
+            .and_then(|error| error.as_str().or_else(|| error.get("message")?.as_str()))
+            .is_some_and(|error| error.contains("mcp login"))
+}
+
 impl<T> CodexProvider<T> {
     /// The notice for a startup status of the session's own thread that
     /// reports a failure not shown yet.
@@ -78,7 +90,10 @@ impl<T> CodexProvider<T> {
         if !record(thread, server, Some(&message)) {
             return None;
         }
-        let payload = json!({ "message": message, "detail": { "mcpServer": server } });
+        let mut payload = json!({ "message": message, "detail": { "mcpServer": server } });
+        if needs_sign_in(params) {
+            payload[MCP_SIGN_IN_KEY] = mcp_sign_in_notice(server);
+        }
         let mut event = ProviderEvent::new(
             ProviderKind::Codex,
             self.config.instance_id.clone(),
@@ -99,7 +114,19 @@ impl<T> CodexProvider<T> {
 
 #[cfg(test)]
 mod tests {
-    use super::record;
+    use super::{needs_sign_in, record};
+    use serde_json::json;
+
+    #[test]
+    fn a_failure_needs_a_sign_in_when_codex_says_so() {
+        assert!(needs_sign_in(
+            &json!({"failureReason": "reauthenticationRequired"})
+        ));
+        assert!(needs_sign_in(&json!({
+            "error": "Run `codex mcp login docs` to sign in."
+        })));
+        assert!(!needs_sign_in(&json!({"error": "spawn failed"})));
+    }
 
     #[test]
     fn a_failure_is_shown_once_until_the_server_starts() {

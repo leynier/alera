@@ -20,6 +20,7 @@ mod history;
 mod image_generation;
 mod lineage;
 mod mcp;
+mod mcp_sign_in;
 mod mcp_startup;
 mod payloads;
 mod policy;
