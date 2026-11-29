@@ -50,6 +50,9 @@ impl ChildStatus {
             _ => match state.get("stopReason").and_then(Value::as_str) {
                 Some("error") => Self::Failed,
                 Some("cancelled") => Self::Cancelled,
+                reason if crate::mapping_values::unfinished_stop_message(reason).is_some() => {
+                    Self::Failed
+                }
                 _ => Self::Completed,
             },
         }
@@ -292,7 +295,13 @@ impl NativeChildren {
             && child.call.is_some();
         child.status = status;
         if status != ChildStatus::Running {
-            child.error = text(state.pointer("/error/message")).or(child.error.take());
+            let unfinished = crate::mapping_values::unfinished_stop_message(
+                state.get("stopReason").and_then(Value::as_str),
+            )
+            .map(str::to_owned);
+            child.error = text(state.pointer("/error/message"))
+                .or(unfinished)
+                .or(child.error.take());
         }
         self.child_ended_since_turn |= ended;
         self.report(root, session).into_iter().collect()

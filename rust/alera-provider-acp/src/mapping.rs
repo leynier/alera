@@ -270,12 +270,17 @@ fn map_response(
         })
     } else {
         let result = response.result.unwrap_or(Value::Null);
-        json!({
-            "state": terminal_state(result.get("stopReason").or_else(|| result.get("stop_reason"))),
-            "stopReason": result.get("stopReason").or_else(|| result.get("stop_reason")),
+        let stop_reason = result
+            .get("stopReason")
+            .or_else(|| result.get("stop_reason"));
+        let mut payload = json!({
+            "state": terminal_state(stop_reason),
+            "stopReason": stop_reason,
             "usage": result.get("usage"),
             "result": result,
-        })
+        });
+        crate::mapping_turn::insert_unfinished_message(&mut payload, stop_reason);
+        payload
     };
     Ok(MappedIncoming {
         event: event(

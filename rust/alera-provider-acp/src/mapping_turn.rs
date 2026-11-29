@@ -2,7 +2,7 @@
 //! idle `state_update` and x.ai `turn_completed`.
 
 use crate::mapping::{event, MappedIncoming, MappingContext};
-use crate::mapping_values::{prompt_matches, terminal_state};
+use crate::mapping_values::{prompt_matches, terminal_state, unfinished_stop_message};
 use alera_provider_protocol::{EventKind, TurnStatus};
 use serde_json::{json, Value};
 
@@ -50,11 +50,7 @@ pub(crate) fn state_update(update: &Value, context: &MappingContext<'_>) -> (Eve
     if update.get("state").and_then(Value::as_str) != Some("idle") {
         return (EventKind::ThreadStateChanged, update.clone());
     }
-    let state = match update.get("stopReason").and_then(Value::as_str) {
-        Some("cancelled") | Some("interrupted") => TurnStatus::Interrupted,
-        Some("error") | Some("failed") => TurnStatus::Failed,
-        _ => TurnStatus::Completed,
-    };
+    let state = terminal_state(update.get("stopReason"));
     if context.turn_id.is_none() {
         return turnless_idle(update, state, context);
     }
@@ -67,7 +63,18 @@ pub(crate) fn state_update(update: &Value, context: &MappingContext<'_>) -> (Eve
         "usage": update.get("usage"),
     });
     insert_turn_error(&mut payload, update);
+    insert_unfinished_message(&mut payload, update.get("stopReason"));
     (EventKind::TurnCompleted, payload)
+}
+
+/// Explains a refused or limit-stopped turn that carries no error text.
+pub(crate) fn insert_unfinished_message(payload: &mut Value, stop_reason: Option<&Value>) {
+    if !payload["errorMessage"].is_null() {
+        return;
+    }
+    if let Some(message) = unfinished_stop_message(stop_reason.and_then(Value::as_str)) {
+        payload["errorMessage"] = Value::from(message);
+    }
 }
 
 /// An idle while no turn runs. An error the agent explains is shown as a
@@ -139,6 +146,7 @@ fn completion_payload(
         "result": result,
     });
     insert_turn_error(&mut payload, source);
+    insert_unfinished_message(&mut payload, stop_reason);
     if state == TurnStatus::Failed && payload["errorMessage"].is_null() {
         if let Some(text) = result.and_then(non_blank) {
             payload["errorMessage"] = Value::from(text);

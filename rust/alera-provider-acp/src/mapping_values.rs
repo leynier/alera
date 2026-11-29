@@ -130,11 +130,24 @@ pub(crate) fn is_mcp_tool_call(value: &Value) -> bool {
 }
 
 pub(crate) fn terminal_state(value: Option<&Value>) -> TurnStatus {
-    match value.and_then(Value::as_str) {
+    let reason = value.and_then(Value::as_str);
+    match reason {
         Some("cancelled") | Some("canceled") | Some("interrupted") => TurnStatus::Interrupted,
         Some("error") | Some("failed") => TurnStatus::Failed,
+        _ if unfinished_stop_message(reason).is_some() => TurnStatus::Failed,
         _ => TurnStatus::Completed,
     }
+}
+
+/// The message of a stop reason that ends a turn the agent did not finish,
+/// after T3 Code `0351dbb092`. ACP asks clients to show refusals.
+pub(crate) fn unfinished_stop_message(reason: Option<&str>) -> Option<&'static str> {
+    Some(match reason? {
+        "refusal" => "The agent refused this request. The agent's next turn won't include this message or its reply.",
+        "max_tokens" => "The agent stopped because its reply reached the output token limit.",
+        "max_turn_requests" => "The agent stopped because it reached its request limit for this turn.",
+        _ => return None,
+    })
 }
 
 /// The commands of an `available_commands_update`, which replaces the whole

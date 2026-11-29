@@ -275,3 +275,38 @@ async fn turnless_idle_errors_are_notices_unless_they_repeat_a_failed_turn() {
     let repeated = provider.next_event().await.unwrap().unwrap();
     assert_eq!(repeated.kind, EventKind::ThreadStateChanged);
 }
+
+#[tokio::test]
+async fn refused_and_limit_stopped_turns_fail_with_their_reason() {
+    for (reason, text) in [
+        ("refusal", "The agent refused this request."),
+        ("max_tokens", "output token limit"),
+        ("max_turn_requests", "request limit for this turn"),
+    ] {
+        let mut frames = open(false);
+        frames.push(json!({"jsonrpc":"2.0","id":3,"result":{"stopReason":reason}}));
+        let mut provider = started(frames, AcpFlavor::Generic).await;
+        let ended = turn(&mut provider).await;
+        assert_eq!(ended.payload["state"], "failed", "{reason} over the RPC");
+        assert!(ended.payload["errorMessage"]
+            .as_str()
+            .unwrap()
+            .contains(text));
+
+        let mut frames = open(true);
+        frames.extend([accepted(3), idle(reason)]);
+        let mut provider = started(frames, AcpFlavor::Generic).await;
+        let ended = turn(&mut provider).await;
+        assert_eq!(ended.payload["state"], "failed", "{reason} over the idle");
+        assert!(ended.payload["errorMessage"]
+            .as_str()
+            .unwrap()
+            .contains(text));
+    }
+    let mut frames = open(false);
+    frames.push(json!({"jsonrpc":"2.0","id":3,"result":{"stopReason":"end_turn"}}));
+    let mut provider = started(frames, AcpFlavor::Generic).await;
+    let ended = turn(&mut provider).await;
+    assert_eq!(ended.payload["state"], "completed");
+    assert!(ended.payload.get("errorMessage").is_none());
+}
