@@ -15,6 +15,28 @@ use super::session_turns::TurnEnd;
 use super::wire::{json, ChatItem, STREAM_OUTPUT, STREAM_REASONING, STREAM_TEXT};
 
 impl ChatSession {
+    /// Claude Code reports `init` after its SessionStart hooks ran, and a
+    /// hook may link skills into the workspace, so the `$` menu's cached list
+    /// is discovered again, as T3 Code dcaedc9800.
+    fn rescan_hook_linked_skills(&self) {
+        if self.header.provider != "claudeAgent" {
+            return;
+        }
+        let factory = self.deps.factory.clone();
+        let instance = self.deps.instances.find(&self.header.provider_instance_id);
+        let cwd = self
+            .header
+            .session
+            .cwd
+            .as_ref()
+            .map(std::path::PathBuf::from);
+        tokio::spawn(async move {
+            let _ = factory
+                .discover_skills("claudeAgent", instance.as_ref(), cwd, true)
+                .await;
+        });
+    }
+
     pub(super) async fn apply_provider_event(&mut self, event: ProviderEvent) {
         self.observe_retry(&event);
         if let Some(turn_id) = event.turn_id.as_deref() {
@@ -33,6 +55,9 @@ impl ChatSession {
                     });
                 if let Some(native) = native {
                     self.record_native_session(&native).await;
+                }
+                if event.kind == EventKind::SessionConfigured {
+                    self.rescan_hook_linked_skills();
                 }
             }
             EventKind::SessionExited => {

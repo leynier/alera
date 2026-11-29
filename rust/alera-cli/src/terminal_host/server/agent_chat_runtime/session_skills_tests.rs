@@ -151,3 +151,27 @@ async fn an_unselected_draft_has_no_skills_yet() {
     runtime.shutdown().await;
     harness.finish().await;
 }
+
+#[tokio::test]
+async fn claude_init_rediscovers_skills_a_session_start_hook_linked() {
+    let (harness, runtime, factory) = fixture().await;
+    let chat = create(&runtime, None).await;
+    configure(&runtime, &chat, "claudeAgent").await;
+    send(&runtime, &chat, "first", "Hello").await;
+    let control = provider_control(&factory, &chat).await;
+    control.wait_turns(1).await;
+    let before = factory.recorded.skill_discoveries.lock().unwrap().len();
+    control.event(EventKind::SessionConfigured, 1, json!({"config": {}}));
+    wait_until(|| {
+        let discoveries = factory.recorded.skill_discoveries.lock().unwrap();
+        discoveries.len() > before
+            && discoveries[before..]
+                .iter()
+                .any(|(provider, cwd, refresh)| {
+                    provider == "claudeAgent" && cwd.is_some() && *refresh
+                })
+    })
+    .await;
+    runtime.shutdown().await;
+    harness.finish().await;
+}
