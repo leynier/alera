@@ -42,6 +42,7 @@ final class AgentChatLiveWork {
     required this.lastActionFailed,
     required this.narration,
     required this.compaction,
+    required this.waitingOnSubagents,
   });
 
   factory AgentChatLiveWork._from(List<AgentChatActivityRow> activity) {
@@ -103,9 +104,16 @@ final class AgentChatLiveWork {
         reasoning != null &&
         (compaction != null || reasoningText.trim() != (snippet ?? ''));
     final earlier = actions.length - (current == null ? 0 : 1);
+    final waiting = _runningSubagentsAtTail(activity);
+    // One sub-agent the agent is still starting keeps its own label; once it
+    // runs on its own, or several do, the agent is only waiting on them.
+    final waitingLabel =
+        waiting > 1 || (waiting == 1 && !(current?.item.isInProgress ?? false));
     return AgentChatLiveWork._(
       label: compaction != null
           ? 'Compacting'
+          : waitingLabel
+          ? agentChatWaitingOnSubagentsLabel(waiting)
           : switch (current) {
               null => 'Thinking',
               final AgentChatWorkedAction action
@@ -120,7 +128,19 @@ final class AgentChatLiveWork {
       lastActionFailed: lastFailed,
       narration: List<AgentChatItem>.unmodifiable(narration),
       compaction: compaction,
+      waitingOnSubagents: waiting,
     );
+  }
+
+  /// Running sub-agents the segment's work ends on, with nothing the agent
+  /// did after starting them.
+  static int _runningSubagentsAtTail(List<AgentChatActivityRow> activity) {
+    var running = 0;
+    for (final row in activity.reversed) {
+      if (row is! AgentChatSubagentRow) break;
+      if (row.streaming) running += 1;
+    }
+    return running;
   }
 
   /// "Running make test", "Reading main.dart", or "Thinking" when there is
@@ -151,6 +171,10 @@ final class AgentChatLiveWork {
   /// row is the compaction, timed from when it started.
   final AgentChatItem? compaction;
 
+  /// Sub-agents still running at the tail of the work; the live row reads
+  /// "Waiting on 2 sub-agents" instead of "Thinking" while they run.
+  final int waitingOnSubagents;
+
   bool get compacting => compaction != null;
 
   /// When the running compaction started; the live row times it from here.
@@ -163,6 +187,10 @@ final class AgentChatLiveWork {
     final count => '$count earlier actions',
   };
 }
+
+/// "Waiting on a sub-agent" or "Waiting on 3 sub-agents".
+String agentChatWaitingOnSubagentsLabel(int count) =>
+    count == 1 ? 'Waiting on a sub-agent' : 'Waiting on $count sub-agents';
 
 List<AgentChatFileChange> _changedFiles(List<AgentChatItem> items) {
   final byPath = <String, AgentChatFileChange>{};

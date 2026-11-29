@@ -103,6 +103,17 @@ final class AgentChatTurnSegment {
       ? AgentChatLiveWork._from(activity)
       : null;
 
+  /// Whether a running segment ends on a reply the agent is still writing.
+  /// The streaming reply already shows the agent at work, so the live row
+  /// drops its "Thinking" status and keeps only the way to earlier work.
+  bool get replyStreaming {
+    if (!live) return false;
+    final last = answers.lastOrNull;
+    return last != null &&
+        last.type == AgentChatItemType.assistantMessage &&
+        last.isInProgress;
+  }
+
   /// Whether the work rows start folded. A running segment folds them into
   /// its live row; a succeeded one folds them unless there is only one; the
   /// last segment of a failed, stopped or cancelled turn keeps them open so

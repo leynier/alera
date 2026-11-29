@@ -175,6 +175,7 @@ class _AgentChatTurnViewState extends State<AgentChatTurnView> {
           key: ValueKey<String>('agent-chat-live-${section.turnId}'),
           live: live,
           onShowEarlier: onToggle,
+          replyStreaming: segment.replyStreaming,
         ),
       ],
       for (final answer in segment.answers)

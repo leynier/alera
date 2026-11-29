@@ -129,6 +129,18 @@ void main() {
     expect(find.text('2 earlier actions'), findsOneWidget);
   });
 
+  testWidgets('a streaming reply drops the Thinking status', (tester) async {
+    final section = _section(<Map<String, Object?>>[
+      _item('u1', 'user_message', text: 'Go'),
+      _command('c1'),
+      _command('c2', status: 'failed'),
+      _item('a1', 'assistant_message', text: 'Writing', status: 'inProgress'),
+    ], running: true);
+    await _pump(tester, section);
+    expect(find.text('Thinking'), findsNothing);
+    expect(find.text('2 earlier actions'), findsOneWidget);
+  });
+
   for (final (status, label) in <(String, String)>[
     ('failed', 'Failed after 3s'),
     ('interrupted', 'Stopped after 3s'),

@@ -179,10 +179,13 @@ class const AgentChatTurnSegmentHeader({
 
 /// What a running turn shows of its work: the current action, the first
 /// sentence of the latest reasoning, and a way to the earlier actions.
+/// While [replyStreaming] the reply below already shows the agent at work,
+/// so only the way to the earlier actions stays.
 class const AgentChatLiveWorkRow({
   super.key,
   required final AgentChatLiveWork live,
   required final VoidCallback? onShowEarlier,
+  final bool replyStreaming = false,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -191,47 +194,51 @@ class const AgentChatLiveWorkRow({
       color: AleraTokens.foregroundMuted,
     );
     final current = live.current;
-    final reasoning = live.reasoning;
+    final reasoning = replyStreaming ? null : live.reasoning;
     final onShowEarlier = this.onShowEarlier;
+    if (replyStreaming && onShowEarlier == null) return const SizedBox.shrink();
     return Semantics(
       container: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AleraTokens.space6,
-              vertical: AleraTokens.space4,
+          if (!replyStreaming)
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AleraTokens.space6,
+                vertical: AleraTokens.space4,
+              ),
+              child: Row(
+                children: <Widget>[
+                  Icon(
+                    live.compacting
+                        ? AleraIcons.contextCompact
+                        : current == null
+                        ? AleraIcons.ai
+                        : agentChatWorkedActionIcon(current.kind),
+                    size: AleraTokens.iconMd,
+                    color: AleraTokens.foregroundMuted,
+                  ),
+                  const SizedBox(width: AleraTokens.space8),
+                  Flexible(
+                    child: live.compacting
+                        ? AgentChatCompactingText(
+                            key: const ValueKey<String>(
+                              'agent-chat-compacting',
+                            ),
+                            since: live.compactingSince,
+                            style: style,
+                          )
+                        : AleraShimmerText(
+                            text: live.label,
+                            style: style,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                  ),
+                ],
+              ),
             ),
-            child: Row(
-              children: <Widget>[
-                Icon(
-                  live.compacting
-                      ? AleraIcons.contextCompact
-                      : current == null
-                      ? AleraIcons.ai
-                      : agentChatWorkedActionIcon(current.kind),
-                  size: AleraTokens.iconMd,
-                  color: AleraTokens.foregroundMuted,
-                ),
-                const SizedBox(width: AleraTokens.space8),
-                Flexible(
-                  child: live.compacting
-                      ? AgentChatCompactingText(
-                          key: const ValueKey<String>('agent-chat-compacting'),
-                          since: live.compactingSince,
-                          style: style,
-                        )
-                      : AleraShimmerText(
-                          text: live.label,
-                          style: style,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                ),
-              ],
-            ),
-          ),
           if (reasoning != null)
             Padding(
               padding: const EdgeInsets.only(
