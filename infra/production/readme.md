@@ -2,13 +2,13 @@
 
 This OpenTofu root creates Alera's Google Cloud and Cloudflare production resources: required APIs, Artifact Registry, the Cloud Run service, its least-privilege service account, Secret Manager containers, an Ed25519 Cloud KMS signing key, Firebase Android and Apple app registrations, and the proxied `api.alera.build` DNS record.
 
-Neon remains an external free-tier service by design. `neon_project_id` records the selected project, while the database connection URL is added directly to Google Secret Manager. OpenTofu never queries or stores the Neon role password.
+Supabase Postgres remains an external free-tier service by design. `supabase_project_ref` records the selected project, while the database connection URL is added directly to Google Secret Manager. OpenTofu never queries or stores the database password.
 
 ## Prerequisites
 
 - An existing Google Cloud project with billing enabled.
 - An existing versioned Google Cloud Storage bucket for OpenTofu state.
-- An existing Neon project in a United States region.
+- An existing Supabase project in a United States region.
 - A Cloudflare API token provided through `CLOUDFLARE_API_TOKEN`.
 - Google Application Default Credentials with permission to manage the declared resources.
 - Google desktop OAuth and GitHub OAuth App registrations.
@@ -66,4 +66,4 @@ Use the app ids in `tofu output` to download `google-services.json` and `GoogleS
 
 ## State And Secret Boundary
 
-The remote state contains resource identifiers, the OAuth client ids, the selected Neon project id, public signing-key material, and the Cloud Run origin URL. It does not contain the Neon database URL, OAuth client secrets, edge tokens, tombstone pepper, Worker secrets, or service-account private keys. Restrict access to the state bucket even though those secret values are excluded.
+The remote state contains resource identifiers, the OAuth client ids, the selected Supabase project reference, public signing-key material, and the Cloud Run origin URL. It does not contain the database URL, OAuth client secrets, edge tokens, tombstone pepper, Worker secrets, or service-account private keys. Restrict access to the state bucket even though those secret values are excluded.

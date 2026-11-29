@@ -13,7 +13,7 @@ Desktop And Runtime                  Mobile
         |                               |
         | OAuth + runtime events        | enrollment + FCM token
         v                               v
-Cloudflare Worker -> Cloud Run API -> Neon Postgres
+Cloudflare Worker -> Cloud Run API -> Supabase Postgres
                           |
                           +-> Cloud KMS signs Alera access tokens
                           |
@@ -23,7 +23,7 @@ Cloudflare Worker -> Cloud Run API -> Neon Postgres
 - `cloud/` is a separate Rust workspace and Axum service. It owns identities, Alera access and refresh tokens, account limits, runtime and mobile enrollment, push subscriptions, quotas, account deletion, and FCM delivery.
 - `edge/` is a narrow Cloudflare Worker. It admits the public API paths, limits mutating bursts, removes cookies, overwrites the private origin header, and proxies bytes. It does not understand the runtime-host protocol.
 - `infra/production/` is the OpenTofu root for Cloud Run, KMS, Firebase app registrations, Secret Manager containers, Artifact Registry, and Cloudflare DNS.
-- Neon Postgres is the portable system of record. Its credential is injected through Secret Manager and never read by OpenTofu.
+- Supabase Postgres is the portable system of record. Its credential is injected through Secret Manager and never read by OpenTofu.
 
 ## Architectural Invariants
 

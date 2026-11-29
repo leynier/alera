@@ -10,7 +10,7 @@ Desktop runtime
   -> api.alera.build
   -> Cloudflare Worker
   -> Cloud Run
-  -> Neon Postgres
+  -> Supabase Postgres
   -> Firebase Cloud Messaging
   -> Android or iOS app
 ```
@@ -37,7 +37,7 @@ Create or confirm access to the following accounts before starting.
 | Google Cloud | Yes | Cloud Run, Artifact Registry, Cloud KMS, Secret Manager, Firebase, and remote OpenTofu state |
 | Google OAuth | Yes | Google identity provider for desktop sign-in |
 | GitHub | Yes | GitHub OAuth App for desktop sign-in |
-| Neon | Yes | Production Postgres database |
+| Supabase | Yes | Production Postgres database |
 | Cloudflare | Yes | `alera.build` DNS zone and API Worker |
 | Vercel or current landing host | Yes | Public privacy, terms, deletion, and sign-in success pages |
 | Monitored email provider | Yes | `privacy@alera.build` privacy, deletion, restriction, and abuse requests |
@@ -198,20 +198,22 @@ Generate a client secret and record:
 
 GitHub access tokens are used once to resolve the numeric user id and verified primary email, then discarded.
 
-## Neon Postgres
+## Supabase Postgres
 
-Create a Neon project on the Free plan in a United States region.
+Create a Supabase project on the Free plan in a United States region, and enable SSL enforcement in its database settings.
 
-Create or identify the production database and obtain:
+Obtain:
 
-- Neon project id
-- Production Postgres connection URL
+- Supabase project reference
+- The **session pooler** connection URL (`postgresql://postgres.<ref>:<password>@<region>.pooler.supabase.com:5432/postgres`) with `?sslmode=require`
 
-The connection URL must require TLS. Store the complete URL only in the `alera-database-url` Secret Manager secret. OpenTofu records the Neon project id but never reads or stores the database password.
+Use the session pooler, not the transaction pooler (port 6543): the backend holds session advisory locks during startup migrations and uses prepared statements, which a transaction pooler can route to different server connections. The direct connection is IPv6-only on the Free plan, which Cloud Run does not reach by default. Each Cloud Run instance opens up to 10 connections, so keep the project's connection pool size above the instance limit times that number, plus headroom for a rollout.
+
+Store the complete URL only in the `alera-database-url` Secret Manager secret. OpenTofu records the Supabase project reference but never reads or stores the database password.
 
 Do not use the local Docker Compose credentials in production.
 
-The backend runs embedded SQLx migrations before accepting traffic. Check Neon retention and branch restore options before any destructive schema change.
+The backend runs embedded SQLx migrations before accepting traffic. The Free plan has no automated backups, so take a `pg_dump` of the `public` schema before any destructive schema change.
 
 ## Cloudflare Zone And Tokens
 
@@ -260,7 +262,7 @@ cloudflare_zone_id     = "replace-with-zone-id"
 api_hostname           = "api.alera.build"
 google_oauth_client_id = "replace-with-google-client-id"
 github_oauth_client_id = "replace-with-github-client-id"
-neon_project_id        = "replace-with-neon-project-id"
+supabase_project_ref   = "replace-with-supabase-project-ref"
 signing_key_id         = "alera-production-v1"
 kms_key_version        = "1"
 kms_public_key_b64url  = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
@@ -306,7 +308,7 @@ OpenTofu creates eight secret containers. Five require initial values, and a web
 
 | Secret | Value |
 | --- | --- |
-| `alera-database-url` | Neon production Postgres URL |
+| `alera-database-url` | Supabase session pooler URL for production Postgres |
 | `alera-edge-origin-token` | Independent high-entropy random origin token |
 | `alera-github-oauth-client-secret` | GitHub OAuth App client secret |
 | `alera-google-oauth-client-secret` | Google desktop OAuth client secret |
@@ -484,9 +486,9 @@ The `.p8` APNs key is private material. Store it in the Apple and Firebase conso
 
 ## Cost And Availability Guardrails
 
-The initial deployment is deliberately cost-minimized: Cloud Run scales from zero to at most two instances, Neon and the Cloudflare Worker use their free plans, Firebase Cloud Messaging has no per-message charge, and there is no durable queue, continuously running cleanup scheduler, staging environment, or second production region.
+The initial deployment is deliberately cost-minimized: Cloud Run scales from zero to at most two instances, Supabase and the Cloudflare Worker use their free plans, Firebase Cloud Messaging has no per-message charge, and there is no durable queue, continuously running cleanup scheduler, staging environment, or second production region.
 
-Billing must still remain enabled for Google Cloud. Configure budget alerts and periodically review Cloud Run, Artifact Registry, KMS, Secret Manager, Cloudflare, and Neon usage.
+Billing must still remain enabled for Google Cloud. Configure budget alerts and periodically review Cloud Run, Artifact Registry, KMS, Secret Manager, Cloudflare, and Supabase usage.
 
 This is a best-effort preview with no SLA. Cold starts and provider outages may delay or drop a notification.
 
@@ -494,7 +496,7 @@ This is a best-effort preview with no SLA. Cold starts and provider outages may 
 
 - [ ] Legal pages are live, `privacy@alera.build` is monitored, and Google owns the verified domain.
 - [ ] Google Cloud billing, budget alerts, and the versioned GCS state bucket are configured.
-- [ ] Google Desktop OAuth, GitHub OAuth App, Neon Postgres, and scoped Cloudflare tokens are configured.
+- [ ] Google Desktop OAuth, GitHub OAuth App, Supabase Postgres, and scoped Cloudflare tokens are configured.
 - [ ] OpenTofu bootstrap completed.
 - [ ] KMS public key and all five initial Secret Manager values are configured.
 - [ ] The digest-pinned Cloud Run image and complete OpenTofu apply succeeded.
