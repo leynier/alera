@@ -13,7 +13,11 @@
     "test": "bun test",
     "test:integration": "node tool/relay_integration.mjs 20",
     "test:adversarial": "node tool/relay_integration.mjs 20 faults",
-    "test:soak": "node tool/relay_integration.mjs 3600"
+    "test:soak": "node tool/relay_integration.mjs 3600",
+    "pilot:code-mode": "node tool/code_mode_pilot.mjs"
+  },
+  "dependencies": {
+    "@cloudflare/codemode": "0.5.6"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20260728.1",

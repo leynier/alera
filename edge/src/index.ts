@@ -25,6 +25,10 @@ export interface EdgeEnvironment {
   /** When "true", the cron trigger asks the origin to deliver due webhooks. */
   EVENT_DELIVERY_PUMP?: string;
   MCP_LIMITER?: RateLimitBinding;
+  /** Code Mode pilot (`search` + `execute`). Off unless "true" and MCP_CODE_LOADER is bound. */
+  MCP_CODE_MODE_ENABLED?: string;
+  /** Worker Loader binding that runs Code Mode sandboxes. */
+  MCP_CODE_LOADER?: WorkerLoader;
   OAUTH_LIMITER?: RateLimitBinding;
   OAUTH_REGISTRATION_LIMITER?: RateLimitBinding;
   BROWSER_LIMITER?: RateLimitBinding;

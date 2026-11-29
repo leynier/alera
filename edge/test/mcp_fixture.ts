@@ -54,7 +54,10 @@ export interface McpHarness {
   waited: Promise<unknown>[];
   limiterKeys: string[];
   burstCalls: number;
-  send(body: unknown, init?: { token?: string | null; headers?: Record<string, string> }): Promise<Response>;
+  send(
+    body: unknown,
+    init?: { token?: string | null; headers?: Record<string, string>; url?: string },
+  ): Promise<Response>;
   rpc(method: string, params?: unknown, token?: string): Promise<Record<string, any>>;
 }
 
@@ -118,7 +121,7 @@ export async function mcpHarness(
       const bearer = init.token === undefined ? token : init.token;
       if (bearer) headers.set('authorization', `Bearer ${bearer}`);
       return handleRequest(
-        new Request(MCP_URL, {
+        new Request(init.url ?? MCP_URL, {
           method: 'POST',
           headers,
           body: typeof body === 'string' ? body : JSON.stringify(body),
@@ -170,7 +173,7 @@ export async function mcpHarness(
             expect(request.url).toBe('https://relay.internal/mcp/call');
             const body = (await request.json()) as Record<string, unknown>;
             harness.relayCalls.push({ runtimeId: (id as unknown as { name: string }).name, body });
-            return json((options.relay ?? okRelay)(body));
+            return json(await (options.relay ?? okRelay)(body));
           },
         }) as unknown as DurableObjectStub,
     },

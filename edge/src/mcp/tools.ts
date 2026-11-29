@@ -67,12 +67,12 @@ function bundledCatalog(): Map<string, CatalogTool> {
 
 export const RUNTIME_TOOLS = bundledCatalog();
 
-function withRuntimeArgument(schema: Record<string, unknown>): Record<string, unknown> {
+export function withRuntimeArgument(schema: Record<string, unknown>): Record<string, unknown> {
   const properties = isJsonObject(schema.properties) ? schema.properties : {};
   return { ...schema, type: 'object', properties: { ...properties, runtime: RUNTIME_ARGUMENT } };
 }
 
-const LIST_RUNTIMES_DEFINITION = {
+export const LIST_RUNTIMES_DEFINITION = {
   name: LIST_RUNTIMES_TOOL,
   title: 'List Runtimes',
   description: withSkillsReminder(

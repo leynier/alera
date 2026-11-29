@@ -36,7 +36,7 @@ export type JsonRpcId = string | number;
 export const CORS_HEADERS: Record<string, string> = {
   'access-control-allow-origin': '*',
   'access-control-allow-headers':
-    'authorization, content-type, mcp-protocol-version, mcp-session-id, mcp-method, mcp-name',
+    'authorization, content-type, mcp-protocol-version, mcp-session-id, mcp-method, mcp-name, alera-mcp-mode',
   'access-control-expose-headers': 'www-authenticate, mcp-session-id',
   'access-control-max-age': '86400',
 };

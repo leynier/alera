@@ -21,6 +21,7 @@ import {
   negotiateProtocolVersion,
   type JsonRpcId,
 } from './protocol';
+import { callCodeModeTool, CODE_MODE_INSTRUCTIONS, CODE_MODE_TOOL_DEFINITIONS, codeModeRequested } from './code_mode';
 import { eventsEnabled, listEvents, subscribeEvent, unsubscribeEvent, type EventOutcome } from './events';
 import { discoverResult, requestEra, type RequestEra } from './modern';
 import { callTool, type GatewayContext } from './tool_call';
@@ -113,12 +114,20 @@ function eventResponse(id: JsonRpcId, outcome: EventOutcome, era: RequestEra, pu
   return jsonRpcResult(id, era.modern ? { resultType: 'complete', ...outcome.result } : outcome.result);
 }
 
+/** Per-request mode: the standard tool list, or the Code Mode pilot. */
+interface ServeMode {
+  codeMode: boolean;
+  /** Charges the per-token MCP limiter once more, for a call nested in `execute`. */
+  limit(): Promise<boolean>;
+}
+
 async function dispatch(
   message: Record<string, unknown>,
   id: JsonRpcId,
   access: McpAccess,
   gateway: GatewayContext,
   era: RequestEra,
+  mode: ServeMode,
 ): Promise<Response> {
   const params = message.params === undefined ? {} : message.params;
   if (!isJsonObject(params)) return jsonRpcError(id, JSON_RPC_INVALID_PARAMS, 'Params must be an object.');
@@ -132,16 +141,18 @@ async function dispatch(
         protocolVersion: negotiateProtocolVersion(params.protocolVersion),
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'alera', title: 'Alera', version: MCP_SERVER_VERSION },
-        instructions: MCP_INSTRUCTIONS,
+        instructions: mode.codeMode ? CODE_MODE_INSTRUCTIONS : MCP_INSTRUCTIONS,
       });
     case 'server/discover':
-      return jsonRpcResult(id, discoverResult(gateway.env));
+      return jsonRpcResult(id, discoverResult(gateway.env, mode.codeMode));
     case 'ping':
       return respond({});
     case 'tools/list':
-      return respond({ tools: listedTools() });
+      return respond({ tools: mode.codeMode ? CODE_MODE_TOOL_DEFINITIONS : listedTools() });
     case 'tools/call': {
-      const outcome = await callTool(gateway, access, params);
+      const outcome = mode.codeMode
+        ? await callCodeModeTool({ gateway, access, limit: mode.limit }, params)
+        : await callTool(gateway, access, params);
       if (outcome.kind === 'unauthorized') return unauthorized(gateway.publicUrl, true);
       if (outcome.kind === 'invalid') return jsonRpcError(id, JSON_RPC_INVALID_PARAMS, outcome.message);
       return respond(outcome.result);
@@ -180,13 +191,13 @@ export async function handleMcpRequest(request: Request, context: McpRequestCont
   }
   const token = mcpBearerToken(request);
   if (!token) return unauthorized(publicUrl, false);
-  if (env.MCP_LIMITER) {
-    const { success } = await env.MCP_LIMITER.limit({ key: `mcp:${await tokenHash(token)}` });
-    if (!success) {
-      return jsonRpcError(null, JSON_RPC_SERVER_ERROR, 'Too many requests. Try again shortly.', 429, {
-        'retry-after': '60',
-      });
-    }
+  const limiterKey = `mcp:${await tokenHash(token)}`;
+  const limit = async (): Promise<boolean> =>
+    env.MCP_LIMITER ? (await env.MCP_LIMITER.limit({ key: limiterKey })).success : true;
+  if (!(await limit())) {
+    return jsonRpcError(null, JSON_RPC_SERVER_ERROR, 'Too many requests. Try again shortly.', 429, {
+      'retry-after': '60',
+    });
   }
   let access: McpAccess | null;
   try {
@@ -234,5 +245,5 @@ export async function handleMcpRequest(request: Request, context: McpRequestCont
     signal: request.signal,
     waitUntil: context.waitUntil,
   };
-  return dispatch(message, message.id, access, gateway, era);
+  return dispatch(message, message.id, access, gateway, era, { codeMode: codeModeRequested(request, env), limit });
 }

@@ -127,6 +127,19 @@ The audit row (`mcp_calls`) is written before the runtime is contacted. A missin
 - Calls are limited per token by the `MCP_LIMITER` binding.
 - `tools/call` asks the cloud for a call grant, then calls the runtime's Durable Object at `/mcp/call` with `{ callId, grant, tool, arguments, timeoutMs }`. The object answers `{ ok: true, result }` or `{ ok: false, code, message }`. The edge records the outcome with `waitUntil`.
 
+### Code Mode Pilot
+
+Code Mode is an opt-in alternative tool surface on the same `/v1/mcp` endpoint, built on `@cloudflare/codemode`. Production allows it (`wrangler.jsonc` sets `MCP_CODE_MODE_ENABLED=true` and binds `MCP_CODE_LOADER`), but each client still has to ask for it; every other client keeps the standard tools.
+
+- A request is served in Code Mode only when the Worker has `MCP_CODE_MODE_ENABLED=true`, a `worker_loaders` binding named `MCP_CODE_LOADER` exists, and the client sends `Alera-MCP-Mode: code` or calls `/v1/mcp?mode=code`. Otherwise the request is answered exactly as above, including when a client asks for Code Mode while it is off. The URL, the OAuth resource, and the token audience do not change.
+- `tools/list` returns two tools, and `initialize` and `server/discover` return Code Mode instructions:
+  - `search { query, limit? }` (read-only, answered by the edge): ranks `list_runtimes`, `list_skills`, `read_skill`, and the catalog tools by keyword and returns TypeScript declarations of the best matches (default 5, at most 25) as `alera.<name>(input)`, each tagged `[read]`, `[execute]`, or `[admin]`, followed by the names of up to 12 further matches. An exact tool name returns only that tool.
+  - `execute { code }`: runs a JavaScript async arrow function of at most 64 KiB in a fresh Worker Loader sandbox with `globalOutbound: null` and no bindings, so `fetch()` and `connect()` throw and no token or origin credential is reachable. Each `alera.<name>(input)` call goes through the same path as `tools/call`: the scope check, the call grant, the audit outcome, and the runtime's MCP Control level. It resolves to the tool's `structuredContent` (else its parsed text) and throws an `Error` carrying the tool error text. Unknown names throw `Tool "<name>" not found`.
+- Limits per execution: 25 tool calls, 4 at a time, and 55 seconds. Each nested call is also charged to the token's `MCP_LIMITER` key. The return value comes back as text, structurally truncated to about 6,000 tokens, followed by `console` output; an uncaught error returns `isError` with `error: <message>`. When the cloud rejects the token during a nested call, the whole request answers `401` with `WWW-Authenticate`.
+- Standard tool names sent to `tools/call` in Code Mode fail with `-32602` and point to `execute`.
+- `bun run pilot:code-mode` (from `edge/`) runs the handler in workerd with a real Worker Loader binding and local fixtures, checks the sandbox boundary, and prints the context size of both modes for two representative tasks.
+- The Worker Loader binding needs a Workers Paid account with Dynamic Workers (open beta), which the production account has. Every `execute` loads a new Dynamic Worker, billed per unique Dynamic Worker beyond the plan's monthly allowance. Setting `MCP_CODE_MODE_ENABLED` to `false` turns Code Mode off without removing the binding.
+
 ## Runtime Link Frames
 
 MCP traffic shares the runtime's existing relay WebSocket. A frame uses the normal relay wire layout (two-byte client id length, client id, payload) with the reserved client id `~mcp` and a UTF-8 JSON payload. Mobile client ids may not start with `~`.
