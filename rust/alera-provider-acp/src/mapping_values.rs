@@ -138,6 +138,25 @@ pub(crate) fn unfinished_stop_message(reason: Option<&str>) -> Option<&'static s
     })
 }
 
+/// A compaction's item: its status ends the item, so a failed compaction
+/// shows as failed (T3 Code `ac7c7f66d9`).
+pub(crate) fn compaction(update: &Value) -> (EventKind, Value) {
+    let status = match update.get("status").and_then(Value::as_str) {
+        Some("completed") => Some(ItemStatus::Completed),
+        Some("failed" | "cancelled" | "canceled") => Some(ItemStatus::Failed),
+        Some(_) => Some(ItemStatus::InProgress),
+        None => None,
+    };
+    let kind = match status {
+        Some(ItemStatus::Completed | ItemStatus::Failed) => EventKind::ItemCompleted,
+        _ => EventKind::ItemUpdated,
+    };
+    (
+        kind,
+        json!({"itemType":"context_compaction","status":status,"data":update}),
+    )
+}
+
 /// The commands of an `available_commands_update`, which replaces the whole
 /// list each time it arrives.
 pub(crate) fn available_commands(update: &Value) -> ProviderSlashCommandsUpdate {
@@ -237,5 +256,18 @@ mod tool_status_tests {
             tool_event_kind("tool_call", &json!({"status":"declined"})),
             EventKind::ItemCompleted
         );
+    }
+
+    #[test]
+    fn compactions_end_on_their_status() {
+        let (kind, payload) = super::compaction(&json!({"compactionId":"c","status":"failed"}));
+        assert_eq!(kind, EventKind::ItemCompleted);
+        assert_eq!(payload["status"], json!(ItemStatus::Failed));
+        let (kind, _) = super::compaction(&json!({"compactionId":"c","status":"in_progress"}));
+        assert_eq!(kind, EventKind::ItemUpdated);
+        let (kind, payload) =
+            super::compaction(&json!({"sessionUpdate":"compaction_summary_chunk"}));
+        assert_eq!(kind, EventKind::ItemUpdated);
+        assert!(payload["status"].is_null());
     }
 }

@@ -198,11 +198,10 @@ fn map_notification(
                 None,
             ),
         },
-        "compaction_update" | "compaction_summary_chunk" => (
-            EventKind::ItemUpdated,
-            json!({"itemType":"context_compaction","data":update}),
-            None,
-        ),
+        "compaction_update" | "compaction_summary_chunk" => {
+            let (kind, payload) = crate::mapping_values::compaction(&update);
+            (kind, payload, compaction_item_id(&update))
+        }
         _ => (
             EventKind::Unknown(format!("acp.session-update.{name}")),
             update.clone(),
@@ -369,6 +368,11 @@ fn map_request(
             raw: request.raw,
         }),
     })
+}
+
+/// The item of an ACP compaction, after T3 Code's `acp-compaction:<id>`.
+fn compaction_item_id(update: &Value) -> Option<String> {
+    string(update.get("compactionId")).map(|id| format!("acp-compaction:{id}"))
 }
 
 pub(crate) fn event(
