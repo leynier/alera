@@ -150,6 +150,8 @@ try:
             if pending is not None:
                 complete(*pending, status="interrupted")
                 pending = None
+        elif method == "thread/name/set":
+            emit({"id": request_id, "result": {}})
         elif method == "feedback/upload":
             if params.get("reason") == "fail":
                 emit({"id": request_id, "error": {
