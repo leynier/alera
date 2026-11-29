@@ -19,7 +19,7 @@ pub struct ChatScheduleArgs {
 #[derive(Debug, Subcommand)]
 pub enum ChatScheduleAction {
     /// Create a scheduled task, or update one with --id.
-    Save(ChatScheduleSave),
+    Save(Box<ChatScheduleSave>),
     /// List scheduled tasks of the chat's project.
     List(ChatScheduleList),
     /// Move a scheduled task to the automation trash.
@@ -37,13 +37,17 @@ pub struct ChatScheduleSave {
     pub prompt: Option<String>,
     #[arg(long)]
     pub title: Option<String>,
-    /// The schedule as JSON: {"type":"interval","everyMs":N} or
-    /// {"type":"fixed_time","timeOfDay":"HH:MM","weekdays":[0-6],"timezone":"Area/City"}.
-    #[arg(long, conflicts_with_all = ["every_ms", "time_of_day"])]
+    /// The schedule as JSON: {"type":"interval","everyMs":N},
+    /// {"type":"fixed_time","timeOfDay":"HH:MM","weekdays":[0-6],"timezone":"Area/City"}
+    /// or {"type":"once","runAt":"2026-12-01T09:00:00-05:00"}.
+    #[arg(long, conflicts_with_all = ["every_ms", "time_of_day", "run_at"])]
     pub schedule: Option<String>,
     /// Repeat every N milliseconds (at least 60000).
-    #[arg(long = "every-ms", conflicts_with = "time_of_day")]
+    #[arg(long = "every-ms", conflicts_with_all = ["time_of_day", "run_at"])]
     pub every_ms: Option<u64>,
+    /// Run once at an ISO date and time with an offset.
+    #[arg(long = "run-at", conflicts_with = "time_of_day")]
+    pub run_at: Option<String>,
     /// Run at HH:MM local time.
     #[arg(long = "time-of-day")]
     pub time_of_day: Option<String>,
@@ -96,6 +100,9 @@ pub(crate) fn save_payload(args: ChatScheduleSave) -> Result<Value> {
                 .map_err(|error| anyhow::anyhow!("--schedule must be a JSON object: {error}"))?,
         ),
         (None, Some(every_ms), _) => Some(json!({"type": "interval", "everyMs": every_ms})),
+        (None, None, None) if args.run_at.is_some() => {
+            Some(json!({"type": "once", "runAt": args.run_at}))
+        }
         (None, None, Some(time_of_day)) => {
             let mut schedule = json!({"type": "fixed_time", "timeOfDay": time_of_day});
             if !args.weekdays.is_empty() {
@@ -143,7 +150,7 @@ fn task_payload(task: ChatScheduleTask) -> Value {
 
 pub(crate) async fn run(runtime: &RuntimeDirArgs, args: ChatScheduleArgs) -> Result<Value> {
     let (verb, payload) = match args.action {
-        ChatScheduleAction::Save(save) => ("scheduleTask", save_payload(save)?),
+        ChatScheduleAction::Save(save) => ("scheduleTask", save_payload(*save)?),
         ChatScheduleAction::List(list) => (
             "listScheduledTasks",
             json!({"chatId": trimmed(list.chat_id), "projectId": trimmed(list.project_id)}),
@@ -171,6 +178,7 @@ mod tests {
             title: None,
             schedule: None,
             every_ms: None,
+            run_at: None,
             time_of_day: None,
             weekdays: Vec::new(),
             timezone: None,
@@ -199,6 +207,12 @@ mod tests {
             json!({"type": "fixed_time", "timeOfDay": "21:00", "weekdays": [1, 5]})
         );
         assert_eq!(payload["bindToCurrentChat"], false);
+        let mut once = save();
+        once.run_at = Some("2026-12-01T09:00:00-05:00".into());
+        assert_eq!(
+            save_payload(once).unwrap()["schedule"],
+            json!({"type": "once", "runAt": "2026-12-01T09:00:00-05:00"})
+        );
         assert!(save_payload(save()).is_err());
         let update = ChatScheduleSave {
             id: Some("task".into()),

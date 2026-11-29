@@ -117,8 +117,8 @@ test('archive boundaries reject traversal and preserve original ChatGPT and Clau
   for (const path of ['/absolute', '../escape', './dot', 'a//b', 'a\\b']) expect(() => buildPluginArchive({ [path]: new Uint8Array() }, 'alera-test', 'test.zip')).toThrow('Unsafe plugin path');
   expect(CURSOR_PLUGIN_LABEL).toBe('GrokBot Cursor');
   expect(AGENT_PLUGIN_LABEL).toBe('Agent Plugin');
-  expect(buildPluginBundle(root).sha256).toBe('00244ecac4fa9277dfdfcbfb79570d8f0b8c0d40819a9728531c7c489a6c5a78');
-  expect(buildClaudePluginBundle(root).sha256).toBe('c2ab8df45678538574c8a2d543c2d1fbc53095ba0ccb47e119cfcd99a20e8776');
+  expect(buildPluginBundle(root).sha256).toBe('4941ec8462e7d93102eaaead8ff41307ca9efc127ee09f7a294845bf36bf4fdf');
+  expect(buildClaudePluginBundle(root).sha256).toBe('230876929f5b2dc640c9164db04a0c61b2a05b1cb624b44d144508d522d65143');
   const names = [buildPluginBundle(root), buildClaudePluginBundle(root), ...clientPluginDistributions.map(({ build }) => build(root))].map(({ sha256 }) => sha256);
   expect(new Set(names).size).toBe(5);
 });

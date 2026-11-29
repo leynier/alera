@@ -22,8 +22,8 @@ const SKILLS: &[(&str, &str)] = &[
 const DIGESTS: &[(&str, i64, &str)] = &[
     (
         "alera-cli",
-        16,
-        "dec0eaabec40ae9e3dfcef0308ab979239bffb055f805e7e3dd3a383bb28d9a5",
+        17,
+        "1a8be1475651bef3ef86c89e774089dccbded170b70f0a9addf16e181f60de59",
     ),
     (
         "alera-orchestration",
