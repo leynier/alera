@@ -94,4 +94,33 @@ impl<T: JsonTransport> AcpProvider<T> {
         });
         self.queue_event(event)
     }
+
+    /// Ends the running turn as completed before its `session/prompt`
+    /// answers, for agents that hold the prompt past their reply (Copilot
+    /// waits on attached async shells, T3 Code `7903b487ba`). The late
+    /// response then matches no prompt and changes nothing.
+    pub fn complete_turn_on_foreground_idle(&mut self) -> Result<bool, ProviderError> {
+        let Some(session) = self.session.clone() else {
+            return Ok(false);
+        };
+        let Some(turn_id) = session.active_turn_id.clone() else {
+            return Ok(false);
+        };
+        let mut event = ProviderEvent::new(
+            self.kind(),
+            self.config.provider_instance_id.clone(),
+            session.thread_id.clone(),
+            EventKind::TurnCompleted,
+            serde_json::json!({"state": alera_provider_protocol::TurnStatus::Completed, "stopReason": "end_turn"}),
+            None,
+        );
+        event.turn_id = Some(turn_id);
+        let mapped = MappedIncoming {
+            event: event.clone(),
+            pending: None,
+        };
+        self.queue_event(event)?;
+        self.apply_mapped_state(&mapped, TurnFrame::Other);
+        Ok(true)
+    }
 }

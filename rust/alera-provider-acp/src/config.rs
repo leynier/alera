@@ -76,6 +76,8 @@ pub struct AcpProviderConfig {
     /// the turn's token usage. ACP leaves usage semantics open, so this is
     /// opt-in per agent.
     pub reports_per_turn_prompt_usage: bool,
+    /// `clientCapabilities._meta` of `initialize`: agent-specific opt-ins.
+    pub client_capabilities_meta: Option<serde_json::Value>,
 }
 
 impl Default for AcpProviderConfig {
@@ -96,6 +98,7 @@ impl Default for AcpProviderConfig {
             native_child_sessions: false,
             custom_models: Vec::new(),
             reports_per_turn_prompt_usage: false,
+            client_capabilities_meta: None,
         }
     }
 }

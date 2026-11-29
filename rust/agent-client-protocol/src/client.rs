@@ -124,7 +124,7 @@ impl<T: JsonTransport> AcpClient<T> {
         client_name: &str,
         client_version: &str,
     ) -> Result<(), AcpError> {
-        self.initialize_with_meta(client_name, client_version, None)
+        self.initialize_with_meta(client_name, client_version, None, None)
             .await
     }
 
@@ -133,6 +133,7 @@ impl<T: JsonTransport> AcpClient<T> {
         client_name: &str,
         client_version: &str,
         meta: Option<Value>,
+        client_capabilities_meta: Option<Value>,
     ) -> Result<(), AcpError> {
         if self.initialized.is_some() {
             return Ok(());
@@ -155,6 +156,10 @@ impl<T: JsonTransport> AcpClient<T> {
         });
         if let Some(meta) = meta {
             params["_meta"] = meta;
+        }
+        // Agent-specific opt-ins, such as the Copilot events a client takes.
+        if let Some(meta) = client_capabilities_meta {
+            params["clientCapabilities"]["_meta"] = meta;
         }
         let value = self
             .call("initialize", params, PendingCallKind::Initialize)

@@ -13,6 +13,7 @@ mod client_terminals_process;
 mod client_terminals_tests;
 mod client_terminals_wire;
 mod config;
+mod copilot_foreground;
 mod provider;
 mod registry_flavor;
 #[cfg(test)]

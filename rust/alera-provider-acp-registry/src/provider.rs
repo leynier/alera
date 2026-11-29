@@ -19,6 +19,7 @@ pub struct AcpRegistryProvider<T> {
     launch_runtime_mode: alera_provider_protocol::RuntimeMode,
     agent_flavor: AcpRegistryAgentFlavor,
     flavor_state: RegistryFlavorState,
+    copilot_foreground: crate::copilot_foreground::CopilotForeground,
     client_terminals: Option<Arc<ClientTerminals>>,
 }
 
@@ -61,6 +62,7 @@ impl<T: JsonTransport> AcpRegistryProvider<T> {
             launch_runtime_mode: config.runtime_mode,
             agent_flavor,
             flavor_state: RegistryFlavorState::default(),
+            copilot_foreground: Default::default(),
             client_terminals,
         })
     }
@@ -163,6 +165,7 @@ impl<T: JsonTransport> Provider for AcpRegistryProvider<T> {
         input: alera_provider_protocol::TurnInput,
     ) -> Result<alera_provider_protocol::TurnStartResult, ProviderError> {
         let turn = self.inner.send_turn(input).await?;
+        self.copilot_foreground.turn_started();
         if let (Some(terminals), Some(session)) = (&self.client_terminals, self.inner.session()) {
             terminals.sync_session(session);
         }
@@ -215,6 +218,11 @@ impl<T: JsonTransport> Provider for AcpRegistryProvider<T> {
         if let Some(terminals) = &self.client_terminals {
             terminals.observe(&mut event);
         }
+        if self.agent_flavor == AcpRegistryAgentFlavor::Copilot
+            && self.copilot_foreground.ends_run(&event)
+        {
+            self.inner.complete_turn_on_foreground_idle()?;
+        }
         let event = normalize_event(event, self.agent_flavor, &mut self.flavor_state);
         event.validate()?;
         Ok(Some(event))
@@ -252,6 +260,9 @@ fn acp_config(config: &AcpRegistryProviderConfig) -> AcpProviderConfig {
         custom_models: config.custom_models.clone(),
         // GLM's prompt response counts exactly that prompt, as in T3 Code.
         reports_per_turn_prompt_usage: config.agent_id == "glm-acp-agent",
+        // Copilot sends its raw session events only to clients that ask.
+        client_capabilities_meta: (config.agent_flavor() == AcpRegistryAgentFlavor::Copilot)
+            .then(crate::copilot_foreground::copilot_client_capabilities_meta),
     }
 }
 

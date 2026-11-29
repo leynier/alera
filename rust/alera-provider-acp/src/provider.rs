@@ -114,6 +114,7 @@ impl<T: JsonTransport> Provider for AcpProvider<T> {
                 &self.config.client_name,
                 &self.config.client_version,
                 (self.config.flavor == AcpFlavor::Grok).then(|| json!({"clientType":"extension"})),
+                self.config.client_capabilities_meta.clone(),
             )
             .await
             .map_err(acp_error)?;
