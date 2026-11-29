@@ -342,9 +342,11 @@ async fn provider_switch_records_a_handoff_marker_that_fails_with_its_turn() {
     factory.recorded.reject_send.store(false, Ordering::SeqCst);
     let retried = send(&runtime, &chat, "third", "Try again").await;
     wait_until(|| factory.recorded.turns.lock().unwrap().len() == 3).await;
-    assert!(factory.recorded.turns.lock().unwrap()[2]
-        .input
-        .contains("Earlier question"));
+    let handed_off = factory.recorded.turns.lock().unwrap()[2].clone();
+    assert!(handed_off.input.contains("Earlier question"));
+    // Claude dispatches skill mentions only from the person's new words on.
+    let from = handed_off.options["skillMentionsFrom"].as_u64().unwrap() as usize;
+    assert_eq!(&handed_off.input[from..], "Try again");
     let markers = handoff_markers(&runtime.snapshot(&chat).await.unwrap());
     assert_eq!(markers.len(), 2);
     let retry = markers

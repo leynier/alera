@@ -36,8 +36,20 @@ pub fn plan_claude_skill_dispatch(
     prompt: &str,
     skills: &HashMap<String, ProviderSkill>,
 ) -> Option<ClaudeSkillDispatch> {
+    plan_claude_skill_dispatch_from(prompt, skills, 0)
+}
+
+/// [plan_claude_skill_dispatch] for mentions from byte [mentions_from] on.
+/// Earlier ones, such as those in the messages a handoff quotes ahead of the
+/// new one, stay plain text, as T3 Code 139ec8080f.
+pub fn plan_claude_skill_dispatch_from(
+    prompt: &str,
+    skills: &HashMap<String, ProviderSkill>,
+    mentions_from: usize,
+) -> Option<ClaudeSkillDispatch> {
     let mentions: Vec<_> = skill_mentions(prompt)
         .into_iter()
+        .filter(|mention| mention.start >= mentions_from)
         .filter_map(|mention| Some((skills.get(&mention.name)?, mention)))
         .collect();
     let (_, last) = mentions.last()?;
@@ -79,7 +91,18 @@ pub fn claude_user_message_content(
     media: Option<Vec<Value>>,
     skills: &HashMap<String, ProviderSkill>,
 ) -> Value {
-    let dispatch = plan_claude_skill_dispatch(text, skills);
+    claude_user_message_content_from(text, media, skills, 0)
+}
+
+/// [claude_user_message_content] dispatching only mentions from byte
+/// [mentions_from] on.
+pub fn claude_user_message_content_from(
+    text: &str,
+    media: Option<Vec<Value>>,
+    skills: &HashMap<String, ProviderSkill>,
+    mentions_from: usize,
+) -> Value {
+    let dispatch = plan_claude_skill_dispatch_from(text, skills, mentions_from);
     let Some(media) = media else {
         return match dispatch {
             None => Value::String(text.to_string()),

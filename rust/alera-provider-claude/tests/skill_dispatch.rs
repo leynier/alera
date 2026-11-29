@@ -2,7 +2,8 @@ mod skill_fixtures;
 mod support;
 
 use alera_provider_claude::{
-    claude_user_message_content, plan_claude_skill_dispatch, ClaudeProvider, ClaudeSkillDispatch,
+    claude_user_message_content, plan_claude_skill_dispatch, plan_claude_skill_dispatch_from,
+    ClaudeProvider, ClaudeSkillDispatch,
 };
 use alera_provider_protocol::{Provider, ProviderSkill, SessionStartInput, TurnInput};
 use serde_json::{json, Value};
@@ -300,4 +301,47 @@ async fn unknown_agent_only_and_disabled_skills_leave_the_prompt_as_text() {
     ] {
         assert_eq!(sent_content(prompt, review_skills).await.0, json!(prompt));
     }
+}
+
+#[test]
+fn mentions_in_quoted_handoff_history_are_not_dispatched() {
+    let history = "Earlier messages:\n\n> User: please $review the diff\n>\nNew message:\n";
+    let prompt = format!("{history}now fix the tests");
+    assert_eq!(
+        plan_claude_skill_dispatch_from(&prompt, &skills(), history.len()),
+        None
+    );
+    let prompt = format!("{history}now $implement it");
+    let dispatch = plan_claude_skill_dispatch_from(&prompt, &skills(), history.len()).unwrap();
+    assert_eq!(dispatch.skill_name, "implement");
+    assert_eq!(dispatch.command_text, "/implement it");
+    // The history keeps its `$review` as written.
+    assert!(dispatch.leading_text.unwrap().contains("please $review"));
+}
+
+#[tokio::test]
+async fn a_turn_skips_mentions_before_the_offset_the_host_names() {
+    let temp = TempDir::new();
+    let config_dir = temp.join("claude-home");
+    let workspace = temp.join("workspace");
+    mkdir(&workspace);
+    review_skills(&config_dir, &workspace);
+    let (transport, handle) = ScriptedTransport::new([initialize_response()]);
+    let mut provider =
+        ClaudeProvider::with_transport(transport, config(&config_dir, None)).unwrap();
+    provider.initialize().await.unwrap();
+    let mut session = SessionStartInput::new("app-thread");
+    session.cwd = Some(workspace);
+    provider.start_session(session).await.unwrap();
+    let history = "> User: $review it\n>\nNew message:\n";
+    let mut turn = TurnInput::text("app-thread", format!("{history}thanks"));
+    turn.options
+        .insert("skillMentionsFrom".into(), json!(history.len()));
+    provider.send_turn(turn).await.unwrap();
+    let writes = handle.writes.lock().unwrap();
+    let user = writes.iter().find(|frame| frame["type"] == "user").unwrap();
+    assert_eq!(
+        user["message"]["content"],
+        json!(format!("{history}thanks"))
+    );
 }

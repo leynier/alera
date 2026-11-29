@@ -157,6 +157,8 @@ impl ChatSession {
                 &turn.turn_id,
             )
             .await?;
+        // What precedes the person's words is context the runtime added.
+        let context_bytes = text.len().saturating_sub(sent.len());
         let handoff = handed_off.then(|| self.handoff_marker(&turn, &stamp));
         self.header.upsert_turn(turn.clone());
         self.header.session.active_turn_id = Some(turn.turn_id.clone());
@@ -183,6 +185,9 @@ impl ChatSession {
         );
         if self.header.provider == "claudeAgent" {
             options.insert("appUserItemId".into(), json!(item_id));
+            if context_bytes > 0 {
+                options.insert("skillMentionsFrom".into(), json!(context_bytes));
+            }
         }
         let turn_input = TurnInput {
             thread_id: self.header.chat_id.clone(),

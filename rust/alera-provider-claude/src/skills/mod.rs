@@ -14,8 +14,8 @@ mod settings;
 pub(crate) use discovery::discover;
 pub use discovery::discover_skills;
 pub use dispatch::{
-    claude_user_message_content, plan_claude_skill_dispatch, user_invocable_skills,
-    ClaudeSkillDispatch,
+    claude_user_message_content, claude_user_message_content_from, plan_claude_skill_dispatch,
+    plan_claude_skill_dispatch_from, user_invocable_skills, ClaudeSkillDispatch,
 };
 pub(crate) use environment::SkillEnvironment;
 pub(crate) use lenient_json::parse_lenient_json;

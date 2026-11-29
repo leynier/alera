@@ -1,6 +1,7 @@
 use super::*;
 use crate::skills::{
-    claude_user_message_content, discover, user_invocable_skills, SkillEnvironment,
+    claude_user_message_content, claude_user_message_content_from, discover, user_invocable_skills,
+    SkillEnvironment,
 };
 use alera_provider_protocol::skill_mentions;
 use claude_agent_sdk::UserPrompt;
@@ -11,11 +12,12 @@ impl ClaudeProvider {
         input: TurnInput,
     ) -> Result<TurnStartResult, ProviderError> {
         input.validate()?;
-        if input
-            .options
-            .keys()
-            .any(|key| !matches!(key.as_str(), "appUserItemId" | "reasoningEffort"))
-        {
+        if input.options.keys().any(|key| {
+            !matches!(
+                key.as_str(),
+                "appUserItemId" | "reasoningEffort" | "skillMentionsFrom"
+            )
+        }) {
             return Err(ProviderError::Unsupported(
                 "Claude Code turn options are not supported by this adapter".into(),
             ));
@@ -33,6 +35,20 @@ impl ClaudeProvider {
                     })
             })
             .transpose()?;
+        // The host quotes earlier messages ahead of the new one after a
+        // handoff; their skill mentions are history, not this turn's skill.
+        let mentions_from = match input.options.get("skillMentionsFrom") {
+            None => 0,
+            Some(value) => value
+                .as_u64()
+                .and_then(|from| usize::try_from(from).ok())
+                .filter(|from| input.input.is_char_boundary(*from))
+                .ok_or_else(|| {
+                    ProviderError::Validation(
+                        "skillMentionsFrom must be a character offset of the input".into(),
+                    )
+                })?,
+        };
         let effort = alera_provider_protocol::reasoning_effort(&input.options)?.map(str::to_owned);
         if let Some(effort) = &effort {
             reasoning_effort::validate(effort)?;
@@ -84,7 +100,8 @@ impl ClaudeProvider {
         .map_err(|error| {
             ProviderError::Protocol(format!("Claude attachment preparation failed: {error}"))
         })??;
-        let content = user_message_content(&prepared.text, prepared.media, environment).await;
+        let content =
+            user_message_content(&prepared.text, prepared.media, environment, mentions_from).await;
         // Claude echoes the blocks it received, so correlation uses their text.
         let submitted_prompt =
             user_messages::prompt_text(&content).unwrap_or_else(|| prepared.text.clone());
@@ -211,8 +228,9 @@ async fn user_message_content(
     text: &str,
     media: Option<Vec<Value>>,
     environment: SkillEnvironment,
+    mentions_from: usize,
 ) -> Value {
-    if skill_mentions(text).is_empty() {
+    if skill_mentions(&text[mentions_from..]).is_empty() {
         return match media {
             None => Value::String(text.to_string()),
             Some(media) => claude_user_message_content(text, Some(media), &HashMap::new()),
@@ -221,5 +239,5 @@ async fn user_message_content(
     let skills = tokio::task::spawn_blocking(move || discover(&environment))
         .await
         .unwrap_or_default();
-    claude_user_message_content(text, media, &user_invocable_skills(skills))
+    claude_user_message_content_from(text, media, &user_invocable_skills(skills), mentions_from)
 }

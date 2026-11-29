@@ -17,6 +17,6 @@ pub use model_discovery::{claude_reported_models, discover_claude_models};
 pub use provider::{ClaudeProvider, ClaudeProviderConfig};
 pub use skills::{
     claude_user_message_content, discover_skills, plan_claude_skill_dispatch,
-    user_invocable_skills, ClaudeSkillDispatch,
+    plan_claude_skill_dispatch_from, user_invocable_skills, ClaudeSkillDispatch,
 };
 pub use transcript::claude_session_has_no_conversation;
