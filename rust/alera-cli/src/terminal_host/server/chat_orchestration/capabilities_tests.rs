@@ -33,6 +33,18 @@ async fn an_agent_sees_a_short_model_list_and_its_own_selection() {
     assert_eq!(capabilities["caller"]["chatId"], chat);
     assert_eq!(capabilities["caller"]["providerInstanceId"], "codex");
     assert!(capabilities["caller"].get("model").is_some());
+    // This computer's load, so the agent can pick a machine or wait.
+    let machine = &capabilities["machine"];
+    for kind in ["memory", "cpu", "io", "disk"] {
+        assert!(machine["pressure"][kind].is_string(), "{kind}");
+    }
+    assert!(machine["cpuCount"].as_u64().unwrap() >= 1);
+    assert!(machine["memoryTotalGb"].as_f64().unwrap() > 0.0);
+    let remote = harness
+        .service
+        .handle("capabilities", &json!({"hostId": "elsewhere"}), &agent)
+        .await;
+    assert!(remote.map_or(true, |value| value.get("machine").is_none()));
 
     let searched = harness
         .service

@@ -39,7 +39,7 @@ Receipt-backed mutations (`delegate`, `send`, `cancel`, `interrupt`, `respond`, 
 
 | Verb | Payload | Result |
 | --- | --- | --- |
-| `chatOrchestration.capabilities` | `{workspaceId?, hostId?, search?}` | `{maxWaitSeconds: 50, providers: [Provider + {mcpInjection {stdio, http}, orchestration {supported, reason?}, omittedModels?}], runtimeModes, ceilingRuntimeModes, caller?: {chatId, runtimeMode, providerInstanceId, model, reasoningEffort}}` |
+| `chatOrchestration.capabilities` | `{workspaceId?, hostId?, search?}` | `{maxWaitSeconds: 50, providers: [Provider + {mcpInjection {stdio, http}, orchestration {supported, reason?}, omittedModels?}], runtimeModes, ceilingRuntimeModes, caller?: {chatId, runtimeMode, providerInstanceId, model, reasoningEffort}, machine?: {pressure: {memory, cpu, io, disk: none\|elevated\|severe}, cpuCount, cpuUsedPercent, memoryAvailableGb, memoryTotalGb, diskFreeGb}}` (`machine` only for this computer: no `hostId` or the local one; `resources/machine_load.rs`) |
 | `chatOrchestration.delegate` | `{requestId, task, parentChatId?, title?, role?, notify?, mode?: async\|wait, waitSeconds?, agent?: {providerInstanceId?, model?, options?}, runtimeMode?, interactionMode?, target}` | `{taskId, chatId?, workspaceId?, status, result?, task, next?}` |
 | `chatOrchestration.send` | `{requestId, chatId, message, parentChatId?, delivery?: auto\|queue, expectReply?}` | `{chatId, delivery, taskId?}` |
 | `chatOrchestration.task` | `{taskId, acknowledge?, requestId?}` (new acknowledgements send `requestId`) | `{task, next?}` |

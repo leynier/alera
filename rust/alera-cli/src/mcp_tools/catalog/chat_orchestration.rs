@@ -23,7 +23,7 @@ pub(super) fn tools() -> Vec<ToolSpec> {
         read(
             "chat_capabilities",
             "Chat Orchestration Capabilities",
-            "Show the chat orchestration actions, target strategies and providers. Each provider lists a few models, its pinned ones always included; omittedModels counts the rest. Pass search to find a model by id or label.",
+            "Show the chat orchestration actions, target strategies and providers. Each provider lists a few models, its pinned ones always included; omittedModels counts the rest. Pass search to find a model by id or label. For this computer, `machine` gives its load: memory, cpu, io and disk pressure (none is fine even when busy; elevated slows agents; severe stalls them) and free memory and disk, so you can pick another host or wait.",
             || {
                 object(
                     &[

@@ -8,6 +8,7 @@
 mod archive_guard;
 pub(super) mod authorization;
 mod cancellation;
+mod capabilities;
 mod capability_models;
 mod chat_links;
 mod continuation;
