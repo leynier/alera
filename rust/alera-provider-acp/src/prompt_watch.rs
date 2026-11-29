@@ -136,6 +136,8 @@ fn is_activity(incoming: &AcpIncoming) -> bool {
     }
 }
 
+// Returned by value and matched at once, so boxing the frame buys nothing.
+#[allow(clippy::large_enum_variant)]
 pub(crate) enum Watched {
     Incoming(Option<AcpIncoming>),
     Silent,
