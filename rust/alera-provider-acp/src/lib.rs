@@ -1,5 +1,6 @@
 //! Shared provider adapter for Agent Client Protocol runtimes.
 
+mod antigravity_background;
 mod antigravity_policy;
 mod antigravity_questions;
 mod antigravity_tools;

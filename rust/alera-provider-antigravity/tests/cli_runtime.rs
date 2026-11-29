@@ -256,3 +256,68 @@ async fn update_steps_fill_the_task_list_and_call_mcp_tool_shows_the_tool() {
     assert_eq!(mcp.payload["itemType"], "mcp_tool_call");
     assert_eq!(mcp.payload["data"]["toolName"], "navigate_page");
 }
+
+#[tokio::test]
+async fn a_background_command_holds_the_chat_and_agys_wake_reply_is_a_turn() {
+    let ok = |id: u64| json!({"jsonrpc":"2.0","id":id,"result":{}});
+    let update = |update: Value| {
+        json!({"jsonrpc":"2.0","method":"session/update","params":{
+            "sessionId":"agy-session","update":update}})
+    };
+    let mut provider = started(
+        vec![
+            initialize("1.5.20"),
+            ok(2),
+            session_new(3),
+            update(json!({"sessionUpdate":"tool_call","toolCallId":"build","kind":"execute",
+                "title":"Run cargo build","status":"in_progress",
+                "rawInput":{"CommandLine":"cargo build"}})),
+            update(json!({"sessionUpdate":"tool_call","toolCallId":"server","kind":"execute",
+                "title":"Run server","status":"in_progress",
+                "rawInput":{"CommandLine":"npm run dev","IsDaemon":true}})),
+            json!({"jsonrpc":"2.0","id":4,"result":{"stopReason":"end_turn"}}),
+            update(json!({"sessionUpdate":"tool_call_update","toolCallId":"build","status":"completed"})),
+            update(json!({"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Built."}})),
+            update(json!({"sessionUpdate":"usage_update","used":10,"size":100})),
+        ],
+        RuntimeMode::ApprovalRequired,
+        None,
+    )
+    .await;
+    provider
+        .send_turn(TurnInput::text("app-thread", "build in the background"))
+        .await
+        .unwrap();
+    let mut events = Vec::new();
+    for _ in 0..11 {
+        events.push(provider.next_event().await.unwrap().unwrap());
+    }
+    let kinds: Vec<_> = events.iter().map(|event| event.kind.clone()).collect();
+    assert_eq!(
+        kinds[2..],
+        [
+            EventKind::ItemStarted,
+            EventKind::ItemStarted,
+            EventKind::TurnCompleted,
+            EventKind::TaskStarted,
+            EventKind::ItemCompleted,
+            EventKind::TaskCompleted,
+            EventKind::TurnStarted,
+            EventKind::ContentDelta,
+            kinds[10].clone(),
+        ]
+    );
+    assert_eq!(events[5].payload["taskId"], "build");
+    assert_eq!(events[5].payload["awaited"], true);
+    assert_eq!(events[7].payload["status"], "completed");
+    let wake = &events[8];
+    assert_eq!(
+        wake.payload["agentStarted"]["origin"],
+        "backgroundContinuation"
+    );
+    assert_eq!(events[9].turn_id, wake.turn_id);
+    let end = provider.next_event().await.unwrap().unwrap();
+    assert_eq!(end.kind, EventKind::TurnCompleted);
+    assert_eq!(end.turn_id, wake.turn_id);
+    assert!(provider.session().unwrap().active_turn_id.is_none());
+}

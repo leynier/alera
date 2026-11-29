@@ -42,6 +42,7 @@ pub struct AcpProvider<T> {
     )>,
     /// Antigravity `update_steps` calls that read as plan updates.
     pub(crate) update_steps_calls: std::collections::HashSet<String>,
+    pub(crate) agy_background: crate::antigravity_background::AgyBackground,
 }
 #[async_trait]
 impl<T: JsonTransport> Provider for AcpProvider<T> {
@@ -264,6 +265,7 @@ impl<T: JsonTransport> Provider for AcpProvider<T> {
         };
         self.session = Some(session.clone());
         self.session_policy = Some((runtime_mode, input.cwd.clone()));
+        self.agy_background = Default::default();
         self.children.clear();
         self.tracked_tool_calls.reset();
         self.usage.reset();
@@ -318,6 +320,15 @@ impl<T: JsonTransport> Provider for AcpProvider<T> {
             .map_err(acp_error)
     }
     async fn stop_subagent(&mut self, task_id: &str) -> Result<(), ProviderError> {
+        if self.agy_background.holds(task_id) {
+            // session/cancel ends agy's running commands.
+            let session = self.session.clone().ok_or(ProviderError::Closed)?;
+            return self
+                .client
+                .cancel(&session.native_thread_id)
+                .await
+                .map_err(acp_error);
+        }
         self.stop_native_child(task_id).await
     }
     async fn respond(&mut self, response: RuntimeResponse) -> Result<(), ProviderError> {
@@ -334,6 +345,7 @@ impl<T: JsonTransport> Provider for AcpProvider<T> {
             // The runtime ends the turn's open items and requests on exit.
             self.closed = true;
             self.pending_requests.clear();
+            self.agy_background = Default::default();
             self.tracked_tool_calls.reset();
             self.children.clear();
             self.prompt_id = None;
@@ -344,6 +356,7 @@ impl<T: JsonTransport> Provider for AcpProvider<T> {
             }
             return Ok(None);
         };
+        let wake = self.antigravity_wake(&incoming);
         let session = self.session.clone().ok_or_else(|| {
             ProviderError::InvalidState("ACP event arrived before session/new".into())
         })?;
@@ -401,6 +414,7 @@ impl<T: JsonTransport> Provider for AcpProvider<T> {
         self.settle_plan(&mut mapped.event);
         mapped.event.validate()?;
         self.apply_mapped_state(&mapped, frame);
+        let follow = self.settle_antigravity_background(&mapped.event);
         if let Some(pending) = mapped.pending {
             if pending.kind == RequestKind::Unknown {
                 self.client
@@ -420,6 +434,13 @@ impl<T: JsonTransport> Provider for AcpProvider<T> {
                 self.pending_requests
                     .insert(pending.logical_id.clone(), pending);
             }
+        }
+        for event in follow.into_iter().rev() {
+            self.queued_events.push_front(event);
+        }
+        if let Some(started) = wake {
+            self.queued_events.push_front(mapped.event);
+            return Ok(Some(started));
         }
         Ok(Some(mapped.event))
     }
