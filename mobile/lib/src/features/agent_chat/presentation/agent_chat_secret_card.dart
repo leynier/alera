@@ -27,6 +27,9 @@ class AgentChatSecretCard extends StatefulWidget {
 class _AgentChatSecretCardState extends State<AgentChatSecretCard> {
   final TextEditingController _value = TextEditingController();
   bool _hasValue = false;
+
+  // Off again for every new card: the person reveals a value on purpose.
+  bool _revealed = false;
   bool _sending = false;
 
   @override
@@ -50,7 +53,10 @@ class _AgentChatSecretCardState extends State<AgentChatSecretCard> {
 
   Future<void> _provide(String? value) async {
     if (!_active) return;
-    setState(() => _sending = true);
+    setState(() {
+      _sending = true;
+      _revealed = false;
+    });
     _value.clear();
     try {
       await widget.onRespond(widget.request, AgentChatSecretResponse(value));
@@ -58,6 +64,13 @@ class _AgentChatSecretCardState extends State<AgentChatSecretCard> {
       if (mounted) setState(() => _sending = false);
     }
   }
+
+  Widget _visibilityToggle() => IconButton(
+    key: const ValueKey<String>('agent-chat-secret-visibility'),
+    tooltip: _revealed ? 'Hide Secret' : 'Show Secret',
+    onPressed: _active ? () => setState(() => _revealed = !_revealed) : null,
+    icon: Icon(_revealed ? AleraIcons.hidden : AleraIcons.visible),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -96,13 +109,17 @@ class _AgentChatSecretCardState extends State<AgentChatSecretCard> {
             key: const ValueKey<String>('agent-chat-secret-field'),
             controller: _value,
             enabled: _active,
-            obscureText: true,
+            obscureText: !_revealed,
             autocorrect: false,
             enableSuggestions: false,
             enableIMEPersonalizedLearning: false,
             maxLines: 1,
+            // Null keeps Android's autofill from offering saved logins: this
+            // is a value for the agent's host, not the person's password.
+            autofillHints: null,
             decoration: InputDecoration(
               hintText: request.placeholder ?? 'Secret value',
+              suffixIcon: _visibilityToggle(),
             ),
             onSubmitted: (value) {
               if (value.isNotEmpty) _provide(value);

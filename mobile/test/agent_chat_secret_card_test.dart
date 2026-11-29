@@ -59,4 +59,24 @@ void main() {
     await tester.pump();
     expect((responses.single as AgentChatSecretResponse).value, isNull);
   });
+
+  testWidgets('the eye reveals the value and autofill stays off', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_dock(<AgentChatResponse>[]));
+    TextField field() => tester.widget<TextField>(find.byType(TextField));
+    expect(field().autofillHints, isNull);
+    expect(field().obscureText, isTrue);
+    await tester.tap(
+      find.byKey(const ValueKey<String>('agent-chat-secret-visibility')),
+    );
+    await tester.pump();
+    expect(field().obscureText, isFalse);
+    expect(find.byTooltip('Hide Secret'), findsOneWidget);
+    await tester.tap(
+      find.byKey(const ValueKey<String>('agent-chat-secret-visibility')),
+    );
+    await tester.pump();
+    expect(field().obscureText, isTrue);
+  });
 }

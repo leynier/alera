@@ -71,4 +71,19 @@ void main() {
       isNull,
     );
   });
+
+  testWidgets('the eye reveals the value until it is saved', (tester) async {
+    await tester.pumpWidget(_host((_) {}));
+    TextField field() => tester.widget<TextField>(find.byType(TextField));
+    await tester.tap(
+      find.byKey(const ValueKey<String>('agent-chat-secret-visibility')),
+    );
+    await tester.pump();
+    expect(field().obscureText, isFalse);
+    await tester.enterText(find.byType(TextField), _value);
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Save Secret'));
+    await tester.pump();
+    expect(field().obscureText, isTrue);
+  });
 }

@@ -1,4 +1,5 @@
 import 'package:alera/src/app/theme/alera_tokens.dart';
+import 'package:alera/src/design_system/icons/alera_icons.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
 import 'package:flutter/material.dart';
 
@@ -32,6 +33,9 @@ class _AgentChatSecretCardState extends State<AgentChatSecretCard> {
   final TextEditingController _value = TextEditingController();
   bool _hasValue = false;
 
+  // Off again for every new card: the person reveals a value on purpose.
+  bool _revealed = false;
+
   @override
   void initState() {
     super.initState();
@@ -52,11 +56,19 @@ class _AgentChatSecretCardState extends State<AgentChatSecretCard> {
   void _save() {
     if (!_hasValue || !_active) return;
     final value = _value.text;
+    _revealed = false;
     _value.clear();
     widget.onProvide(value);
   }
 
   bool get _active => widget.enabled && !widget.responding;
+
+  Widget _visibilityToggle() => IconButton(
+    key: const ValueKey<String>('agent-chat-secret-visibility'),
+    tooltip: _revealed ? 'Hide Secret' : 'Show Secret',
+    onPressed: _active ? () => setState(() => _revealed = !_revealed) : null,
+    icon: Icon(_revealed ? AleraIcons.hidden : AleraIcons.visible),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -87,7 +99,7 @@ class _AgentChatSecretCardState extends State<AgentChatSecretCard> {
               controller: _value,
               autofocus: widget.takeFocus,
               enabled: _active,
-              obscureText: true,
+              obscureText: !_revealed,
               autocorrect: false,
               enableSuggestions: false,
               enableIMEPersonalizedLearning: false,
@@ -95,6 +107,7 @@ class _AgentChatSecretCardState extends State<AgentChatSecretCard> {
               decoration: InputDecoration(
                 isDense: true,
                 hintText: request.placeholder ?? 'Secret value',
+                suffixIcon: _visibilityToggle(),
               ),
               onSubmitted: (_) => _save(),
             ),
