@@ -70,6 +70,7 @@ pub(super) fn claude_questions(input: &Value) -> (Vec<UserInputQuestion>, Option
             allow_custom_answer: None,
             initial_answer: None,
             multi_select: entry.get("multiSelect").and_then(Value::as_bool) == Some(true),
+            required: None,
         });
     }
     let previews = (!previews.is_empty()).then_some(Value::Object(previews));

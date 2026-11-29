@@ -84,6 +84,7 @@ pub(crate) fn antigravity_question(params: &Value) -> Option<UserInputQuestion> 
         allow_custom_answer: Some(false),
         initial_answer: None,
         multi_select: false,
+        required: None,
     })
 }
 

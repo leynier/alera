@@ -98,32 +98,21 @@ pub(crate) fn extract_questions(params: &Value) -> Vec<UserInputQuestion> {
                         .get("multiSelect")
                         .and_then(Value::as_bool)
                         .unwrap_or(false),
+                    required: question
+                        .get("required")
+                        .and_then(Value::as_bool)
+                        .or_else(|| {
+                            question
+                                .get("optional")
+                                .and_then(Value::as_bool)
+                                .map(|optional| !optional)
+                        }),
                 }
             })
             .collect();
     }
     params
         .get("requestedSchema")
-        .and_then(|schema| schema.get("properties"))
-        .and_then(Value::as_object)
-        .into_iter()
-        .flatten()
-        .map(|(id, schema)| UserInputQuestion {
-            id: id.clone(),
-            header: schema
-                .get("title")
-                .and_then(Value::as_str)
-                .unwrap_or(id)
-                .to_owned(),
-            question: schema
-                .get("description")
-                .and_then(Value::as_str)
-                .unwrap_or(id)
-                .to_owned(),
-            options: Vec::new(),
-            allow_custom_answer: Some(true),
-            initial_answer: None,
-            multi_select: false,
-        })
-        .collect()
+        .map(crate::form_questions::schema_questions)
+        .unwrap_or_default()
 }

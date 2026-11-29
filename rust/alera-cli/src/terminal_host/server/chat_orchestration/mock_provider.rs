@@ -192,6 +192,7 @@ impl MockProviderControl {
                 allow_custom_answer: Some(true),
                 initial_answer: None,
                 multi_select: false,
+                required: None,
             }],
             payload: json!({}),
             supports_feedback: false,

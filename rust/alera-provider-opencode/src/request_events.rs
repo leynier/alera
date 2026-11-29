@@ -111,6 +111,7 @@ pub(crate) fn map_question<T: HttpTransport>(
                         .get("multiple")
                         .and_then(Value::as_bool)
                         .unwrap_or(false),
+                    required: None,
                 })
                 .collect::<Vec<_>>()
         })
@@ -198,6 +199,7 @@ pub(crate) fn map_form<T: HttpTransport>(
                             .get("type")
                             .and_then(Value::as_str)
                             .is_some_and(|kind| kind == "multiselect"),
+                        required: None,
                     })
                 })
                 .collect::<Vec<_>>()

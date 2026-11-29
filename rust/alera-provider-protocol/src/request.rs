@@ -90,6 +90,11 @@ pub struct UserInputQuestion {
     pub initial_answer: Option<String>,
     #[serde(default)]
     pub multi_select: bool,
+    /// Whether the question must be answered. `Some(false)` lets the person
+    /// leave it blank; `Some(true)` makes a multi-select need a choice; `None`
+    /// keeps the default (an answer, or none checked for a multi-select).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub required: Option<bool>,
 }
 
 pub type UserInputAnswers = BTreeMap<String, Value>;

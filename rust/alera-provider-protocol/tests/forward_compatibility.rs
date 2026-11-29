@@ -37,6 +37,7 @@ fn optional_refs_questions_and_typed_payload_fields_are_omitted() {
         allow_custom_answer: None,
         initial_answer: None,
         multi_select: false,
+        required: None,
     };
     let question_wire = serde_json::to_value(&question).unwrap();
     let question_object = question_wire.as_object().unwrap();

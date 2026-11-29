@@ -197,5 +197,6 @@ fn question(native_id: &RequestId, method: &str, message: &Value) -> UserInputQu
             .and_then(Value::as_str)
             .map(ToOwned::to_owned),
         multi_select: false,
+        required: None,
     }
 }

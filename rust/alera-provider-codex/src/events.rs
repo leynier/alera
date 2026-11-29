@@ -453,6 +453,7 @@ fn request_questions(params: &Value) -> Vec<UserInputQuestion> {
                 allow_custom_answer: question.get("isOther").and_then(Value::as_bool),
                 initial_answer: None,
                 multi_select: false,
+                required: None,
             }
         })
         .collect()

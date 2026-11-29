@@ -335,5 +335,6 @@ pub(crate) fn question(value: &Value) -> Option<UserInputQuestion> {
             .and_then(|selection| selection.get("mode"))
             .and_then(Value::as_str)
             == Some("multiple"),
+        required: None,
     })
 }
