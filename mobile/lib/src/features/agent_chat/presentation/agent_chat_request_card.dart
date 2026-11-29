@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
 import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
 import 'package:alera_mobile/src/design_system/icons/alera_icons.dart';
+import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_approval_text_view.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_decline_feedback_dialog.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_elicitation_form.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_markdown.dart';
@@ -58,10 +59,13 @@ class const AgentChatRequestCard({
           if (request.command case final String command)
             _Mono(text: '\$ $command'),
           if (request.cwd case final String cwd)
-            Text(cwd, style: AleraTokens.monoStyle),
-          if (request.path case final String path)
             Text(
-              path,
+              agentChatApprovalTextInline(cwd),
+              style: AleraTokens.monoStyle,
+            ),
+          if (request.path case final String path)
+            AgentChatApprovalTextView(
+              text: path,
               style: AleraTokens.monoStyle.copyWith(
                 color: AleraTokens.foreground,
               ),
@@ -73,7 +77,16 @@ class const AgentChatRequestCard({
                 color: AleraTokens.warning,
               ),
             ),
-          if (detail.isNotEmpty) AgentChatMarkdown(text: detail),
+          // An approval's detail is shown as written, not as Markdown, so
+          // nothing in it can hide from the person approving it.
+          if (detail.isNotEmpty)
+            if (request.isApproval)
+              AgentChatApprovalTextView(
+                text: detail,
+                style: theme.textTheme.bodyMedium,
+              )
+            else
+              AgentChatMarkdown(text: detail),
           if (request.isApproval)
             _ApprovalActions(
               request: request,
@@ -253,8 +266,8 @@ class const _Mono({required final String text}) extends StatelessWidget {
     child: SingleChildScrollView(
       scrollDirection: .horizontal,
       padding: const EdgeInsets.all(AleraTokens.space8),
-      child: SelectableText(
-        text,
+      child: AgentChatApprovalTextView(
+        text: text,
         style: AleraTokens.monoStyle.copyWith(color: AleraTokens.foreground),
       ),
     ),

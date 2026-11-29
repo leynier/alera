@@ -3,6 +3,7 @@ import 'package:alera/src/design_system/feedback/alera_inline_notice.dart';
 import 'package:alera/src/design_system/icons/alera_icons.dart';
 import 'package:alera/src/features/agent_chat/application/agent_chat_controller.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_approval_focus.dart';
+import 'package:alera/src/features/agent_chat/presentation/agent_chat_approval_text_view.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_decline_feedback_dialog.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_request_cards.dart';
 import 'package:alera/src/features/workbench/presentation/terminal_composer_controller.dart';
@@ -118,8 +119,8 @@ class const AgentChatPendingApprovalRow({
                       maxHeight: AleraTokens.agentChatRequestMaxHeight,
                     ),
                     child: SingleChildScrollView(
-                      child: SelectableText(
-                        subject,
+                      child: AgentChatApprovalTextView(
+                        text: subject,
                         style: command != null || path != null
                             ? AleraTokens.monoStyle.copyWith(
                                 color: AleraTokens.foreground,
@@ -128,8 +129,13 @@ class const AgentChatPendingApprovalRow({
                       ),
                     ),
                   ),
-                  if (cwd != null) Text('in $cwd', style: muted),
-                  if (reason != null) Text(reason, style: muted),
+                  if (cwd != null)
+                    Text(
+                      'in ${agentChatApprovalTextInline(cwd)}',
+                      style: muted,
+                    ),
+                  if (reason != null)
+                    AgentChatApprovalTextView(text: reason, style: muted),
                   if (override != null)
                     AleraInlineNotice(
                       tone: .warning,

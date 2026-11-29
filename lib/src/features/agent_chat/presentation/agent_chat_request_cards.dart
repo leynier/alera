@@ -5,6 +5,7 @@ import 'package:alera/src/design_system/icons/alera_icons.dart';
 import 'package:alera/src/design_system/layout/alera_key_value_row.dart';
 import 'package:alera/src/design_system/menus/alera_menu_item.dart';
 import 'package:alera/src/design_system/surfaces/alera_popover.dart';
+import 'package:alera/src/features/agent_chat/presentation/agent_chat_approval_text_view.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_decline_feedback_dialog.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_elicitation_form.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
@@ -66,11 +67,22 @@ class const AgentChatApprovalCard({
         ?_CappedBody.of(<Widget>[
           if (command != null) _MonoBlock(text: command),
           if (cwd != null)
-            AleraKeyValueRow(label: 'Directory', value: cwd, monospace: true),
+            AleraKeyValueRow(
+              label: 'Directory',
+              value: agentChatApprovalTextInline(cwd),
+              monospace: true,
+            ),
           if (path != null)
-            AleraKeyValueRow(label: 'Path', value: path, monospace: true),
+            AleraKeyValueRow(
+              label: 'Path',
+              value: agentChatApprovalTextInline(path),
+              monospace: true,
+            ),
           if (detail != null)
-            SelectableText(detail, style: theme.textTheme.bodyMedium),
+            AgentChatApprovalTextView(
+              text: detail,
+              style: theme.textTheme.bodyMedium,
+            ),
         ]),
         if (expiresAt != null)
           Text(
@@ -233,7 +245,10 @@ class const AgentChatUnsupportedRequestCard({
       children: <Widget>[
         ?_CappedBody.of(<Widget>[
           if (detail != null)
-            SelectableText(detail, style: theme.textTheme.bodyMedium),
+            AgentChatApprovalTextView(
+              text: detail,
+              style: theme.textTheme.bodyMedium,
+            ),
         ]),
         Text(
           "Alera cannot answer this type of request. Answer it from the "
@@ -472,8 +487,8 @@ class const _MonoBlock({required final String text}) extends StatelessWidget {
         borderRadius: BorderRadius.circular(AleraTokens.radiusSm),
         border: Border.all(color: AleraTokens.borderSubtle),
       ),
-      child: SelectableText(
-        text,
+      child: AgentChatApprovalTextView(
+        text: text,
         style: AleraTokens.monoStyle.copyWith(color: AleraTokens.foreground),
       ),
     );

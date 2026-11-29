@@ -30,6 +30,31 @@ List<String?> _actionLabels(WidgetTester tester) => <String?>[
 
 void main() {
   group('AgentChatApprovalCard', () {
+    testWidgets('names characters that would hide part of the command', (
+      tester,
+    ) async {
+      final request = _request(<String, Object?>{
+        'kind': 'commandExecutionApproval',
+        'command': 'ls\u202E; rm -rf x',
+        'path': '/work/a\u200Bb',
+        'detail': 'Lists\u2066 files',
+        'decisions': <Object?>['accept', 'decline'],
+      });
+      await tester.pumpWidget(
+        _host(
+          AgentChatApprovalCard(
+            request: request,
+            responding: false,
+            enabled: true,
+            onDecision: (_) {},
+          ),
+        ),
+      );
+      expect(find.textContaining('U+202E', findRichText: true), findsOneWidget);
+      expect(find.textContaining('U+200B', findRichText: true), findsOneWidget);
+      expect(find.textContaining('U+2066', findRichText: true), findsOneWidget);
+    });
+
     testWidgets('offers the runtime decisions in order and reports them', (
       tester,
     ) async {
