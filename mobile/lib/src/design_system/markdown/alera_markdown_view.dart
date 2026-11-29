@@ -1,4 +1,5 @@
 import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
+import 'package:alera_mobile/src/design_system/markdown/alera_code_highlight.dart';
 import 'package:flutter/material.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 
@@ -47,7 +48,8 @@ class const AleraMarkdownView({
 }
 
 // Code scrolls sideways instead of wrapping: on a phone-width column a wrapped
-// line is indistinguishable from two lines.
+// line is indistinguishable from two lines. A finished fence in a known
+// language is colored like on desktop.
 Widget _buildCodeBlock(
   BuildContext context,
   String language,
@@ -55,6 +57,16 @@ Widget _buildCodeBlock(
   bool closed,
 ) {
   final theme = Theme.of(context);
+  final name = language.trim();
+  // A finished `math` fence is a formula: typeset it like `\[…\]`.
+  if (closed && name.toLowerCase() == 'math' && code.trim().isNotEmpty) {
+    return SingleChildScrollView(
+      scrollDirection: .horizontal,
+      child: GptMarkdown('\\[${code.trim()}\\]'),
+    );
+  }
+  final highlighted = closed ? aleraHighlightCode(code, name) : null;
+  final mono = AleraTokens.monoStyle.copyWith(color: AleraTokens.foreground);
   return DecoratedBox(
     decoration: BoxDecoration(
       color: AleraTokens.bg,
@@ -64,14 +76,14 @@ Widget _buildCodeBlock(
     child: Column(
       crossAxisAlignment: .stretch,
       children: <Widget>[
-        if (language.trim().isNotEmpty) ...<Widget>[
+        if (name.isNotEmpty) ...<Widget>[
           Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: AleraTokens.space8,
               vertical: AleraTokens.space6,
             ),
             child: Text(
-              language.trim(),
+              name,
               style: theme.textTheme.labelSmall?.copyWith(
                 color: AleraTokens.foregroundMuted,
               ),
@@ -82,12 +94,9 @@ Widget _buildCodeBlock(
         SingleChildScrollView(
           scrollDirection: .horizontal,
           padding: const EdgeInsets.all(AleraTokens.space8),
-          child: Text(
-            code,
-            style: AleraTokens.monoStyle.copyWith(
-              color: AleraTokens.foreground,
-            ),
-          ),
+          child: highlighted == null
+              ? Text(code, style: mono)
+              : Text.rich(highlighted, style: mono),
         ),
       ],
     ),

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
 import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
 import 'package:alera_mobile/src/design_system/badges/alera_badge.dart';
+import 'package:alera_mobile/src/design_system/markdown/alera_code_highlight.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_full_data.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_markdown.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_partial_text.dart';
@@ -67,7 +68,7 @@ class const _CommandHeader({required final AgentChatItem item})
       crossAxisAlignment: .stretch,
       spacing: AleraTokens.space4,
       children: <Widget>[
-        _Block(text: '\$ ${item.command}'),
+        _CommandBlock(command: item.command!),
         Wrap(
           spacing: AleraTokens.space8,
           runSpacing: AleraTokens.space4,
@@ -235,6 +236,31 @@ class const _Block({required final String text}) extends StatelessWidget {
       style: AleraTokens.monoStyle.copyWith(color: AleraTokens.foreground),
     ),
   );
+}
+
+/// The command a tool ran, colored as shell like a `bash` code fence.
+class const _CommandBlock({required final String command})
+    extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final mono = AleraTokens.monoStyle.copyWith(color: AleraTokens.foreground);
+    final text = _tail(command);
+    final highlighted = aleraHighlightCode(text, 'bash');
+    return _Frame(
+      child: SelectableText.rich(
+        TextSpan(
+          children: <InlineSpan>[
+            TextSpan(
+              text: '\$ ',
+              style: mono.copyWith(color: AleraTokens.foregroundMuted),
+            ),
+            highlighted ?? TextSpan(text: text),
+          ],
+        ),
+        style: mono,
+      ),
+    );
+  }
 }
 
 /// Code scrolls sideways rather than wrapping, like the Markdown code blocks.

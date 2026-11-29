@@ -49,6 +49,7 @@ dependencies:
   flutter_secure_storage: ^11.0.0
   flutter_svg: ^2.3.0
   gpt_markdown: ^1.2.1
+  re_highlight: ^0.0.3
   http: ^1.6.0
   image_picker: ^1.2.3
   lucide_icons_flutter: ^3.1.17
