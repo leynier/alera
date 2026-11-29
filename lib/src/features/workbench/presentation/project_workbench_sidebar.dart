@@ -16,6 +16,7 @@ import 'package:alera/src/features/activity/application/activity_navigation.dart
 import 'package:alera/src/features/activity/domain/activity_section.dart';
 import 'package:alera/src/features/agent_status/domain/agent_status.dart';
 import 'package:alera/src/features/agent_chat/application/agent_chat_title_actions.dart';
+import 'package:alera/src/features/agent_chat/presentation/agent_chat_title_text.dart';
 import 'package:alera/src/features/agent_chat/domain/agent_chat_tab.dart';
 import 'package:alera/src/features/agent_status/presentation/agent_identity_icon.dart';
 import 'package:alera/src/features/ai_assist/application/agent_title_providers.dart';

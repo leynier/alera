@@ -13,10 +13,11 @@ import 'package:alera/src/features/agent_chat/presentation/agent_chat_close_conf
 import 'package:alera/src/features/agent_chat/application/agent_chat_composer_commands.dart';
 import 'package:alera/src/features/agent_chat/application/agent_chat_find_requests.dart';
 import 'package:alera/src/features/agent_chat/application/agent_chat_shortcut_targets.dart';
+import 'package:alera/src/features/agent_chat/application/agent_chat_title_actions.dart';
 import 'package:alera/src/features/agent_chat/domain/agent_chat_tab.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_launch_scope.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart'
-    show AgentChatUpdateRequired;
+    show AgentChatRef, AgentChatUpdateRequired;
 import 'package:alera/src/features/keyboard/domain/keyboard_action.dart';
 import 'package:alera/src/features/keyboard/presentation/keyboard_command_palette_dialog.dart';
 import 'package:alera/src/features/workbench/application/workbench_listing.dart';
@@ -126,6 +127,8 @@ class const KeyboardCommandDispatcher({
         _chooseAgentChatModel();
       case KeyboardActionId.findInAgentChat:
         _findInAgentChat();
+      case KeyboardActionId.regenerateAgentChatTitle:
+        unawaited(_regenerateAgentChatTitle());
       case KeyboardActionId.increaseAgentChatEffort ||
           KeyboardActionId.decreaseAgentChatEffort ||
           KeyboardActionId.cycleAgentChatMode ||

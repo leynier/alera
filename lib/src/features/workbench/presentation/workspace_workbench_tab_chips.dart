@@ -169,13 +169,24 @@ class const _WorkspaceTabChip({
                   constraints: BoxConstraints(
                     maxWidth: _tabTitleMaxWidth(tab.kind),
                   ),
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    softWrap: false,
-                    overflow: .ellipsis,
-                    style: _tabTitleStyle(context, tab, active: active),
-                  ),
+                  child: switch (tab.agentChatId) {
+                    final chatId? when tab.kind == WorkspaceTabKind.agentChat =>
+                      AgentChatTitleText(
+                        chat: AgentChatRef(
+                          chatId: chatId,
+                          workspaceId: tab.workspaceId,
+                        ),
+                        title: title,
+                        style: _tabTitleStyle(context, tab, active: active),
+                      ),
+                    _ => Text(
+                      title,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: .ellipsis,
+                      style: _tabTitleStyle(context, tab, active: active),
+                    ),
+                  },
                 ),
                 const SizedBox(width: AleraTokens.space4),
                 if (tab.payload['agentTitleStatus'] == 'generating') ...[

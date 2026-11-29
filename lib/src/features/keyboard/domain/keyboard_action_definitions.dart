@@ -304,6 +304,14 @@ const List<KeybindingDefinition> keybindingDefinitions = <KeybindingDefinition>[
     searchKeywords: <String>['agent', 'chat', 'queue', 'steer'],
   ),
   KeybindingDefinition(
+    id: .regenerateAgentChatTitle,
+    label: 'Regenerate Title',
+    group: .tabs,
+    description: 'Ask the AI for a new title for the focused agent chat, or the active chat tab.',
+    defaultBindings: .uniform(<String>[]),
+    searchKeywords: <String>['agent', 'chat', 'title', 'rename', 'ai'],
+  ),
+  KeybindingDefinition(
     id: .findInAgentChat,
     label: 'Find in Chat',
     group: .tabs,

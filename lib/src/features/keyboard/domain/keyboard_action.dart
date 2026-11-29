@@ -84,6 +84,7 @@ enum KeyboardActionId {
   stopAgentChatTurn,
   editLastQueuedMessage,
   steerNextQueuedMessage,
+  regenerateAgentChatTitle,
   closeTab,
   nextTab,
   previousTab,

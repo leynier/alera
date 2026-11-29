@@ -140,6 +140,8 @@ class KeyboardActionIdMapper extends EnumMapper<KeyboardActionId> {
         return KeyboardActionId.editLastQueuedMessage;
       case r'steerNextQueuedMessage':
         return KeyboardActionId.steerNextQueuedMessage;
+      case r'regenerateAgentChatTitle':
+        return KeyboardActionId.regenerateAgentChatTitle;
       case r'closeTab':
         return KeyboardActionId.closeTab;
       case r'nextTab':
@@ -248,6 +250,8 @@ class KeyboardActionIdMapper extends EnumMapper<KeyboardActionId> {
         return r'editLastQueuedMessage';
       case KeyboardActionId.steerNextQueuedMessage:
         return r'steerNextQueuedMessage';
+      case KeyboardActionId.regenerateAgentChatTitle:
+        return r'regenerateAgentChatTitle';
       case KeyboardActionId.closeTab:
         return r'closeTab';
       case KeyboardActionId.nextTab:

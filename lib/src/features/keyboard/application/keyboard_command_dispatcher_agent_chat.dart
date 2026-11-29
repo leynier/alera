@@ -44,4 +44,29 @@ extension _KeyboardCommandDispatcherAgentChat on KeyboardCommandDispatcher {
     if (chatId == null) return;
     ref.read(agentChatFindRequestsProvider.notifier).open(chatId);
   }
+
+  /// Asks for a new title for the focused chat, or the active chat tab when
+  /// the command palette runs it. The title jobs report how it ended.
+  Future<void> _regenerateAgentChatTitle() async {
+    final tab = ref.read(workbenchControllerProvider).activeWorkspaceTab;
+    final chatId =
+        scopeTarget ??
+        (tab?.kind == WorkspaceTabKind.agentChat ? tab!.agentChatId : null);
+    final workspaceId = tab?.workspaceId;
+    if (chatId == null || workspaceId == null) return;
+    final chat = AgentChatRef(chatId: chatId, workspaceId: workspaceId);
+    if (agentChatTitleGenerating(ref, chat)) return;
+    if (!await agentChatTitleGenerationAvailable(ref)) {
+      AleraToast.publish(message: 'This runtime does not offer AI titles.');
+      return;
+    }
+    try {
+      await regenerateAgentChatTitle(ref, chat);
+    } on Object catch (error) {
+      AleraToast.publish(
+        message: 'Could not regenerate the title: $error',
+        tone: .error,
+      );
+    }
+  }
 }

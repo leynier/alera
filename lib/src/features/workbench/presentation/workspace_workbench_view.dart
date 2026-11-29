@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:alera/src/features/agent_chat/application/agent_chat_title_actions.dart';
+import 'package:alera/src/features/agent_chat/presentation/agent_chat_title_text.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_tab_hover.dart';
 import 'package:alera/src/features/ai_assist/application/agent_title_providers.dart';
 import 'package:alera/src/features/ai_assist/application/agent_title_service.dart';

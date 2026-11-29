@@ -89,11 +89,9 @@ class _AgentRunRowState extends ConsumerState<_AgentRunRow> {
                     ),
                     const SizedBox(width: AleraTokens.space6),
                     Expanded(
-                      child: Text(
-                        description,
-                        maxLines: 1,
-                        overflow: .ellipsis,
-                        style: theme.textTheme.labelSmall?.copyWith(
+                      child: switch ((
+                        _tab.agentChatId,
+                        theme.textTheme.labelSmall?.copyWith(
                           color: isActive
                               ? AleraTokens.foreground
                               : AleraTokens.foregroundMuted,
@@ -101,7 +99,23 @@ class _AgentRunRowState extends ConsumerState<_AgentRunRow> {
                               ? FontWeight.w600
                               : FontWeight.w500,
                         ),
-                      ),
+                      )) {
+                        (final chatId?, final style) when chat != null =>
+                          AgentChatTitleText(
+                            chat: AgentChatRef(
+                              chatId: chatId,
+                              workspaceId: _tab.workspaceId,
+                            ),
+                            title: description,
+                            style: style,
+                          ),
+                        (_, final style) => Text(
+                          description,
+                          maxLines: 1,
+                          overflow: .ellipsis,
+                          style: style,
+                        ),
+                      },
                     ),
                     if (hasBadge) ...<Widget>[
                       const SizedBox(width: AleraTokens.space4),
