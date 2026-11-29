@@ -42,6 +42,9 @@ fn excerpted(error: TransportError) -> TransportError {
 }
 
 /// The line of [tail] that explains the exit, or None when it has none.
+/// A launcher's error before its exit summary is kept with the summary
+/// (T3 Code 7e796802aa), and a Rust panic or abort is quoted from its
+/// location line instead of the trailing `RUST_BACKTRACE` note (c92d75e486).
 pub(crate) fn stderr_excerpt(tail: &str) -> Option<String> {
     let text = strip_controls(tail);
     let lines = text
@@ -49,18 +52,69 @@ pub(crate) fn stderr_excerpt(tail: &str) -> Option<String> {
         .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))
         .filter(|line| !line.is_empty())
         .collect::<Vec<_>>();
-    let line = lines
-        .iter()
-        .rev()
-        .find(|line| is_error_line(line))
-        .or_else(|| lines.last())?;
-    Some(if line.chars().count() > EXCERPT_MAX_CHARS {
-        let mut clipped = line.chars().take(EXCERPT_MAX_CHARS - 1).collect::<String>();
-        clipped.push('…');
+    let error_index = lines.iter().rposition(|line| is_error_line(line));
+    let cause_index = lines.iter().rposition(|line| !is_trailing_note(line));
+    let ends_with_note = cause_index.is_some_and(|index| index + 1 < lines.len());
+    let summary_last = lines.last().is_some_and(|line| is_exit_summary(line));
+    let index = match (error_index, cause_index) {
+        (Some(index), _) if !summary_last => index,
+        (_, Some(cause)) if ends_with_note => cause,
+        _ => lines.len().checked_sub(1)?,
+    };
+    let line = &lines[index];
+    let context = if is_exit_summary(line) {
+        2
+    } else if Some(index) == cause_index && ends_with_note {
+        1
+    } else {
+        0
+    };
+    let excerpt = lines[index.saturating_sub(context)..=index].join(" | ");
+    let count = excerpt.chars().count();
+    Some(if count <= EXCERPT_MAX_CHARS {
+        excerpt
+    } else if &excerpt != line {
+        let mut clipped = String::from('…');
+        clipped.extend(excerpt.chars().skip(count - (EXCERPT_MAX_CHARS - 1)));
         clipped
     } else {
-        line.clone()
+        let mut clipped = excerpt
+            .chars()
+            .take(EXCERPT_MAX_CHARS - 1)
+            .collect::<String>();
+        clipped.push('…');
+        clipped
     })
+}
+
+/// `note: run with RUST_BACKTRACE=1 …`, which Rust prints after the cause.
+fn is_trailing_note(line: &str) -> bool {
+    line.get(..6)
+        .is_some_and(|start| start.eq_ignore_ascii_case("note: "))
+}
+
+/// A wrapper's `… exit status 1`, `exit code 1` or `exited with code 1`.
+fn is_exit_summary(line: &str) -> bool {
+    let lower = line.to_ascii_lowercase();
+    let rest = lower.strip_suffix('.').unwrap_or(&lower);
+    let digits = rest.trim_end_matches(|c: char| c.is_ascii_digit());
+    if digits.len() == rest.len() {
+        return false;
+    }
+    let spaced = digits.trim_end();
+    if spaced.len() == digits.len() {
+        return false;
+    }
+    ["exit status", "exit code", "exited with code"]
+        .iter()
+        .any(|phrase| {
+            spaced.strip_suffix(phrase).is_some_and(|before| {
+                !before
+                    .chars()
+                    .last()
+                    .is_some_and(|c| c.is_alphanumeric() || c == '_')
+            })
+        })
 }
 
 /// `Error: …`, `TypeError [CODE]: …`, `fatal: …`, or a tracing line whose
@@ -191,5 +245,40 @@ mod tests {
         assert_eq!(long.chars().count(), 512);
         assert!(long.ends_with('…'));
         assert_eq!(excerpt(" \n\u{1b}[0m\n"), None);
+    }
+
+    #[test]
+    fn a_rust_failure_is_quoted_from_its_cause_not_the_backtrace_note() {
+        let note = "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace";
+        let panic = format!(
+            "thread 'main' panicked at codex-rs/core/src/codex.rs:120:5:\ncalled `Option::unwrap()` on a `None` value\n{note}\n"
+        );
+        assert_eq!(
+            excerpt(&panic).as_deref(),
+            Some("thread 'main' panicked at codex-rs/core/src/codex.rs:120:5: | called `Option::unwrap()` on a `None` value")
+        );
+        let abort = format!(
+            "thread 'tokio-rt-worker' (51304) has overflowed its stack\nmemory allocation of 45408 bytes failed\n{note}"
+        );
+        assert!(excerpt(&abort)
+            .unwrap()
+            .contains("memory allocation of 45408 bytes failed"));
+    }
+
+    #[test]
+    fn a_launcher_error_before_its_exit_summary_is_kept() {
+        assert_eq!(
+            excerpt(
+                "Error: spawn codex ENOENT\n    at x\nwrapper failed\ncommand exited with code 1\n"
+            )
+            .as_deref(),
+            Some("at x | wrapper failed | command exited with code 1")
+        );
+        assert_eq!(
+            excerpt("could not start\nprocess exited with exit status 127.").as_deref(),
+            Some("could not start | process exited with exit status 127.")
+        );
+        assert!(!super::is_exit_summary("exit code"));
+        assert!(!super::is_exit_summary("reexit code 1"));
     }
 }
