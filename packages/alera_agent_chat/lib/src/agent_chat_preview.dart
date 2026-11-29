@@ -2,6 +2,7 @@ import 'package:alera_agent_chat/src/agent_chat_context_transfer.dart';
 import 'package:alera_agent_chat/src/agent_chat_handoff.dart';
 import 'package:alera_agent_chat/src/agent_chat_item.dart';
 import 'package:alera_agent_chat/src/agent_chat_modes.dart';
+import 'package:alera_agent_chat/src/agent_chat_preview_text.dart';
 import 'package:alera_agent_chat/src/agent_chat_subagent.dart';
 import 'package:alera_agent_chat/src/agent_chat_summary.dart';
 import 'package:alera_agent_chat/src/agent_chat_timeline_projection.dart';
@@ -85,7 +86,9 @@ final class const AgentChatPreview({
     DateTime? now,
   }) {
     final status = call.subagentStatus;
-    final summary = _oneLine(call.subagent?.summary ?? call.subagentPrompt);
+    final summary = agentChatPreviewLine(
+      call.subagent?.summary ?? call.subagentPrompt,
+    );
     return AgentChatPreview(
       title: call.subagentLabel,
       lines: <AgentChatPreviewLine>[
@@ -233,16 +236,6 @@ String _firstText(List<String?> candidates, String fallback) {
     if (trimmed.isNotEmpty) return trimmed;
   }
   return fallback;
-}
-
-/// The first non-empty line of [text], bounded for a card.
-String? _oneLine(String? text) {
-  final line = text
-      ?.split('\n')
-      .map((line) => line.trim())
-      .firstWhere((line) => line.isNotEmpty, orElse: () => '');
-  if (line == null || line.isEmpty) return null;
-  return line.length <= 140 ? line : '${line.substring(0, 139)}…';
 }
 
 /// "just now", "5 min ago", "3 h ago", "2 d ago".

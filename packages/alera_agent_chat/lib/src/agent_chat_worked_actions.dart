@@ -1,5 +1,6 @@
 import 'package:alera_agent_chat/src/agent_chat_item.dart';
 import 'package:alera_agent_chat/src/agent_chat_json.dart';
+import 'package:alera_agent_chat/src/agent_chat_preview_text.dart';
 import 'package:alera_agent_chat/src/agent_chat_subagent.dart';
 
 /// The verb a "Worked for" row uses for an activity item.
@@ -245,14 +246,14 @@ String _summaryPart(
   };
 }
 
-/// "4s", "1m 5s", "2h 3m" for a turn's working time.
+/// "4s", "1m 0s", "1m 5s", "2h 3m" for a turn's working time.
 String agentChatDurationLabel(Duration duration) {
   final seconds = duration.inSeconds;
   if (seconds < 60) return '${seconds < 1 ? 1 : seconds}s';
   final minutes = duration.inMinutes;
   if (minutes < 60) {
     final rest = seconds - minutes * 60;
-    return rest == 0 ? '${minutes}m' : '${minutes}m ${rest}s';
+    return '${minutes}m ${rest}s';
   }
   final hours = duration.inHours;
   final rest = minutes - hours * 60;
@@ -273,7 +274,7 @@ String agentChatReasoningLabel(AgentChatItem item) {
 String? agentChatReasoningSnippet(String text, {int maxLength = 140}) {
   String? line;
   for (final candidate in text.split('\n')) {
-    final cleaned = candidate
+    final cleaned = agentChatStripPreviewMarkup(candidate)
         .replaceFirst(RegExp(r'^\s*(#+|>)\s*'), '')
         .replaceAll(RegExp(r'\*\*|__|`'), '')
         .trim();
@@ -286,6 +287,5 @@ String? agentChatReasoningSnippet(String text, {int maxLength = 140}) {
   final flat = line.replaceAll(RegExp(r'\s+'), ' ');
   final end = RegExp(r'[.!?](\s|$)').firstMatch(flat);
   final sentence = end == null ? flat : flat.substring(0, end.start + 1);
-  if (sentence.length <= maxLength) return sentence;
-  return '${sentence.substring(0, maxLength - 1).trimRight()}\u2026';
+  return agentChatClampCharacters(sentence, maxLength);
 }

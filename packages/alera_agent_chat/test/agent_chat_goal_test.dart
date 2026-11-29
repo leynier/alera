@@ -225,8 +225,8 @@ void main() {
       final minute = _present(
         _goal(AgentChatGoalStatus.paused, timeUsedSeconds: 60),
       );
-      expect(minute.usage, '1m');
-      expect(minute.heading, 'Goal paused · 1m');
+      expect(minute.usage, '1m 0s');
+      expect(minute.heading, 'Goal paused · 1m 0s');
       expect(
         _present(_goal(AgentChatGoalStatus.paused, timeUsedSeconds: 3720))
             .usage,

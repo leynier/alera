@@ -1,6 +1,7 @@
 import 'package:alera_agent_chat/src/agent_chat_json.dart';
 import 'package:alera_agent_chat/src/agent_chat_modes.dart';
 import 'package:alera_agent_chat/src/agent_chat_orchestration_target.dart';
+import 'package:alera_agent_chat/src/agent_chat_preview_text.dart';
 
 /// Where a task is. It settles with the child's turn started for it, never
 /// with the acknowledgement of the request that created it.
@@ -259,12 +260,7 @@ class const AgentChatTask({
   String get displayTitle {
     final title = this.title?.trim();
     if (title != null && title.isNotEmpty) return title;
-    final line = brief
-        ?.split('\n')
-        .map((line) => line.trim())
-        .firstWhere((line) => line.isNotEmpty, orElse: () => '');
-    if (line == null || line.isEmpty) return 'Task $id';
-    return line.length > 120 ? '${line.substring(0, 119)}…' : line;
+    return agentChatPreviewLine(brief, maxLength: 120) ?? 'Task $id';
   }
 }
 

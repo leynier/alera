@@ -128,7 +128,7 @@ void main() {
       ),
     );
     expect(
-      find.text('Goal reached its token budget · 50k / 50k tokens · 10m'),
+      find.text('Goal reached its token budget · 50k / 50k tokens · 10m 0s'),
       findsOneWidget,
     );
     expect(find.text('Ship the release notes'), findsOneWidget);
