@@ -36,5 +36,6 @@ impl ChatSession {
             self.header.session.capabilities["reasoningEffort"] =
                 super::wire::json(&provider.reasoning_effort_capabilities());
         }
+        self.apply_turn_input_capabilities();
     }
 }

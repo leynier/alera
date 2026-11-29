@@ -16,6 +16,11 @@ pub trait Provider: Send {
     fn subagent_capabilities(&self) -> SubagentCapabilities {
         SubagentCapabilities::default()
     }
+    /// What the live session negotiated to take in a turn, or `None` when
+    /// the provider's declared traits already say it.
+    fn turn_input_capabilities(&self) -> Option<crate::TurnInputCapabilities> {
+        None
+    }
     fn session(&self) -> Option<&ProviderSession>;
     /// Where the provider reports the step it is on while a session or turn
     /// starts (see `StartupPhaseReporter`). Set once, before `initialize`.

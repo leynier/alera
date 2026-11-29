@@ -54,6 +54,10 @@ impl<T: JsonTransport> Provider for AntigravityProvider<T> {
         self.inner.capabilities()
     }
 
+    fn turn_input_capabilities(&self) -> Option<alera_provider_protocol::TurnInputCapabilities> {
+        self.inner.turn_input_capabilities()
+    }
+
     /// Before a session exists, the wire support: thinking levels are set
     /// through the session's `thought_level` option at start and before a
     /// turn, so the runtime may pass a level the catalog verified. A live

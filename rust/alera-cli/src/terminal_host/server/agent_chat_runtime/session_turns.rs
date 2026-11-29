@@ -8,7 +8,6 @@ use crate::terminal_host::host_error::{HostError, HostResult};
 use super::commands::{conflict, unsupported, CallerCtx, SendInput};
 use super::ids::{new_id, now};
 use super::item_normalization::segment_complete_item;
-use super::provider_traits::provider_traits;
 use super::session::{ChatSession, DeferredTurn, FLUSH_TEXT_BYTES};
 use super::session_turn_admission::{
     is_bare_compact, provider_attachments, NOTHING_TO_COMPACT_MESSAGE,
@@ -75,25 +74,17 @@ impl ChatSession {
                 ));
             }
         }
-        let traits = provider_traits(&self.header.provider);
         let interaction = input
             .interaction_mode
             .clone()
             .unwrap_or_else(|| self.header.session.interaction_mode.clone());
-        if !traits
-            .as_ref()
-            .is_some_and(|traits| traits.interaction_modes.contains(&interaction.as_str()))
-        {
+        if !self.accepts_interaction_mode(&interaction) {
             return Err(unsupported(format!(
                 "{} does not support the {interaction} interaction mode.",
                 self.header.provider
             )));
         }
-        if !input.attachments.is_empty()
-            && !traits
-                .as_ref()
-                .is_some_and(|traits| traits.images || traits.files)
-        {
+        if !input.attachments.is_empty() && !self.accepts_attachments() {
             return Err(unsupported(format!(
                 "{} does not accept attachments.",
                 self.header.provider

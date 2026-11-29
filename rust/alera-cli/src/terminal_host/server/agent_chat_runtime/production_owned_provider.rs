@@ -106,6 +106,9 @@ impl Provider for OwnedProvider {
     fn native_history_capabilities(&self) -> NativeHistoryCapabilities {
         self.provider.native_history_capabilities()
     }
+    fn turn_input_capabilities(&self) -> Option<alera_provider_protocol::TurnInputCapabilities> {
+        self.provider.turn_input_capabilities()
+    }
     async fn initialize(&mut self) -> Result<(), ProviderError> {
         self.provider.initialize().await
     }

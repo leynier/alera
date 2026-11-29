@@ -25,6 +25,7 @@ mod skill_order;
 mod slash_command;
 mod startup_phase;
 mod subagent;
+mod turn_input_capabilities;
 mod validation;
 mod workflow;
 
@@ -53,6 +54,7 @@ pub use skill_order::*;
 pub use slash_command::*;
 pub use startup_phase::*;
 pub use subagent::*;
+pub use turn_input_capabilities::*;
 pub use workflow::*;
 
 pub use alera_agent_transport as transport;

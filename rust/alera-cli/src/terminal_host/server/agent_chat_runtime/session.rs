@@ -88,6 +88,8 @@ pub(crate) struct ChatSession {
     pub(super) has_items: bool,
     pub(super) provider: Option<BoxedProvider>,
     pub(super) live_caps: Option<ProviderCapabilities>,
+    /// What the agent last negotiated to take in a turn.
+    pub(super) turn_inputs: Option<alera_provider_protocol::TurnInputCapabilities>,
     /// The skills the live provider last reported (`session.skills.updated`).
     /// Kept out of the header: lists can be large and clients fetch them
     /// through `agentChat.skills` only when the composer asks.
@@ -238,6 +240,7 @@ impl ChatSession {
             has_items: !page_items.is_empty(),
             provider: None,
             live_caps: None,
+            turn_inputs: None,
             provider_skills: None,
             process_epoch: super::ids::process_epoch(),
             events_armed: false,

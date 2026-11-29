@@ -6,8 +6,8 @@ use crate::transport::raw;
 use crate::AcpProvider;
 use alera_agent_transport::JsonTransport;
 use alera_provider_protocol::{
-    EventKind, InteractionMode, Provider, ProviderError, ProviderEvent, ProviderRefs,
-    SessionStatus, TurnInput, TurnStartResult,
+    EventKind, Provider, ProviderError, ProviderEvent, ProviderRefs, SessionStatus, TurnInput,
+    TurnStartResult,
 };
 use serde_json::json;
 use uuid::Uuid;
@@ -33,21 +33,14 @@ impl<T: JsonTransport> AcpProvider<T> {
                 "cannot start an ACP turn while another turn is active".into(),
             ));
         }
-        if !input.attachments.is_empty() {
-            return Err(ProviderError::Unsupported(
-                "ACP attachment forwarding is not negotiated by this adapter".into(),
-            ));
-        }
         if input.options.keys().any(|key| key != "reasoningEffort") {
             return Err(ProviderError::Unsupported(
                 "ACP turn options require a provider flavor mapping".into(),
             ));
         }
-        if input.interaction_mode != InteractionMode::Default {
-            return Err(ProviderError::Unsupported(
-                "ACP per-turn interaction mode is not negotiated by this adapter".into(),
-            ));
-        }
+        let prompt = crate::attachments::prompt_blocks(&input, self.prompt_capabilities()).await?;
+        self.apply_interaction_mode(&session.native_thread_id, input.interaction_mode)
+            .await?;
         self.apply_turn_model(&session.native_thread_id, input.model.as_deref())
             .await?;
         if let Some(effort) = alera_provider_protocol::reasoning_effort(&input.options)? {
@@ -59,21 +52,20 @@ impl<T: JsonTransport> AcpProvider<T> {
             .as_ref()
             .and_then(|active| active.model.clone());
         let turn_id = format!("turn:{}", Uuid::new_v4());
-        let prompt_text = input.input.clone();
         let prompt_meta = (self.config.flavor == AcpFlavor::Grok)
             .then(|| json!({"promptId": turn_id, "requestId": turn_id}));
         let prompt_id = self
             .client
             .begin_prompt_with_meta(
                 &session.native_thread_id,
-                vec![json!({"type":"text","text":prompt_text.clone()})],
+                prompt.clone(),
                 prompt_meta.clone(),
             )
             .await
             .map_err(acp_error)?;
         let mut prompt_params = json!({
             "sessionId": session.native_thread_id,
-            "prompt": [{"type":"text","text":prompt_text}]
+            "prompt": recorded_prompt(&prompt)
         });
         if let Some(meta) = prompt_meta {
             prompt_params["_meta"] = meta;
@@ -116,4 +108,21 @@ impl<T: JsonTransport> AcpProvider<T> {
             native_turn_id: None,
         })
     }
+}
+
+/// The prompt as the turn's raw event keeps it: native attachments without
+/// their bytes or text.
+fn recorded_prompt(prompt: &[serde_json::Value]) -> Vec<serde_json::Value> {
+    prompt
+        .iter()
+        .map(
+            |block| match block.get("type").and_then(serde_json::Value::as_str) {
+                Some("image") => json!({"type": "image", "mimeType": block.get("mimeType")}),
+                Some("resource") => {
+                    json!({"type": "resource", "uri": block.pointer("/resource/uri")})
+                }
+                _ => block.clone(),
+            },
+        )
+        .collect()
 }

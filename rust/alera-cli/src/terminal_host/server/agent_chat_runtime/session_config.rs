@@ -89,21 +89,22 @@ impl ChatSession {
                 "approval-required".into()
             }
         });
-        let interaction_mode = input.interaction_mode.clone().unwrap_or_else(|| {
-            if traits
-                .interaction_modes
-                .contains(&self.header.session.interaction_mode.as_str())
-            {
-                self.header.session.interaction_mode.clone()
-            } else {
-                "default".into()
-            }
-        });
-        if !traits.runtime_modes.contains(&runtime_mode.as_str())
-            || !traits
-                .interaction_modes
-                .contains(&interaction_mode.as_str())
-        {
+        let (interaction_mode, takes_interaction) = {
+            let takes_mode = |mode: &str| {
+                traits.interaction_modes.contains(&mode)
+                    || (!switching && self.accepts_interaction_mode(mode))
+            };
+            let interaction_mode = input.interaction_mode.clone().unwrap_or_else(|| {
+                if takes_mode(&self.header.session.interaction_mode) {
+                    self.header.session.interaction_mode.clone()
+                } else {
+                    "default".into()
+                }
+            });
+            let takes_interaction = takes_mode(&interaction_mode);
+            (interaction_mode, takes_interaction)
+        };
+        if !traits.runtime_modes.contains(&runtime_mode.as_str()) || !takes_interaction {
             return Err(unsupported(
                 "This agent does not support the requested runtime or interaction mode.",
             ));
@@ -159,9 +160,7 @@ impl ChatSession {
     }
 
     fn set_interaction_mode(&mut self, mode: &str) -> HostResult<()> {
-        if !provider_traits(&self.header.provider)
-            .is_some_and(|traits| traits.interaction_modes.contains(&mode))
-        {
+        if !self.accepts_interaction_mode(mode) {
             return Err(unsupported(format!(
                 "{} does not support the {mode} interaction mode.",
                 self.header.provider
@@ -184,6 +183,7 @@ impl ChatSession {
             let _ = tokio::time::timeout(CLOSE_TIMEOUT, process.close()).await;
         }
         self.live_caps = None;
+        self.turn_inputs = None;
         self.events_armed = false;
         // Another agent has its own commands; it reports them once it starts.
         self.header.session.commands.clear();

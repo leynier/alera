@@ -104,6 +104,10 @@ impl<T: JsonTransport> Provider for AcpRegistryProvider<T> {
         self.inner.capabilities()
     }
 
+    fn turn_input_capabilities(&self) -> Option<alera_provider_protocol::TurnInputCapabilities> {
+        self.inner.turn_input_capabilities()
+    }
+
     fn subagent_capabilities(&self) -> alera_provider_protocol::SubagentCapabilities {
         self.inner.subagent_capabilities()
     }

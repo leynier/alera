@@ -107,6 +107,9 @@ impl Provider for InstructedProvider {
     fn native_history_capabilities(&self) -> NativeHistoryCapabilities {
         self.inner.native_history_capabilities()
     }
+    fn turn_input_capabilities(&self) -> Option<alera_provider_protocol::TurnInputCapabilities> {
+        self.inner.turn_input_capabilities()
+    }
     fn subagent_capabilities(&self) -> SubagentCapabilities {
         self.inner.subagent_capabilities()
     }

@@ -1,6 +1,7 @@
 //! Shared provider adapter for Agent Client Protocol runtimes.
 
 mod antigravity_questions;
+mod attachments;
 mod config;
 mod construction;
 mod mapping;
@@ -12,6 +13,7 @@ mod model_selection;
 mod native_children;
 mod native_children_route;
 mod permission_payload;
+mod plan_mode;
 mod plans;
 mod policy;
 mod prompt_lifecycle;

@@ -31,6 +31,7 @@ pub struct AcpProvider<T> {
     pub(crate) tracked_tool_calls: crate::tracked_tool_calls::TrackedToolCalls,
     pub(crate) usage: crate::usage::AcpUsageState,
     pub(crate) plans: crate::plans::AcpPlans,
+    pub(crate) plan_modes: crate::plan_mode::PlanModes,
     pub(crate) tool_call_states: crate::tool_call_merge::ToolCallStates,
     pub(crate) prompt_lifecycle: crate::prompt_lifecycle::PromptLifecycle,
     pub(crate) startup_phase: alera_provider_protocol::StartupPhaseReporter,
@@ -83,6 +84,15 @@ impl<T: JsonTransport> Provider for AcpProvider<T> {
     }
     fn subagent_capabilities(&self) -> alera_provider_protocol::SubagentCapabilities {
         self.native_subagent_capabilities()
+    }
+    fn turn_input_capabilities(&self) -> Option<alera_provider_protocol::TurnInputCapabilities> {
+        self.client.initialized()?;
+        let prompt = self.prompt_capabilities();
+        Some(alera_provider_protocol::TurnInputCapabilities {
+            images: prompt.image,
+            files: prompt.embedded_context,
+            plan: self.session.is_some() && self.offers_plan_mode(),
+        })
     }
     fn reasoning_effort_capabilities(
         &self,
@@ -216,6 +226,7 @@ impl<T: JsonTransport> Provider for AcpProvider<T> {
             })?;
         self.session_config_options = response.config_options.clone();
         self.session_models = crate::model_inventory::legacy_model_state(&response.raw);
+        self.plan_modes.start(&response.raw);
         if let Some(model) = input.model.as_deref() {
             self.validate_model(model)?;
             let resuming = input.resume_thread_id.is_some();
@@ -334,6 +345,9 @@ impl<T: JsonTransport> Provider for AcpProvider<T> {
                     .and_then(serde_json::Value::as_array)
                 {
                     self.session_config_options = options.clone();
+                }
+                if let Some(update) = params.get("update") {
+                    self.follow_mode_update(update);
                 }
             }
         }
