@@ -23,15 +23,24 @@ pub(crate) fn map_message<T: JsonTransport>(
     }
     let child =
         thread_id(&params).is_some_and(|id| provider.native_child_parents.contains_key(&id));
+    let mut notice = None;
     if !child {
         provider.startup_phases.observe(&method, &params);
+        notice = provider.mcp_startup_notice(&method, &params);
     }
     if provider.drops_goal_orphan(&method, &params) {
         return Ok(None);
     }
     let event = map_notification(provider, &method, params.clone(), message)?;
     let event = provider.apply_goal_notification(&method, &params, event);
-    Ok(event.and_then(|event| provider.apply_image_notification(&method, &params, event)))
+    let event = event.and_then(|event| provider.apply_image_notification(&method, &params, event));
+    // The failure notice follows the status it explains.
+    let Some(notice) = notice else {
+        return Ok(event);
+    };
+    provider.queued_events.extend(event);
+    provider.queued_events.push_back(notice);
+    Ok(None)
 }
 
 /// The event of a notification Alera makes up for a turn that never reaches

@@ -99,6 +99,13 @@ async fn failed_mcp_startup_preserves_server_status_and_failure_details() {
     assert_eq!(event.raw.as_ref().unwrap().payload, frame);
     event.validate().unwrap();
     assert_eq!(provider.session().unwrap().status, SessionStatus::Ready);
+    let notice = support::next_event(&mut provider).await.unwrap().unwrap();
+    assert_eq!(notice.kind, EventKind::RuntimeWarning);
+    assert_eq!(
+        notice.payload["message"],
+        "MCP server alera failed to start: boom"
+    );
+    notice.validate().unwrap();
 }
 
 #[tokio::test]
