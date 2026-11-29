@@ -15,6 +15,7 @@
   },
   "vars": {
     "EVENT_DELIVERY_PUMP": "false",
+    "MCP_CODE_MODE_ENABLED": "true",
     "MCP_ENABLED": "true",
     "MCP_EVENTS_ENABLED": "false",
     "MCP_RESOURCE": "https://api.alera.build/v1/mcp",
@@ -22,6 +23,11 @@
     "RELAY_ISSUER": "https://api.alera.build",
     "RELAY_JWKS_URL": "https://api.alera.build/.well-known/jwks.json"
   },
+  "worker_loaders": [
+    {
+      "binding": "MCP_CODE_LOADER"
+    }
+  ],
   "durable_objects": {
     "bindings": [
       {
