@@ -4,95 +4,92 @@ import 'package:alera/src/design_system/forms/alera_text_field.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
 import 'package:material_ui/material_ui.dart';
 
-enum AgentChatElicitationFieldKind { text, integer, number, boolean }
-
-/// One field of a flat MCP form, read from its JSON schema property.
-class const AgentChatElicitationField({
-  required final String key,
-  required final String label,
-  required final AgentChatElicitationFieldKind kind,
-  required final bool isRequired,
-  final String? helper,
-  final Object? initial,
-}) {
-  factory parse(String key, Object? schema, {required bool isRequired}) {
-    final json = agentChatJsonMap(schema);
-    return AgentChatElicitationField(
-      key: key,
-      label: agentChatJsonString(json['title']) ?? key,
-      helper: agentChatJsonString(json['description']),
-      kind: switch (json['type']) {
-        'integer' => .integer,
-        'number' => .number,
-        'boolean' => .boolean,
-        _ => .text,
-      },
-      isRequired: isRequired,
-      initial: json['default'],
-    );
-  }
-
-  String get initialText => switch (initial) {
-    final String text => text,
-    final num number => '$number',
-    _ => '',
-  };
-}
-
-/// What the user has entered in a flat MCP form, and whether it is valid.
-/// Only an elicitation whose form Alera can render has fields.
+/// What the user has entered in an MCP form, and whether it is valid. Only
+/// an elicitation whose form Alera can render has fields.
 class AgentChatElicitationForm {
   AgentChatElicitationForm(AgentChatElicitation? elicitation)
-    : fields = <AgentChatElicitationField>[
-        if (elicitation != null && elicitation.hasSupportedForm)
-          for (final MapEntry(:key, :value) in elicitation.properties.entries)
-            AgentChatElicitationField.parse(
-              key,
-              value,
-              isRequired: elicitation.requiredFields.contains(key),
-            ),
-      ] {
+    : fields = elicitation != null && elicitation.hasSupportedForm
+          ? elicitation.fields ?? const <AgentChatElicitationSchemaField>[]
+          : const <AgentChatElicitationSchemaField>[] {
     for (final field in fields) {
-      if (field.kind == .boolean) {
-        _flags[field.key] = field.initial == true;
-        continue;
+      switch (field.type) {
+        case .boolean:
+          _flags[field.key] = field.initial == true;
+        case .choice || .multiChoice:
+          _picked[field.key] = <String>{
+            for (final value in <Object?>[
+              ...?(field.initial is List ? field.initial as List : null),
+              if (field.initial is String) field.initial,
+            ])
+              if (field.choices.any((choice) => choice.value == value))
+                value! as String,
+          };
+          if (field.companion case final companion?) {
+            _text[companion] = TextEditingController();
+          }
+        case _:
+          final initialText = _initialText(field.initial);
+          _text[field.key] = TextEditingController(text: initialText);
+          if (initialText.isNotEmpty) _checked.add(field.key);
       }
-      final initialText = field.initialText;
-      _text[field.key] = TextEditingController(text: initialText);
-      if (initialText.isNotEmpty) _checked.add(field.key);
     }
   }
 
-  final List<AgentChatElicitationField> fields;
+  final List<AgentChatElicitationSchemaField> fields;
   final Map<String, TextEditingController> _text =
       <String, TextEditingController>{};
   final Map<String, bool> _flags = <String, bool>{};
+  final Map<String, Set<String>> _picked = <String, Set<String>>{};
 
   /// Fields whose errors are on screen: those the user edited and those the
   /// server prefilled. An untouched empty field stays quiet, while a bad
   /// default still shows why Accept is disabled.
   final Set<String> _checked = <String>{};
 
-  TextEditingController? textOf(AgentChatElicitationField field) =>
-      _text[field.key];
+  static String _initialText(Object? initial) => switch (initial) {
+    final String text => text,
+    final num number => '$number',
+    _ => '',
+  };
 
-  bool flagOf(AgentChatElicitationField field) => _flags[field.key] ?? false;
+  /// The text field of [field], or of its typed companion for a choice.
+  TextEditingController? textOf(AgentChatElicitationSchemaField field) =>
+      _text[field.companion ?? field.key];
 
-  void setFlag(AgentChatElicitationField field, bool value) {
+  bool flagOf(AgentChatElicitationSchemaField field) =>
+      _flags[field.key] ?? false;
+
+  void setFlag(AgentChatElicitationSchemaField field, bool value) {
     _flags[field.key] = value;
   }
 
-  void markEdited(AgentChatElicitationField field) {
+  bool isPicked(AgentChatElicitationSchemaField field, String value) =>
+      _picked[field.key]?.contains(value) ?? false;
+
+  /// Checks or unchecks [value]; a single choice keeps only the last one.
+  void pick(AgentChatElicitationSchemaField field, String value, bool on) {
+    final picked = _picked.putIfAbsent(field.key, () => <String>{});
+    if (field.type == .choice) picked.clear();
+    on ? picked.add(value) : picked.remove(value);
     _checked.add(field.key);
   }
 
-  String? errorOf(AgentChatElicitationField field) {
-    if (field.kind == .boolean) return null;
+  void markEdited(AgentChatElicitationSchemaField field) {
+    _checked.add(field.key);
+  }
+
+  String? errorOf(AgentChatElicitationSchemaField field) {
+    if (field.type == .boolean) return null;
+    if (field.isChoice) {
+      final typed = textOf(field)?.text.trim() ?? '';
+      final empty = (_picked[field.key]?.isEmpty ?? true) && typed.isEmpty;
+      return empty && field.isRequired ? 'Choose an answer.' : null;
+    }
     final text = _text[field.key]?.text.trim() ?? '';
     if (text.isEmpty) {
       return field.isRequired ? 'This field is required.' : null;
     }
-    return switch (field.kind) {
+    return switch (field.type) {
       .integer when int.tryParse(text) == null => 'Enter a whole number.',
       .number when !(double.tryParse(text)?.isFinite ?? false) =>
         'Enter a number.',
@@ -100,24 +97,40 @@ class AgentChatElicitationForm {
     };
   }
 
-  String? visibleErrorOf(AgentChatElicitationField field) =>
+  String? visibleErrorOf(AgentChatElicitationSchemaField field) =>
       _checked.contains(field.key) ? errorOf(field) : null;
 
   bool get isValid => fields.every((field) => errorOf(field) == null);
 
-  /// The typed values to send: every boolean, and the other fields that hold
-  /// anything.
+  /// The typed values to send: every boolean, the picked choices, a typed
+  /// companion answer, and the other fields that hold anything.
   Map<String, Object?> content() {
     final content = <String, Object?>{};
     for (final field in fields) {
-      if (field.kind == .boolean) {
+      if (field.type == .boolean) {
         content[field.key] = flagOf(field);
+        continue;
+      }
+      if (field.isChoice) {
+        final picked = <String>[
+          for (final choice in field.choices)
+            if (isPicked(field, choice.value)) choice.value,
+        ];
+        if (field.type == .multiChoice && picked.isNotEmpty) {
+          content[field.key] = picked;
+        } else if (picked.isNotEmpty) {
+          content[field.key] = picked.single;
+        }
+        final typed = textOf(field)?.text.trim() ?? '';
+        if (field.companion case final companion? when typed.isNotEmpty) {
+          content[companion] = typed;
+        }
         continue;
       }
       final raw = _text[field.key]?.text ?? '';
       final text = raw.trim();
       if (text.isEmpty) continue;
-      content[field.key] = switch (field.kind) {
+      content[field.key] = switch (field.type) {
         .integer => int.parse(text),
         .number => double.parse(text),
         _ => raw,
@@ -133,8 +146,9 @@ class AgentChatElicitationForm {
   }
 }
 
-/// The fields of [form]: a text field per string, number or integer field
-/// and a checkbox per boolean one, each with its description below it.
+/// The fields of [form]: a text field per string, number or integer field,
+/// a checkbox per boolean one and per choice, each with its description
+/// below it. A choice with a typed companion offers an Other field.
 class const AgentChatElicitationFields({
   super.key,
   required final AgentChatElicitationForm form,
@@ -154,8 +168,10 @@ class const AgentChatElicitationFields({
     );
   }
 
-  Widget _buildField(ThemeData theme, AgentChatElicitationField field) {
-    final control = field.kind == .boolean
+  Widget _buildField(ThemeData theme, AgentChatElicitationSchemaField field) {
+    final control = field.isChoice
+        ? _buildChoices(theme, field)
+        : field.type == .boolean
         ? Align(
             alignment: Alignment.centerLeft,
             child: AleraCheckbox(
@@ -172,7 +188,7 @@ class const AgentChatElicitationFields({
             controller: form.textOf(field),
             labelText: field.isRequired ? '${field.label} *' : field.label,
             errorText: form.visibleErrorOf(field),
-            keyboardType: switch (field.kind) {
+            keyboardType: switch (field.type) {
               .integer => const TextInputType.numberWithOptions(signed: true),
               .number => const TextInputType.numberWithOptions(
                 signed: true,
@@ -200,6 +216,48 @@ class const AgentChatElicitationFields({
             color: AleraTokens.foregroundMuted,
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _buildChoices(ThemeData theme, AgentChatElicitationSchemaField field) {
+    final typed = form.textOf(field);
+    return Column(
+      mainAxisSize: .min,
+      crossAxisAlignment: .start,
+      spacing: AleraTokens.space4,
+      children: <Widget>[
+        Text(
+          field.isRequired ? '${field.label} *' : field.label,
+          style: theme.textTheme.bodyMedium,
+        ),
+        for (final choice in field.choices)
+          AleraCheckbox(
+            value: form.isPicked(field, choice.value),
+            label: choice.label,
+            enabled: enabled,
+            onChanged: (value) {
+              form.pick(field, choice.value, value);
+              onChanged();
+            },
+          ),
+        if (typed != null)
+          AleraTextField(
+            controller: typed,
+            labelText: 'Other',
+            enabled: enabled,
+            onChanged: (_) {
+              form.markEdited(field);
+              onChanged();
+            },
+          ),
+        if (form.visibleErrorOf(field) case final error?)
+          Text(
+            error,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: AleraTokens.error,
+            ),
+          ),
       ],
     );
   }

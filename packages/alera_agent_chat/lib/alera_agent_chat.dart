@@ -12,6 +12,7 @@ export 'src/agent_chat_composer_labels.dart';
 export 'src/agent_chat_composer_mention_search.dart';
 export 'src/agent_chat_composer_triggers.dart';
 export 'src/agent_chat_context_transfer.dart';
+export 'src/agent_chat_elicitation_schema.dart';
 export 'src/agent_chat_error_message.dart';
 export 'src/agent_chat_feedback.dart';
 export 'src/agent_chat_generated_image.dart';

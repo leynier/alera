@@ -1,3 +1,4 @@
+import 'package:alera_agent_chat/src/agent_chat_elicitation_schema.dart';
 import 'package:alera_agent_chat/src/agent_chat_json.dart';
 import 'package:alera_agent_chat/src/agent_chat_modes.dart';
 
@@ -47,6 +48,9 @@ class const AgentChatQuestion({
   /// The provider needs a choice; a multi-select question that is not
   /// required can be answered with nothing checked.
   final bool required = false,
+
+  /// The provider said the question may be left blank (`required: false`).
+  final bool optional = false,
 }) {
   factory fromJson(Object? value, {int index = 0}) {
     final json = agentChatJsonMap(value);
@@ -71,11 +75,13 @@ class const AgentChatQuestion({
       masked: agentChatJsonBool(json['masked']),
       placeholder: agentChatJsonString(json['placeholder']),
       required: agentChatJsonBool(json['required']),
+      optional: json['required'] == false,
     );
   }
 
-  /// Whether nothing checked is an answer: "none of these".
-  bool get acceptsEmptyAnswer => multiSelect && !required;
+  /// Whether no answer is an answer: nothing checked in a multi-select
+  /// ("none of these"), or a question the provider marked optional.
+  bool get acceptsEmptyAnswer => optional || (multiSelect && !required);
 }
 
 /// How both apps present an MCP elicitation, so they offer the same answers.
@@ -114,19 +120,14 @@ class const AgentChatElicitation({
   Set<String> get requiredFields =>
       agentChatJsonStringList(schema['required']).toSet();
 
-  /// Flat forms of string, number, integer and boolean fields are the only
-  /// shape the apps render; anything richer is declined or cancelled.
-  bool get hasSupportedForm =>
-      properties.isNotEmpty &&
-      properties.values.every((property) {
-        final field = agentChatJsonMap(property);
-        final type = agentChatJsonString(field['type']);
-        return type == null ||
-            type == 'string' ||
-            type == 'number' ||
-            type == 'integer' ||
-            type == 'boolean';
-      });
+  /// The form's fields, or null when one has a shape the apps cannot
+  /// render: flat string, number, integer and boolean fields, choices and
+  /// arrays of choices, each choice with an optional typed companion.
+  List<AgentChatElicitationSchemaField>? get fields =>
+      AgentChatElicitationSchemaField.parseAll(properties, requiredFields);
+
+  /// Forms the apps render; anything richer is declined or cancelled.
+  bool get hasSupportedForm => properties.isNotEmpty && fields != null;
 
   /// What the person can do with it. Accept is offered for every shape but
   /// [AgentChatElicitationShape.unsupported], since accepting a form nobody

@@ -151,6 +151,7 @@ class _AgentChatQuestionCardState extends State<AgentChatQuestionCard> {
   }
 
   bool _answered(AgentChatQuestion question) =>
+      question.acceptsEmptyAnswer ||
       (_selected[question.id]?.isNotEmpty ?? false) ||
       (_custom[question.id]?.text.trim().isNotEmpty ?? false);
 
