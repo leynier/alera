@@ -68,7 +68,11 @@ impl ChatSession {
         };
         let effort = match &input.reasoning_effort {
             Some(effort) => effort.clone(),
-            None if switching || model != self.header.session.model => None,
+            None if switching => None,
+            None if model != self.header.session.model => {
+                self.carried_effort(&provider, &instance_id, model.as_deref())
+                    .await
+            }
             None => self.header.session.reasoning_effort.clone(),
         };
         if provider == alera_core::runtime::AGENT_CHAT_UNSELECTED_PROVIDER {

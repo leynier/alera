@@ -362,3 +362,36 @@ async fn provider_switch_records_a_handoff_marker_that_fails_with_its_turn() {
     runtime.shutdown().await;
     harness.finish().await;
 }
+
+#[tokio::test]
+async fn a_model_switch_keeps_an_effort_the_new_model_offers_and_otherwise_its_default() {
+    let (harness, runtime, _factory) = fixture().await;
+    let chat = create(&runtime, Some("high")).await;
+    let configure = |model: &'static str, effort: Option<&'static str>| {
+        let runtime = &runtime;
+        let chat = &chat;
+        async move {
+            runtime
+                .command(
+                    chat,
+                    ChatOp::Configure(ConfigureInput {
+                        model: Some(Some(model.into())),
+                        reasoning_effort: effort.map(|effort| Some(effort.into())),
+                        ..Default::default()
+                    }),
+                    CallerCtx::runtime(),
+                    None,
+                )
+                .await
+                .unwrap();
+            runtime.snapshot(chat).await.unwrap()["session"]["reasoningEffort"].clone()
+        }
+    };
+    // High is not a level of the low-only model, so it runs at its default.
+    assert!(configure("low-only-model", None).await.is_null());
+    assert_eq!(configure("low-only-model", Some("low")).await, "low");
+    // Low is a level of both, so it carries over.
+    assert_eq!(configure("verified-model", None).await, "low");
+    runtime.shutdown().await;
+    harness.finish().await;
+}

@@ -48,13 +48,16 @@ impl ChatSession {
             .clone()
             .or_else(|| self.header.session.model.clone());
         let model_changed = model != self.header.session.model;
-        let effort = input.reasoning_effort.clone().or_else(|| {
-            (!model_changed)
-                .then(|| self.header.session.reasoning_effort.clone())
-                .flatten()
-        });
         let provider = self.header.provider.clone();
         let instance_id = self.header.provider_instance_id.clone();
+        let effort = match input.reasoning_effort.clone() {
+            Some(effort) => Some(effort),
+            None if model_changed => {
+                self.carried_effort(&provider, &instance_id, model.as_deref())
+                    .await
+            }
+            None => self.header.session.reasoning_effort.clone(),
+        };
         self.validate_effort(&provider, &instance_id, model.as_deref(), effort.as_deref())
             .await?;
         if effort.is_some()
@@ -93,6 +96,22 @@ impl ChatSession {
             self.update_tab_payload().await;
         }
         Ok(per_turn)
+    }
+
+    /// The chat's effort for [model] on the same agent: kept when that model
+    /// offers it, else the model's default, as T3 Code carries a selection
+    /// option only to a model whose options include it.
+    pub(super) async fn carried_effort(
+        &mut self,
+        provider: &str,
+        instance_id: &str,
+        model: Option<&str>,
+    ) -> Option<String> {
+        let effort = self.header.session.reasoning_effort.clone()?;
+        self.validate_effort(provider, instance_id, model, Some(&effort))
+            .await
+            .ok()
+            .map(|()| effort)
     }
 
     pub(super) async fn validate_effort(

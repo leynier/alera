@@ -167,19 +167,20 @@ impl ClaudeProvider {
     /// Alera's interaction mode switches it before the prompt is sent.
     /// A turn's effort goes to the running session through
     /// `apply_flag_settings`, as T3 Code applies a live selection, so changing
-    /// it needs no restart. A turn without one keeps the session's effort.
+    /// it needs no restart. The host sends the chat's effort with every turn,
+    /// so a turn without one returns the session to the model's default
+    /// (`effortLevel: null`).
     async fn apply_turn_effort(&mut self, effort: Option<String>) -> Result<(), ProviderError> {
-        let Some(effort) = effort.filter(|effort| self.session_effort.as_ref() != Some(effort))
-        else {
+        if effort == self.session_effort {
             return Ok(());
-        };
+        }
         self.client
             .as_ref()
             .ok_or_else(|| ProviderError::InvalidState("session client is unavailable".into()))?
             .apply_flag_settings(serde_json::json!({ "effortLevel": effort }))
             .await
             .map_err(sdk_error)?;
-        self.session_effort = Some(effort);
+        self.session_effort = effort;
         Ok(())
     }
 

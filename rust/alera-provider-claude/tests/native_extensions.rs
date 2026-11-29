@@ -173,6 +173,9 @@ async fn a_turn_effort_reaches_the_live_session_only_when_it_changes() {
         result_message(false, None),
         ack("req_2"),
         result_message(false, None),
+        result_message(false, None),
+        ack("req_3"),
+        result_message(false, None),
     ]);
     let mut provider =
         ClaudeProvider::with_transport(transport, ClaudeProviderConfig::default()).unwrap();
@@ -192,9 +195,16 @@ async fn a_turn_effort_reaches_the_live_session_only_when_it_changes() {
         provider.send_turn(unknown).await,
         Err(ProviderError::Unsupported(_))
     ));
-    for (prompt, effort) in [("same", "high"), ("lower", "low")] {
+    for (prompt, effort) in [
+        ("same", Some("high")),
+        ("lower", Some("low")),
+        ("again", Some("low")),
+        ("default", None),
+    ] {
         let mut turn = TurnInput::text("app", prompt);
-        turn.options.insert("reasoningEffort".into(), json!(effort));
+        if let Some(effort) = effort {
+            turn.options.insert("reasoningEffort".into(), json!(effort));
+        }
         provider.send_turn(turn).await.unwrap();
         while provider.next_event().await.unwrap().unwrap().kind != EventKind::TurnCompleted {}
     }
@@ -204,7 +214,10 @@ async fn a_turn_effort_reaches_the_live_session_only_when_it_changes() {
         .filter(|frame| frame["request"]["subtype"] == "apply_flag_settings")
         .map(|frame| frame["request"]["settings"].clone())
         .collect::<Vec<_>>();
-    assert_eq!(flags, [json!({"effortLevel": "low"})]);
+    assert_eq!(
+        flags,
+        [json!({"effortLevel": "low"}), json!({"effortLevel": null})]
+    );
     let flag = writes
         .iter()
         .position(|frame| frame["request"]["subtype"] == "apply_flag_settings")

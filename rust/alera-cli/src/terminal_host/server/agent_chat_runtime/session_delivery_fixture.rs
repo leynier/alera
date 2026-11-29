@@ -109,10 +109,12 @@ impl ProviderFactory for RecordingFactory {
         model: Option<&str>,
         effort: &str,
     ) -> Result<(), String> {
-        if provider == "codex"
-            && model == Some("verified-model")
-            && matches!(effort, "high" | "low")
-        {
+        let levels: &[&str] = match model {
+            Some("verified-model") => &["high", "low"],
+            Some("low-only-model") => &["low"],
+            _ => &[],
+        };
+        if provider == "codex" && levels.contains(&effort) {
             Ok(())
         } else {
             Err("The exact model and effort were not verified.".into())
