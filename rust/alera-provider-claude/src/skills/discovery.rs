@@ -1,12 +1,14 @@
 //! The skills Claude Code loads for a workspace, scanned from disk the way
-//! T3 Code's `discoverClaudeSkills` does: user skills, project skills, the
-//! additional directories, then enabled plugins, the first name winning.
+//! T3 Code's `discoverClaudeSkills` does: managed skills, user skills,
+//! project skills, the additional directories, inline plugins, then enabled
+//! installed plugins, the first name winning.
 
 use super::environment::SkillEnvironment;
 use super::frontmatter::{parse_frontmatter, SkillFrontmatter};
+use super::inline_plugins::inline_plugin_skill_roots;
 use super::paths::{exists, join, js_trim, read_text, resolve, utf16_order};
 use super::plugins::plugin_skill_roots;
-use super::settings::read_skill_settings;
+use super::settings::{managed_settings_path, read_skill_settings};
 use crate::ClaudeProviderConfig;
 use alera_provider_protocol::compare_skill_names;
 use alera_provider_protocol::{skill_mentions, ProviderSkill};
@@ -36,11 +38,24 @@ pub(crate) fn discover(environment: &SkillEnvironment) -> Vec<ProviderSkill> {
     };
     let settings = read_skill_settings(&config_dir, environment);
     let cwd = environment.cwd();
-    let mut roots = vec![SkillRoot {
+    // Managed skills come first, so their names win (T3 Code 179c032b3f).
+    let mut roots = managed_settings_path(environment)
+        .and_then(|path| {
+            path.parent()
+                .map(|directory| join(directory, &[".claude", "skills"]))
+        })
+        .map(|directory| SkillRoot {
+            directory,
+            scope: "user",
+            prefix: None,
+        })
+        .into_iter()
+        .collect::<Vec<_>>();
+    roots.push(SkillRoot {
         directory: join(&config_dir, &["skills"]),
         scope: "user",
         prefix: None,
-    }];
+    });
     if let Some(cwd) = cwd {
         roots.push(project_root(join(cwd, &[".claude", "skills"])));
     }
@@ -50,10 +65,13 @@ pub(crate) fn discover(environment: &SkillEnvironment) -> Vec<ProviderSkill> {
             roots.push(project_root(join(&resolved, &[".claude", "skills"])));
         }
     }
+    let (inline, inline_names) = inline_plugin_skill_roots(&config_dir, environment, &settings);
+    roots.extend(inline);
     roots.extend(plugin_skill_roots(
         &config_dir,
         environment,
         &settings.enabled_plugins,
+        &inline_names,
     ));
 
     let mut names = HashSet::new();

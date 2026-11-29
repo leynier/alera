@@ -12,6 +12,7 @@ pub(crate) struct SkillEnvironment {
     cwd: Option<PathBuf>,
     env: BTreeMap<String, String>,
     add_dirs: Vec<String>,
+    plugin_dirs: Vec<String>,
 }
 
 impl SkillEnvironment {
@@ -25,10 +26,18 @@ impl SkillEnvironment {
             .map(|directory| directory.to_string_lossy().into_owned())
             .chain(options.extra_args.get("add-dir").cloned().flatten())
             .collect();
+        let plugin_dirs = options
+            .extra_args
+            .get("plugin-dir")
+            .cloned()
+            .flatten()
+            .into_iter()
+            .collect();
         Self {
             cwd: cwd.map(Path::to_path_buf),
             env: options.env.clone(),
             add_dirs,
+            plugin_dirs,
         }
     }
 
@@ -38,6 +47,11 @@ impl SkillEnvironment {
 
     pub fn add_dirs(&self) -> &[String] {
         &self.add_dirs
+    }
+
+    /// The `--plugin-dir` the CLI receives, an extra argument.
+    pub fn plugin_dirs(&self) -> &[String] {
+        &self.plugin_dirs
     }
 
     /// The spawned CLI sees the options environment over the process one.

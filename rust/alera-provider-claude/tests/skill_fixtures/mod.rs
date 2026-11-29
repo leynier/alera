@@ -75,6 +75,9 @@ pub(crate) fn options(config_dir: &Path, cwd: Option<&Path>) -> ClaudeAgentOptio
     options
         .env
         .insert("CLAUDE_CODE_PLUGIN_CACHE_DIR".into(), String::new());
+    options
+        .env
+        .insert("CLAUDE_CODE_PLUGIN_DIRS".into(), String::new());
     options.cwd = cwd.map(Path::to_path_buf);
     options
 }

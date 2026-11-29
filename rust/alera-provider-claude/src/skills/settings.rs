@@ -6,7 +6,7 @@ use super::environment::SkillEnvironment;
 use super::lenient_json::parse_lenient_json;
 use super::paths::{exists, join, read_text, resolve};
 use serde_json::{Map, Value};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -19,6 +19,9 @@ pub(crate) struct SkillOverride {
 pub(crate) struct SkillSettings {
     pub skill_overrides: HashMap<String, SkillOverride>,
     pub enabled_plugins: HashMap<String, bool>,
+    /// Plugin names the managed settings enable or disable, which inline
+    /// plugins cannot take over.
+    pub managed_plugin_names: HashSet<String>,
 }
 
 pub(crate) fn read_skill_settings(
@@ -26,6 +29,7 @@ pub(crate) fn read_skill_settings(
     environment: &SkillEnvironment,
 ) -> SkillSettings {
     let mut settings = SkillSettings::default();
+    let managed = managed_settings_path(environment);
     for path in settings_paths(config_dir, environment) {
         let Some(contents) = read_text(&path) else {
             continue;
@@ -37,6 +41,13 @@ pub(crate) fn read_skill_settings(
         for (key, enabled) in file.enabled_plugins {
             match enabled.as_bool() {
                 Some(enabled) => {
+                    if managed.as_ref() == Some(&path) {
+                        if let Some((name, _)) = key.split_once('@') {
+                            settings
+                                .managed_plugin_names
+                                .insert(super::plugins::plugin_name_key(name));
+                        }
+                    }
                     settings.enabled_plugins.insert(key, enabled);
                 }
                 // Extended formats replace lower-precedence values without enabling the plugin here.
@@ -93,17 +104,16 @@ fn parse_override(value: &str) -> Option<SkillOverride> {
 }
 
 /// User, project, project local, repository root local, then managed. From
-/// a nested cwd the CLI reads only the root's local file.
+/// a nested cwd or a linked worktree the CLI reads the root's local file.
 pub(crate) fn settings_paths(config_dir: &Path, environment: &SkillEnvironment) -> Vec<PathBuf> {
     let cwd = environment.cwd();
     let mut paths = vec![join(config_dir, &["settings.json"])];
     if let Some(cwd) = cwd {
         paths.push(join(cwd, &[".claude", "settings.json"]));
         paths.push(join(cwd, &[".claude", "settings.local.json"]));
-        if let Some(root) = find_repository_root(cwd) {
-            if root != resolve(None, cwd) {
-                paths.push(join(&root, &[".claude", "settings.local.json"]));
-            }
+        let local = local_settings_directory(cwd, environment);
+        if local != resolve(None, cwd) {
+            paths.push(join(&local, &[".claude", "settings.local.json"]));
         }
     }
     paths.extend(managed_settings_path(environment));
@@ -138,4 +148,52 @@ pub(crate) fn find_repository_root(cwd: &Path) -> Option<PathBuf> {
             return None;
         }
     }
+}
+
+/// Git's gitfile: `gitdir: <path>`, with only trailing newlines dropped.
+pub(crate) fn parse_gitfile_target(contents: &str) -> Option<&str> {
+    let target = contents
+        .strip_prefix("gitdir: ")?
+        .trim_end_matches(['\r', '\n']);
+    (!target.is_empty()).then_some(target)
+}
+
+/// Where Claude Code keeps `.claude/settings.local.json`, as T3 Code
+/// 05d42458a6: the repository root, the main checkout's for a linked
+/// worktree, or the cwd outside a repository, on Windows, or when the root
+/// is the home folder.
+pub(crate) fn local_settings_directory(cwd: &Path, environment: &SkillEnvironment) -> PathBuf {
+    let cwd = resolve(None, cwd);
+    if cfg!(windows) {
+        return cwd;
+    }
+    let Some(root) = find_repository_root(&cwd) else {
+        return cwd;
+    };
+    let root = main_checkout_root(&root);
+    if environment
+        .home()
+        .is_some_and(|home| resolve(None, &home) == root)
+    {
+        cwd
+    } else {
+        root
+    }
+}
+
+/// A linked worktree's `.git` file leads to `<main>/.git/worktrees/<name>`,
+/// whose `commondir` leads back to `<main>/.git`. A bare repository has no
+/// main checkout, so its worktree stays its own root.
+fn main_checkout_root(checkout: &Path) -> PathBuf {
+    let main = || {
+        let pointer = read_text(&checkout.join(".git"))?;
+        let git_dir = resolve(Some(checkout), Path::new(parse_gitfile_target(&pointer)?));
+        let common = read_text(&git_dir.join("commondir"))?;
+        let common = resolve(Some(&git_dir), Path::new(common.trim()));
+        if common.file_name()? != ".git" {
+            return None;
+        }
+        common.parent().map(Path::to_path_buf)
+    };
+    main().unwrap_or_else(|| checkout.to_path_buf())
 }

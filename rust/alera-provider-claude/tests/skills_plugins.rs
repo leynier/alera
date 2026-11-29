@@ -195,10 +195,15 @@ fn merges_plugin_enablement_and_selects_installs_in_native_registry_order() {
         &worktree_git_directory.join("gitdir"),
         &worktree.join(".git").to_string_lossy(),
     );
-    assert_eq!(summary(&at(Some(&worktree))), local_settings);
+    // A worktree reads the main checkout's local file, which still drops
+    // `local@shop` (T3 Code 05d42458a6).
+    let worktree_settings = [row("plugin:review", "project", &project_install)];
+    assert_eq!(summary(&at(Some(&worktree))), worktree_settings);
     let linked_worktree = temp.join("linked-worktree");
     symlink(&worktree, &linked_worktree).unwrap();
-    assert_eq!(summary(&at(Some(&linked_worktree))), local_settings);
+    assert_eq!(summary(&at(Some(&linked_worktree))), worktree_settings);
+    std::fs::remove_file(workspace.join(".claude/settings.local.json")).unwrap();
+    assert_eq!(summary(&at(Some(&worktree))), local_settings);
 }
 
 #[test]
@@ -309,4 +314,94 @@ fn plugin_names_outside_the_mention_grammar_are_not_advertised() {
         r#"{"enabledPlugins":{"bad@shop":true,"good@shop":true}}"#,
     );
     assert_eq!(names(&config(config_dir, None)), ["good:-n-code"]);
+}
+
+#[test]
+fn inline_plugin_folders_load_their_skills_and_replace_installed_ones() {
+    let temp = TempDir::new();
+    let config_dir = temp.join("claude-home");
+    let launch = temp.join("launch-plugin");
+    let listed = temp.join("listed");
+    let disabled = listed.join("off");
+    let named = listed.join("named");
+    write_skill(&launch.join("skills"), "review", "# Review");
+    write_skill(&disabled.join("skills"), "review", "# Review");
+    write(
+        &disabled.join(".claude-plugin/plugin.json"),
+        r#"{"name":"off"}"#,
+    );
+    write_skill(&named.join("skills"), "review", "# Review");
+    write(
+        &named.join(".claude-plugin/plugin.json"),
+        r#"{"name":"shop-tools"}"#,
+    );
+    let installed = config_dir.join("plugins/installed");
+    write_skill(&installed.join("skills"), "other", "# Other");
+    write(
+        &installed.join(".claude-plugin/plugin.json"),
+        r#"{"name":"shop-tools"}"#,
+    );
+    write(
+        &config_dir.join("plugins/installed_plugins.json"),
+        &json!({"plugins": {"shop-tools@shop": [{"scope": "user", "installPath": installed}]}})
+            .to_string(),
+    );
+    write(
+        &config_dir.join("settings.json"),
+        &json!({
+            "enabledPlugins": {"shop-tools@shop": true, "off@inline": false},
+            "env": {"CLAUDE_CODE_PLUGIN_DIRS": format!("relative:{}", listed.display())}
+        })
+        .to_string(),
+    );
+    let mut config = config(&config_dir, Some(temp.path()));
+    config
+        .options
+        .extra_args
+        .insert("plugin-dir".into(), Some("launch-plugin".into()));
+    assert_eq!(
+        summary(&config),
+        [
+            row("launch-plugin:review", "user", &launch),
+            row("shop-tools:review", "user", &named),
+        ]
+    );
+}
+
+#[test]
+fn a_root_marketplace_entry_lists_only_the_skills_it_declares() {
+    let temp = TempDir::new();
+    let config_dir = temp.path();
+    let marketplace = config_dir.join("marketplaces/shop");
+    let plugin = config_dir.join("plugins/cache/shop/kit");
+    write_skill(&plugin.join("skills"), "review", "# Review");
+    write_skill(&plugin.join("skills"), "hidden", "# Hidden");
+    write_skill(&plugin.join("extra"), "lint", "# Lint");
+    write(
+        &marketplace.join(".claude-plugin/marketplace.json"),
+        &json!({"plugins": [{"name": "kit", "source": "./", "skills": ["./extra"]}]}).to_string(),
+    );
+    write(
+        &config_dir.join("plugins/known_marketplaces.json"),
+        &json!({"shop": {"installLocation": marketplace}}).to_string(),
+    );
+    write(
+        &config_dir.join("plugins/installed_plugins.json"),
+        &json!({"plugins": {"kit@shop": [{"scope": "user", "installPath": plugin}]}}).to_string(),
+    );
+    write(
+        &config_dir.join("settings.json"),
+        r#"{"enabledPlugins":{"kit@shop":true}}"#,
+    );
+    assert_eq!(names(&config(config_dir, None)), ["kit:lint"]);
+    // An entry sourced elsewhere keeps the plugin's own skills.
+    write(
+        &marketplace.join(".claude-plugin/marketplace.json"),
+        &json!({"plugins": [{"name": "kit", "source": "./kit", "skills": ["./extra"]}]})
+            .to_string(),
+    );
+    assert_eq!(
+        names(&config(config_dir, None)),
+        ["kit:hidden", "kit:review"]
+    );
 }

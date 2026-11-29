@@ -5,6 +5,7 @@ mod discovery;
 mod dispatch;
 mod environment;
 mod frontmatter;
+mod inline_plugins;
 mod lenient_json;
 mod paths;
 mod plugins;
