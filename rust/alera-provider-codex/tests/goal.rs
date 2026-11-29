@@ -368,7 +368,7 @@ async fn an_oversized_objective_is_refused_before_the_goal_changes() {
     let mut provider = mock_session([goal_response(3, "Old", "active")]).await;
     let objective = "é".repeat(4_001);
     let error = provider
-        .send_turn(TurnInput::text("app", &format!("/goal {objective}")))
+        .send_turn(TurnInput::text("app", format!("/goal {objective}")))
         .await
         .unwrap_err();
     assert!(error.to_string().contains("at most 4000"), "{error}");
