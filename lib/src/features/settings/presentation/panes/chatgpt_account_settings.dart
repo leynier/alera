@@ -12,7 +12,7 @@ import 'package:alera/src/shared/infra/logging/log_redaction.dart';
 import 'package:alera/src/shared/infra/runtime/runtime_host_providers.dart';
 import 'package:alera/src/shared/infra/uri/external_uri_launcher.dart';
 import 'package:alera/src/shared/infra/uri/uri_providers.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 

@@ -5,7 +5,7 @@ import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_mar
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_shimmer.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_tool_details.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_generated_image_preview.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A group of tool, command and file actions under one summary line.
 class const AgentChatActionGroupView({

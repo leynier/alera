@@ -14,7 +14,7 @@ import 'package:alera/src/features/inbox/presentation/ask_agent_dialog.dart';
 import 'package:alera/src/features/inbox/presentation/question_status.dart';
 import 'package:alera/src/features/inbox/presentation/question_thread_detail.dart';
 import 'package:alera/src/features/inbox/presentation/questions_list.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Reloads everything the Questions section shows.

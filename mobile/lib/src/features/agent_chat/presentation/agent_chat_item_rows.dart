@@ -6,7 +6,7 @@ import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_mar
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_partial_text.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_shimmer.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_tool_details.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One item that is not a prompt, an answer or a grouped action: reasoning,
 /// progress narration, notices, compaction and errors.

@@ -1,5 +1,5 @@
 import 'package:alera/src/app/theme/alera_tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Uppercase, low-emphasis label that introduces a group of rows in sidebars
 /// and popovers. Supports an optional [leadingIcon] and a [trailing] action.

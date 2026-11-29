@@ -8,7 +8,7 @@ import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_com
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_composer_menu.dart';
 import 'package:alera_mobile/src/features/runtime/domain/runtime_client_surfaces.dart';
 import 'package:alera_mobile/src/features/workbench/application/workbench_providers.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Wires the composer's `@` and `/` suggestions to the paired host: files

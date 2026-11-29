@@ -1,5 +1,5 @@
 import 'package:alera/src/app/theme/alera_tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Shared tokenized decoration for the pull-request panel's text fields
 /// (composer create/link forms and the inline review editor).

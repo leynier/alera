@@ -1,7 +1,7 @@
 import 'package:alera/src/design_system/alera_preview.dart';
 import 'package:alera/src/design_system/icons/alera_icons.dart';
 import 'package:alera/src/design_system/layout/alera_section_header.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 @AleraPreview(name: 'Label', group: 'Section header', size: Size(260, 48))
 Widget aleraSectionHeaderPreview() =>

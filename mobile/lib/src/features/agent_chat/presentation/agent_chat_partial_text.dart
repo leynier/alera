@@ -1,5 +1,5 @@
 import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Missing segments may contain the Markdown context for the loaded text.
 class const AgentChatPartialText({super.key, required final String text})

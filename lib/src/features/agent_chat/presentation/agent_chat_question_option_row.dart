@@ -5,7 +5,7 @@ import 'package:alera/src/design_system/forms/alera_text_field.dart';
 import 'package:alera/src/design_system/icons/alera_icons.dart';
 import 'package:alera/src/design_system/surfaces/hover_container.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_question_option_preview.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One row of a question's answer list: a numbered circle, or an [icon] for
 /// rows that are not options, then the label and an optional description.

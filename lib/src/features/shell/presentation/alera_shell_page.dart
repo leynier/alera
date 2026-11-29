@@ -56,7 +56,7 @@ import 'package:alera/src/features/workbench/presentation/workspace_terminal_ref
 import 'package:alera/src/features/settings/presentation/github_star_prompt_watch.dart';
 import 'package:alera/src/features/workspace_focus/application/workspace_focus_providers.dart';
 import 'package:alera/src/features/shell/presentation/alera_shell_status_views.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:alera/src/features/workbench/domain/workspace_panel.dart';
 import 'package:alera/src/features/workbench/domain/workspace_panel_width.dart';

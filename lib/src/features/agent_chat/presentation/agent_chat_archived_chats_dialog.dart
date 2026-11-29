@@ -11,7 +11,7 @@ import 'package:alera/src/features/agent_chat/application/agent_chat_providers.d
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_archived_list.dart';
 import 'package:alera/src/features/workbench/domain/workspace.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Lists the archived chats of [workspace] and reopens the one picked in a

@@ -5,7 +5,7 @@ import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
 import 'package:alera_mobile/src/design_system/icons/alera_icons.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_model_picker_sheet.dart';
 import 'package:alera_mobile/src/features/runtime/domain/project_summary.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Per-project agent for new chats. A project default wins over Default For
 /// New Chats, so a repository that needs one agent gets it everywhere.

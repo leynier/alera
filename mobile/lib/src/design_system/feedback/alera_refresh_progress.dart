@@ -1,5 +1,5 @@
 import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Thin bar for a background refresh over content that stays on screen. It
 /// reserves its height while idle, so the content below never shifts.

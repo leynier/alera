@@ -9,7 +9,7 @@ import 'package:alera/src/features/remote_hosts/application/remote_hosts_control
 import 'package:alera/src/features/remote_hosts/application/remote_hosts_state.dart';
 import 'package:alera/src/features/workbench/application/workbench_controller.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

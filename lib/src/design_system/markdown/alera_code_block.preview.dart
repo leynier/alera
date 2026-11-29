@@ -1,7 +1,7 @@
 import 'package:alera/src/app/theme/alera_tokens.dart';
 import 'package:alera/src/design_system/alera_preview.dart';
 import 'package:alera/src/design_system/markdown/alera_code_block.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 const String _sampleCode = '''
 void main() {

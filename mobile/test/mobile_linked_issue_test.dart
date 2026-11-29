@@ -5,7 +5,7 @@ import 'package:alera_mobile/src/features/linked_issues/infra/mobile_runtime_lin
 import 'package:alera_mobile/src/features/linked_issues/presentation/mobile_issue_url_field.dart';
 import 'package:alera_mobile/src/features/linked_issues/presentation/mobile_link_issue_dialog.dart';
 import 'package:alera_mobile/src/features/linked_issues/presentation/mobile_linked_issue_icon.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _url = 'https://github.com/leynier/alera/issues/758';

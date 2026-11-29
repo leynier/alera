@@ -2,7 +2,7 @@ import 'package:alera/src/features/workbench/application/source_control_watcher.
 import 'package:alera/src/features/workbench/application/workspace_source_control_controller.dart';
 import 'package:alera/src/features/workbench/presentation/workspace_source_control_presence.dart';
 import 'package:alera/src/shared/infra/git/git_providers.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

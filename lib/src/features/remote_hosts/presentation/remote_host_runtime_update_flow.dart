@@ -1,7 +1,7 @@
 import 'package:alera/src/design_system/layout/alera_confirm_dialog.dart';
 import 'package:alera/src/features/remote_hosts/application/remote_host_action_result.dart';
 import 'package:alera/src/features/remote_hosts/application/remote_hosts_controller.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// `Close 2 Terminals and Update`, the confirm label for a busy host.

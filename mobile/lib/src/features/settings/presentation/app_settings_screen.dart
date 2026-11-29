@@ -8,7 +8,7 @@ import 'package:alera_mobile/src/features/ai_dictation/presentation/mobile_ai_di
 import 'package:alera_mobile/src/features/quotas/presentation/quota_hosts_settings_screen.dart';
 import 'package:alera_mobile/src/features/terminal/presentation/terminal_clipboard_setting_tile.dart';
 import 'package:alera_mobile/src/features/terminal/presentation/terminal_keys_settings_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// App-scoped settings (this phone). Host-portable settings stay under
 /// [HostSettingsScreen].

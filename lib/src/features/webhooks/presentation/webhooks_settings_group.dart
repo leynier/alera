@@ -7,7 +7,7 @@ import 'package:alera/src/design_system/icons/alera_icons.dart';
 import 'package:alera/src/design_system/layout/alera_settings_group.dart';
 import 'package:alera/src/features/webhooks/domain/runtime_webhook.dart';
 import 'package:alera/src/features/webhooks/presentation/webhook_list_row.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 const double _kActionsControlWidth = 260;
 

@@ -3,7 +3,7 @@ import 'package:alera/src/design_system/badges/alera_badge.dart';
 import 'package:alera/src/design_system/forms/alera_text_field.dart';
 import 'package:alera/src/design_system/icons/alera_icons.dart';
 import 'package:alera/src/features/agent_provider_settings/domain/agent_provider_instance_draft.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A dense text field bound to a draft value. It owns its controller and
 /// takes a new [value] from outside (Revert, a reload) only while it is not

@@ -1,5 +1,5 @@
 import 'package:alera/src/app/theme/alera_tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Grouped container that stacks [children] separated by hairline dividers,
 /// on an emphasized neutral surface. Used for settings groups and any list of

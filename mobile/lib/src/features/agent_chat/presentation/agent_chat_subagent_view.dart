@@ -8,7 +8,7 @@ import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_pre
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_shimmer.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_subagent_actions.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_workflow_view.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One activity row of a turn, a sub-agent's included.
 Widget agentChatActivityRowView(AgentChatActivityRow row) => switch (row) {

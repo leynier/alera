@@ -11,7 +11,7 @@ import 'package:alera/src/features/text_actions/domain/text_actions_mutations.da
 import 'package:alera/src/features/text_actions/domain/text_actions_settings.dart';
 import 'package:alera/src/features/text_actions/presentation/text_action_editor.dart';
 import 'package:alera/src/features/text_actions/presentation/text_action_list_row.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
 class const TextActionsSettingsPane({

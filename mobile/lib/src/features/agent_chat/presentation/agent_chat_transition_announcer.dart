@@ -1,6 +1,6 @@
 import 'package:alera_agent_chat/alera_agent_chat.dart';
 import 'package:alera_mobile/src/features/agent_chat/domain/agent_chat_view_state.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Says the moments that matter out loud for a screen reader, once each: a
 /// request needing an answer, a turn finishing, a turn failing.

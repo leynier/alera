@@ -30,7 +30,7 @@ import 'package:alera/src/features/pull_requests/presentation/pull_request_resta
 import 'package:alera/src/features/pull_requests/presentation/pull_request_stack_link_dialog.dart';
 import 'package:alera/src/features/pull_requests/presentation/pull_request_stack_section.dart';
 import 'package:alera/src/features/pull_requests/presentation/pull_request_stack_workspace_dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 part 'pull_request_review_actions.dart';
 part 'pull_request_review_agent_actions.dart';

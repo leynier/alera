@@ -1,6 +1,6 @@
 import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
 import 'package:alera_mobile/src/design_system/icons/alera_icons.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Where the composer's attachment upload stands. The phone uploads a file
 /// as soon as it is picked, so Send waits until the runtime has it.

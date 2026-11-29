@@ -5,7 +5,7 @@ import 'package:alera/src/design_system/icons/alera_icons.dart';
 import 'package:alera/src/features/chat_tasks/application/chat_task_providers.dart';
 import 'package:alera/src/features/chat_tasks/presentation/chat_task_open_actions.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// The sender line of a queued message the person did not write, or null.

@@ -15,7 +15,7 @@ import 'package:alera/src/features/chat_tasks/presentation/chat_task_read_state.
 import 'package:alera/src/features/chat_tasks/presentation/delegate_chat_task_dialog.dart';
 import 'package:alera/src/features/workbench/application/workbench_controller.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// The runtime query behind a Chat Tasks location.

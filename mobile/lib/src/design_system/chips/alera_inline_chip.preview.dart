@@ -2,7 +2,7 @@ import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
 import 'package:alera_mobile/src/design_system/alera_preview.dart';
 import 'package:alera_mobile/src/design_system/chips/alera_inline_chip.dart';
 import 'package:alera_mobile/src/design_system/icons/alera_icons.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 @AleraPreview(name: 'Skill In Text', group: 'Inline Chip')
 Widget aleraInlineChipTextPreview() => Container(

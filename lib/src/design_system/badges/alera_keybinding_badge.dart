@@ -1,5 +1,5 @@
 import 'package:alera/src/app/theme/alera_tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Keycap-styled label for a formatted keyboard chord such as `Ctrl+Shift+P`
 /// or `⌘K`. Callers format the chord for the current platform; the badge only

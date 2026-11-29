@@ -3,7 +3,7 @@ import 'package:alera/src/design_system/feedback/alera_inline_notice.dart';
 import 'package:alera/src/features/remote_hosts/application/remote_hosts_state.dart';
 import 'package:alera/src/features/remote_hosts/domain/remote_host_status.dart';
 import 'package:alera/src/features/remote_hosts/presentation/remote_host_install_progress.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 const String remoteHostNeedsSetupMessage =
     'The Alera runtime is not installed on this host yet. Installing it lets Alera open terminals, files and Git there.';

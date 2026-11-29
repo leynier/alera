@@ -5,7 +5,7 @@ import 'package:alera/src/features/chat_tasks/presentation/chat_task_input_banne
 import 'package:alera/src/features/chat_tasks/presentation/chat_task_notice_views.dart';
 import 'package:alera/src/features/chat_tasks/presentation/chat_task_outcome_card.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 final DateTime _now = DateTime.utc(2026, 10, 12, 12);
 

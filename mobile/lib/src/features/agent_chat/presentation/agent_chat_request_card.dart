@@ -8,7 +8,7 @@ import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_dec
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_elicitation_form.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_markdown.dart';
 import 'package:alera_mobile/src/features/updater/infra/mobile_external_browser.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 typedef AgentChatRespond = Future<void> Function(
   AgentChatRequest request,

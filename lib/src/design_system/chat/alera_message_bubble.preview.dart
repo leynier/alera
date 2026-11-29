@@ -1,7 +1,7 @@
 import 'package:alera/src/design_system/alera_preview.dart';
 import 'package:alera/src/design_system/badges/alera_badge.dart';
 import 'package:alera/src/design_system/chat/alera_message_bubble.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 @AleraPreview(name: 'Outgoing', group: 'Message bubble', size: Size(560, 140))
 Widget aleraMessageBubbleOutgoingPreview() => const AleraMessageBubble(

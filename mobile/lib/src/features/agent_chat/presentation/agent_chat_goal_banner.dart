@@ -1,7 +1,7 @@
 import 'package:alera_agent_chat/alera_agent_chat.dart';
 import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
 import 'package:alera_mobile/src/design_system/icons/alera_icons.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The goal the agent keeps working toward, as the desktop shows it: its
 /// state and spend, the objective, and the ways to resume or clear it. Both

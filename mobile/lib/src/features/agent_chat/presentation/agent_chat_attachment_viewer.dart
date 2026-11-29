@@ -5,7 +5,7 @@ import 'package:alera_agent_chat/alera_agent_chat.dart';
 import 'package:alera_mobile/src/features/agent_chat/application/agent_chat_attachment_previews.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_image_viewer.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_markdown.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Opens a message's sent images full screen at the one tapped, [index] in

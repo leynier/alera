@@ -1,7 +1,7 @@
 import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
 import 'package:alera_mobile/src/features/inbox/domain/inbox_models.dart';
 import 'package:alera_mobile/src/features/inbox/presentation/inbox_delivery_labels.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Deliver: Now or When the Turn Ends. Shown only for hosts that advertise
 /// `inboxV2`. Now is disabled, with the reason below, for an agent that

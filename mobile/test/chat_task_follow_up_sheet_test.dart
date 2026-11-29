@@ -1,6 +1,6 @@
 import 'package:alera_mobile/src/app/theme/alera_theme.dart';
 import 'package:alera_mobile/src/features/chat_tasks/presentation/chat_task_follow_up_sheet.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const ValueKey<String> _send = ValueKey<String>('chatTaskFollowUpSend');

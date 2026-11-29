@@ -8,7 +8,7 @@ import 'package:alera/src/features/automations/application/automation_workbench_
 import 'package:alera/src/features/automations/presentation/automation_destructive_actions.dart';
 import 'package:alera/src/features/automations/presentation/automation_popover_chip.dart';
 import 'package:alera_automations/alera_automations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Whether later runs return to what the first run created. Only shown when

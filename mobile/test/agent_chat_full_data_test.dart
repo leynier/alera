@@ -6,7 +6,7 @@ import 'package:alera_mobile/src/features/agent_chat/application/agent_chat_prov
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_full_data.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_markdown.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_tool_details.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

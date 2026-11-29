@@ -16,7 +16,7 @@ import 'package:alera/src/features/remote_hosts/presentation/add_remote_host_ins
 import 'package:alera/src/features/remote_hosts/presentation/remote_host_advanced_group.dart';
 import 'package:alera/src/features/remote_hosts/presentation/remote_host_install_progress.dart';
 import 'package:alera/src/features/remote_hosts/presentation/remote_host_runtime_update_flow.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 enum _Next { install, update, connect, proceed }

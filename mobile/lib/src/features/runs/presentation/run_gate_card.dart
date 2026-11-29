@@ -4,7 +4,7 @@ import 'package:alera_mobile/src/design_system/feedback/alera_notice.dart';
 import 'package:alera_mobile/src/design_system/icons/alera_icons.dart';
 import 'package:alera_mobile/src/features/runs/domain/run_models.dart';
 import 'package:alera_mobile/src/features/runs/presentation/run_status.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One gate a person decides: plan approval, stage gate, stall or decision.
 /// Presentational: the decision goes out through [onDecide] with the exact

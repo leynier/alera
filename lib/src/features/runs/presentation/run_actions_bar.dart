@@ -14,7 +14,7 @@ import 'package:alera/src/features/runs/domain/run_gate.dart';
 import 'package:alera/src/features/runs/domain/run_snapshot.dart';
 import 'package:alera/src/features/runs/domain/run_summary.dart';
 import 'package:alera/src/features/runs/presentation/run_workspace_actions.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Pause or Resume, Open Workspace, Request Changes and Cancel Run.

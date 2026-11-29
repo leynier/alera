@@ -9,7 +9,7 @@ import 'package:alera/src/features/agent_chat/presentation/agent_chat_approval_t
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_decline_feedback_dialog.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_elicitation_form.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// An approval the agent is blocked on: what it wants to run, change or read,
 /// and exactly the decisions the runtime offers, in the runtime's order,

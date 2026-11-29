@@ -9,7 +9,7 @@ import 'package:alera/src/features/automations/presentation/automation_popover_c
 import 'package:alera/src/features/automations/presentation/composer/automation_destination_fields.dart';
 import 'package:alera/src/features/projects/domain/project.dart';
 import 'package:alera_automations/alera_automations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// One row of the destination picker: a target choice and the workspace or

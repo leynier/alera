@@ -4,7 +4,7 @@ import 'package:alera/src/features/agent_chat/presentation/agent_chat_provider_i
 import 'package:alera/src/features/chat_tasks/presentation/chat_task_elapsed_label.dart';
 import 'package:alera/src/features/chat_tasks/presentation/chat_task_status.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// What a person can do with a task from the dock. A null callback hides
 /// its action; each runs only on a press and none of them navigates except

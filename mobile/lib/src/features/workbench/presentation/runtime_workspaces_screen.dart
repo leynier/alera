@@ -19,7 +19,7 @@ import 'package:alera_mobile/src/features/workbench/application/background_setup
 import 'package:alera_mobile/src/features/workbench/application/workspace_list_controller.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/create_workspace_screen.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/runtime_workspaces_list_body.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 enum _ScreenMenuAction { projects, quotas, settings, hostDetails, renameHost }

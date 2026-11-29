@@ -8,7 +8,7 @@ import 'package:alera/src/features/agent_chat/presentation/agent_chat_skill_chip
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_skill_text_controller.dart';
 import 'package:alera/src/features/workbench/presentation/terminal_composer_controller.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 

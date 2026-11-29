@@ -6,7 +6,7 @@ import 'package:alera/src/design_system/icons/alera_icons.dart';
 import 'package:alera/src/features/workspace_agent_comments/application/workspace_agent_comment_controller.dart';
 import 'package:alera/src/features/workspace_agent_comments/domain/workspace_agent_comment.dart';
 import 'package:alera/src/features/workspace_agent_comments/presentation/workspace_agent_comment_dispatch.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class const WorkspaceAgentCommentDraftScope({

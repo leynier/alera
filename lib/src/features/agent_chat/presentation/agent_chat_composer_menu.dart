@@ -11,7 +11,7 @@ import 'package:alera/src/features/agent_chat/presentation/agent_chat_composer_m
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_composer_triggers.dart';
 import 'package:alera/src/features/error_reporting/application/user_facing_error_message.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A row of the composer menu: a workspace file, a local command, a command
 /// the agent advertises or one of its skills.

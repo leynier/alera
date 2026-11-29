@@ -3,7 +3,7 @@ import 'package:alera/src/design_system/badges/alera_badge.dart';
 import 'package:alera/src/design_system/surfaces/alera_active_rail.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_provider_icon.dart';
 import 'package:alera/src/features/agent_provider_settings/domain/agent_provider_status.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Status tone: green only for a verified sign-in, warning when a person has
 /// to act, error when the runtime cannot start it, neutral otherwise.

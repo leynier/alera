@@ -4,7 +4,7 @@ import 'package:alera/src/design_system/layout/alera_dialog.dart';
 import 'package:alera/src/design_system/layout/alera_dialog_header.dart';
 import 'package:alera/src/features/pull_requests/application/review_reference_parser.dart';
 import 'package:alera/src/features/pull_requests/domain/hosted_review_stack.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Collects existing pull requests in bottom-to-top order. For an existing
 /// stack, the entered pull requests are appended to its top.

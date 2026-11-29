@@ -7,7 +7,7 @@ import 'package:alera/src/features/agent_chat/presentation/agent_chat_turn_histo
 import 'package:alera/src/features/workbench/domain/terminal_composer_attachment.dart';
 import 'package:alera/src/features/workbench/presentation/terminal_composer_controller.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Puts [text] and [attachments] that came back from the runtime (a failed

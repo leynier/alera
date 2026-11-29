@@ -1,7 +1,7 @@
 import 'package:alera_mobile/src/design_system/alera_preview.dart';
 import 'package:alera_mobile/src/features/runs/domain/run_models.dart';
 import 'package:alera_mobile/src/features/runs/presentation/run_gate_card.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 @AleraPreview(name: 'Stage Gate', group: 'Run Gate Card')
 Widget runGateCardStagePreview() => RunGateCard(

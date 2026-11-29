@@ -1,6 +1,6 @@
 import 'package:alera_agent_chat/alera_agent_chat.dart';
 import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A flat MCP form: text, number and yes/no fields. Richer schemas never
 /// reach this widget; the card offers Decline and Cancel for those.

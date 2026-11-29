@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:alera_configuration/alera_configuration.dart';
 import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class const AleraConfigurationReview({
   super.key,

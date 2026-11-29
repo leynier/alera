@@ -3,7 +3,7 @@ import 'package:alera_mobile/src/core/errors/action_failure_feedback.dart';
 import 'package:alera_mobile/src/core/logging/mobile_logger.dart';
 import 'package:alera_mobile/src/features/diagnostics/application/diagnostics_settings.dart';
 import 'package:alera_mobile/src/features/diagnostics/infra/crash_reporting.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 /// Device-local diagnostics: export the log files and control crash reporting.

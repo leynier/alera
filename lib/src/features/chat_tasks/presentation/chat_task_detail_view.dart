@@ -7,7 +7,7 @@ import 'package:alera/src/design_system/menus/alera_dropdown_entry.dart';
 import 'package:alera/src/features/chat_tasks/presentation/chat_task_requests_view.dart';
 import 'package:alera/src/features/chat_tasks/presentation/chat_task_status.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// What a person can do with the selected task. A null callback hides or
 /// disables its action; every action runs only on a press.

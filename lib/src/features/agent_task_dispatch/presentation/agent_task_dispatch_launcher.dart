@@ -6,7 +6,7 @@ import 'package:alera/src/features/agent_task_dispatch/application/agent_task_di
 import 'package:alera/src/features/agent_task_dispatch/domain/agent_task_dispatch.dart';
 import 'package:alera/src/features/agent_task_dispatch/presentation/agent_task_dispatch_dialog.dart';
 import 'package:alera/src/features/error_reporting/presentation/action_failure_toast.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

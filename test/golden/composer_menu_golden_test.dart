@@ -2,7 +2,7 @@ import 'package:alchemist/alchemist.dart';
 import 'package:alera/src/app/theme/alera_tokens.dart';
 import 'package:alera/src/design_system/forms/alera_composer_menu.dart';
 import 'package:alera/src/design_system/icons/alera_icons.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'alera_golden_harness.dart';
 

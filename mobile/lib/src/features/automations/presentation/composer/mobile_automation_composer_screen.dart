@@ -9,7 +9,7 @@ import 'package:alera_mobile/src/features/automations/application/mobile_automat
 import 'package:alera_mobile/src/features/automations/application/mobile_automation_providers.dart';
 import 'package:alera_mobile/src/features/automations/presentation/composer/mobile_automation_composer_form.dart';
 import 'package:alera_mobile/src/features/automations/presentation/mobile_automation_confirmations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 int _nextComposerSession = 0;

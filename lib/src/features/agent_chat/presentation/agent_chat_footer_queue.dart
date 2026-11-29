@@ -10,7 +10,7 @@ import 'package:alera/src/features/agent_chat/presentation/agent_chat_surface_hi
 import 'package:alera/src/features/keyboard/domain/keyboard_action.dart';
 import 'package:alera/src/features/workbench/presentation/terminal_composer_controller.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Messages the runtime holds until the running turn ends. Every client sees

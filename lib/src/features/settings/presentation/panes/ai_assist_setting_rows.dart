@@ -8,7 +8,7 @@ import 'package:alera/src/features/ai_assist/application/ai_assist_registry.dart
 import 'package:alera/src/features/ai_assist/domain/ai_assist_settings.dart';
 import 'package:alera/src/features/settings/presentation/panes/chatgpt_account_rows.dart';
 import 'package:alera/src/features/settings/presentation/rows/settings_rows.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class const AiAssistAgentRow({
   super.key,

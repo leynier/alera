@@ -4,7 +4,7 @@ import 'package:alera/src/design_system/icons/alera_host_os_icon.dart';
 import 'package:alera/src/design_system/icons/alera_icons.dart';
 import 'package:alera/src/design_system/surfaces/hover_container.dart';
 import 'package:alera/src/features/agent_provider_settings/application/agent_provider_settings_hosts.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Host chips (This Device and each Remote Host) with the host-wide check
 /// time and Refresh, above the Providers list.

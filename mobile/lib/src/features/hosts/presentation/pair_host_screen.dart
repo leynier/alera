@@ -5,7 +5,7 @@ import 'package:alera_mobile/src/features/hosts/presentation/pairing/pairing_cli
 import 'package:alera_mobile/src/features/hosts/presentation/pairing/pairing_confirm_card.dart';
 import 'package:alera_mobile/src/features/hosts/presentation/pairing/pairing_manual_entry_sheet.dart';
 import 'package:alera_mobile/src/features/hosts/presentation/pairing/pairing_scanner_view.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class const PairHostScreen({super.key}) extends ConsumerWidget {

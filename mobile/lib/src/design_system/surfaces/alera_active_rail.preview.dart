@@ -1,7 +1,7 @@
 import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
 import 'package:alera_mobile/src/design_system/alera_preview.dart';
 import 'package:alera_mobile/src/design_system/surfaces/alera_active_rail.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 @AleraPreview(name: 'Selected Row', group: 'Active Rail')
 Widget aleraActiveRailPreview() => Padding(

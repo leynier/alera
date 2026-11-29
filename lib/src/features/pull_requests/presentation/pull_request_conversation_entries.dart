@@ -6,7 +6,7 @@ import 'package:alera/src/features/pull_requests/domain/comment_relative_time.da
 import 'package:alera/src/features/pull_requests/domain/review_comment.dart';
 import 'package:alera/src/features/pull_requests/domain/review_conversation.dart';
 import 'package:alera/src/features/pull_requests/presentation/pull_request_comment_markdown.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Task-list editing shared by every comment body in the conversation.
 class const PullRequestCommentTasks({

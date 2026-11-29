@@ -1,5 +1,5 @@
 import 'package:alera/src/design_system/icons/alera_icons.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Outlined Restack control shared by the create form and the linked review.
 class const PullRequestRestackButton({

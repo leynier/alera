@@ -1,5 +1,5 @@
 import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Compact icon button used across toolbars and secondary actions. Defaults to
 /// [AleraTokens.minTapTarget] for comfortable finger tap targets.

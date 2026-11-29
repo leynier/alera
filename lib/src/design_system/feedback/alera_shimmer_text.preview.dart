@@ -1,7 +1,7 @@
 import 'package:alera/src/app/theme/alera_tokens.dart';
 import 'package:alera/src/design_system/alera_preview.dart';
 import 'package:alera/src/design_system/feedback/alera_shimmer_text.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 @AleraPreview(name: 'Thinking', group: 'Shimmer Text', size: Size(320, 80))
 Widget aleraShimmerTextPreview() =>

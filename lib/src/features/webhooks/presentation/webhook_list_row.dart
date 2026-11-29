@@ -5,7 +5,7 @@ import 'package:alera/src/design_system/chips/alera_chip.dart';
 import 'package:alera/src/design_system/icons/alera_icons.dart';
 import 'package:alera/src/shared/format_timestamp.dart';
 import 'package:alera/src/features/webhooks/domain/runtime_webhook.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One webhook: its URL and status, the events it receives, its last delivery,
 /// and Test and Delete actions.

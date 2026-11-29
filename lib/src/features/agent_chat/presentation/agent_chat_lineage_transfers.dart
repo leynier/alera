@@ -4,7 +4,7 @@ import 'package:alera/src/features/agent_chat/domain/agent_chat_tab.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_preview_card.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_transfer_row.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 const int _initialRows = 4;
 

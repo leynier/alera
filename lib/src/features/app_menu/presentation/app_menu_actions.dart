@@ -8,7 +8,7 @@ import 'package:alera/src/features/app_menu/presentation/app_menu_about_dialog.d
 import 'package:alera/src/features/app_window/application/app_window_providers.dart';
 import 'package:alera/src/features/updater/domain/alera_update.dart';
 import 'package:alera/src/features/workbench/presentation/workbench_dialog_launchers.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 

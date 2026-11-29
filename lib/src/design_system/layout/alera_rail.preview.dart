@@ -1,7 +1,7 @@
 import 'package:alera/src/design_system/alera_preview.dart';
 import 'package:alera/src/design_system/icons/alera_icons.dart';
 import 'package:alera/src/design_system/layout/alera_rail.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 const List<AleraRailItem> _items = <AleraRailItem>[
   AleraRailItem(

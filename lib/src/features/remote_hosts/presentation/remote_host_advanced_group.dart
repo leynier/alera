@@ -7,7 +7,7 @@ import 'package:alera/src/design_system/layout/alera_settings_group.dart';
 import 'package:alera/src/features/remote_hosts/application/remote_host_action_result.dart';
 import 'package:alera/src/features/remote_hosts/domain/remote_host_form_values.dart';
 import 'package:alera/src/features/remote_hosts/domain/ssh_target.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 const String projectsFolderHelpText =
     'Where projects are cloned on this host when no path is chosen. Empty means alera-projects under the home folder. ~ and %VAR% are expanded on the host.';

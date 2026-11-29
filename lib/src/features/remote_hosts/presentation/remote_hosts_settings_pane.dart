@@ -14,7 +14,7 @@ import 'package:alera/src/features/remote_hosts/presentation/remote_host_advance
 import 'package:alera/src/features/remote_hosts/presentation/remote_host_detail.dart';
 import 'package:alera/src/features/remote_hosts/presentation/remote_host_list_row.dart';
 import 'package:alera/src/features/workbench/presentation/workbench_dialog_launchers.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const String remoteHostsEmptyMessage =

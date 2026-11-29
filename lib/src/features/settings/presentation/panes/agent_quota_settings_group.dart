@@ -12,7 +12,7 @@ import 'package:alera/src/features/agent_quota/presentation/agent_quota_provider
 import 'package:alera/src/features/remote_hosts/application/remote_host_label_provider.dart';
 import 'package:alera/src/features/settings/domain/alera_settings.dart';
 import 'package:alera/src/features/settings/presentation/rows/settings_rows.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 part 'agent_quota_settings_controls.dart';

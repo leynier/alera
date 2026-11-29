@@ -4,7 +4,7 @@ import 'package:alera/src/design_system/layout/alera_section_header.dart';
 import 'package:alera/src/design_system/lists/alera_activity_row.dart';
 import 'package:alera/src/features/chat_tasks/presentation/chat_task_status.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The master list of Chat Tasks: filters, then Attention, Active and
 /// History groups. Presentational: rows, labels and callbacks come in.

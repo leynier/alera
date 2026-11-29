@@ -18,7 +18,7 @@ import 'package:alera/src/features/agent_chat/presentation/agent_chat_workflow_p
 import 'package:alera/src/features/workbench/domain/workspace.dart';
 import 'package:alera/src/features/workbench/presentation/terminal_composer_workspace_file_opener.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// A provider-native sub-agent opened in place of its chat, read-only: what

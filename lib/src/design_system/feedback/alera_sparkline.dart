@@ -1,5 +1,5 @@
 import 'package:alera/src/app/theme/alera_tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Compact trend line for a short series of samples, drawn min/max normalized
 /// so a flat-but-high series and a flat-but-low one look the same.

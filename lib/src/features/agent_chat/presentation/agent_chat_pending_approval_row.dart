@@ -8,7 +8,7 @@ import 'package:alera/src/features/agent_chat/presentation/agent_chat_decline_fe
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_request_cards.dart';
 import 'package:alera/src/features/workbench/presentation/terminal_composer_controller.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// The chat's pending approvals as rows at the end of the timeline, where the

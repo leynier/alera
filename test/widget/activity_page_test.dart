@@ -19,7 +19,7 @@ import 'package:alera/src/features/runs/domain/run_summary.dart';
 import 'package:alera/src/features/runs/presentation/run_detail_page.dart';
 import 'package:alera/src/features/workbench/application/workbench_controller.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

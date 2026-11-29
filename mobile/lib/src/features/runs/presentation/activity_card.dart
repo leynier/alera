@@ -8,7 +8,7 @@ import 'package:alera_mobile/src/features/runs/application/activity_providers.da
 import 'package:alera_mobile/src/features/runs/application/mobile_run_providers.dart';
 import 'package:alera_mobile/src/features/runs/domain/activity_section.dart';
 import 'package:alera_mobile/src/features/runs/presentation/activity_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// The host dashboard's way into Activity: one row per part, each with what

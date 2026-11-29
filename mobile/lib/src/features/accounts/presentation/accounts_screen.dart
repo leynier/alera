@@ -14,7 +14,7 @@ import 'package:alera_mobile/src/features/hosts/application/paired_hosts_control
 import 'package:alera_mobile/src/features/hosts/domain/paired_host_profile.dart';
 import 'package:alera_mobile/src/features/push_notifications/application/push_coordinator.dart';
 import 'package:alera_mobile/src/features/runtime/application/host_connection_controller.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class const AccountsScreen({super.key}) extends ConsumerWidget {

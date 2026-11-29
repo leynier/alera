@@ -4,7 +4,7 @@ import 'package:alera/src/design_system/buttons/alera_icon_button.dart';
 import 'package:alera/src/design_system/layout/alera_dialog_header.dart';
 import 'package:alera/src/features/agent_provider_settings/domain/agent_provider_instance_draft.dart';
 import 'package:alera/src/features/agent_provider_settings/presentation/agent_provider_dialogs.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 final Finder _surface = find

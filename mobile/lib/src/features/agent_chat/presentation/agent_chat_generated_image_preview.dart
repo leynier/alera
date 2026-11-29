@@ -6,7 +6,7 @@ import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
 import 'package:alera_mobile/src/features/agent_chat/application/agent_chat_generated_images.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_image_viewer.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_markdown.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Whether [item] saved an image the timeline can show.

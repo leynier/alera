@@ -4,7 +4,7 @@ import 'package:alera/src/design_system/buttons/alera_icon_button.dart';
 import 'package:alera/src/design_system/icons/alera_icons.dart';
 import 'package:alera/src/design_system/icons/alera_logo.dart';
 import 'package:alera/src/features/app_menu/presentation/alera_app_menu_scope.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class const SidebarBrandRow({
   super.key,

@@ -3,7 +3,7 @@ import 'package:alera_mobile/src/design_system/forms/alera_search_field.dart';
 import 'package:alera_mobile/src/design_system/icons/alera_icons.dart';
 import 'package:alera_mobile/src/design_system/menus/alera_dropdown_entry.dart';
 import 'package:alera_mobile/src/design_system/surfaces/alera_active_rail.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One selectable option of an [AleraDropdownField].
 class const AleraDropdownFieldEntry<T>({

@@ -6,7 +6,7 @@ import 'package:alera_mobile/src/features/push_notifications/application/push_co
 import 'package:alera_mobile/src/features/push_notifications/presentation/push_intent_router.dart';
 import 'package:alera_mobile/src/features/updater/presentation/mobile_update_prompt.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/background_setup_job_host.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class const AleraMobileApp({super.key}) extends ConsumerWidget {

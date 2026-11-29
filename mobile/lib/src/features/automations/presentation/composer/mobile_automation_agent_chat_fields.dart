@@ -9,7 +9,7 @@ import 'package:alera_mobile/src/features/agent_chat/application/agent_chat_prov
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_model_picker_sheet.dart';
 import 'package:alera_mobile/src/features/automations/application/mobile_automation_agent_chats.dart';
 import 'package:alera_mobile/src/features/automations/application/mobile_automation_composer_controller.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Label of the chat choice that starts a new chat for every run.

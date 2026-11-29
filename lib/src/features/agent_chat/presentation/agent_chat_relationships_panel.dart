@@ -6,7 +6,7 @@ import 'package:alera/src/features/agent_chat/presentation/agent_chat_lineage_tr
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_preview_card.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_workflow_phases.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 const int _initialRows = 6;
 const int _pageRows = 12;

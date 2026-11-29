@@ -1,5 +1,5 @@
 import 'package:alera_mobile/src/design_system/menus/alera_action_sheet.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Where a prompt attachment comes from.
 enum PromptAttachmentSource { photoLibrary, files, workspaceFile }

@@ -1,7 +1,7 @@
 import 'package:alera/src/app/theme/alera_tokens.dart';
 import 'package:alera/src/design_system/badges/alera_keybinding_badge.dart';
 import 'package:alera/src/design_system/icons/alera_icons.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A strip across the top of a composer that names the mode the composer is
 /// in, such as editing a queued message, and the way back out of it. Sits in

@@ -6,7 +6,7 @@ import 'package:alera_mobile/src/features/runs/presentation/new_run_screen.dart'
 import 'package:alera_mobile/src/features/runs/presentation/run_detail_screen.dart';
 import 'package:alera_mobile/src/features/runs/presentation/run_resources_screen.dart';
 import 'package:alera_mobile/src/features/runtime/domain/runtime_request_error.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

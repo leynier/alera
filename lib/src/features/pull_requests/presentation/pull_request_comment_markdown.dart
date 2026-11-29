@@ -6,7 +6,7 @@ import 'package:alera/src/design_system/layout/alera_horizontal_scroll_view.dart
 import 'package:alera/src/design_system/icons/alera_icons.dart';
 import 'package:alera/src/design_system/menus/alera_text_selection_toolbar.dart';
 import 'package:alera/src/features/pull_requests/domain/pull_request_comment_body.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 
 class const PullRequestCommentMarkdown({

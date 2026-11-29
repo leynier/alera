@@ -1,6 +1,6 @@
 import 'package:alera_mobile/src/features/chat_tasks/presentation/chat_task_dock_view.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 final DateTime _at = DateTime.utc(2026, 11);

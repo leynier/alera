@@ -4,7 +4,7 @@ import 'package:alera_mobile/src/features/chat_tasks/application/mobile_chat_tas
 import 'package:alera_mobile/src/features/runtime/domain/workspace_summary.dart';
 import 'package:alera_mobile/src/features/terminal/presentation/workspace_tabs_screen.dart';
 import 'package:alera_mobile/src/features/workbench/application/workbench_providers.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 // Open Chat and Open Workspace are the only ways a chat task leads out of

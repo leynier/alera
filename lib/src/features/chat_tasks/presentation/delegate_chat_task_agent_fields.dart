@@ -7,7 +7,7 @@ import 'package:alera/src/features/agent_chat/presentation/agent_chat_composer_m
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_composer_settings.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_provider_icon.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The provider a new child chat starts with when the person has not picked
 /// one: the first available instance of the runtime's catalog.

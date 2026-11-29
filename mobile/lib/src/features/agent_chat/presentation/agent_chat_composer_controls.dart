@@ -11,7 +11,7 @@ import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_pro
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_settings_sheet.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_usage_button.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/agent_identity_icon.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// The instance a chat runs on, from the catalog when it has loaded.

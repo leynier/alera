@@ -5,7 +5,7 @@ import 'package:alera/src/design_system/icons/alera_icons.dart';
 import 'package:alera/src/design_system/layout/alera_sectioned_picker.dart';
 import 'package:alera/src/design_system/surfaces/hover_container.dart';
 import 'package:alera/src/design_system/surfaces/alera_popover.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One chip that names the current agent and model and opens a searchable
 /// [AleraSectionedPicker] with a section per agent and a row per model.

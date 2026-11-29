@@ -1,6 +1,6 @@
 import 'package:alera_mobile/src/design_system/markdown/alera_markdown_view.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_tab_body_support.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Future<void> _pump(WidgetTester tester, ValueChanged<String>? onQuote) =>

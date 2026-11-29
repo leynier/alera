@@ -7,7 +7,7 @@ import 'package:alera/src/design_system/icons/alera_icons.dart';
 import 'package:alera/src/features/projects/domain/project.dart';
 import 'package:alera/src/features/projects/domain/remote_project_request.dart';
 import 'package:alera/src/features/remote_hosts/application/remote_hosts_state.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The fields that describe a project living only on a host: the host, an
 /// existing folder there or a repository to clone, and a display name. Hosts

@@ -3,7 +3,7 @@ import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
 import 'package:alera_mobile/src/design_system/chat/alera_message_queue.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_request_card.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_request_dock.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// What sits between the transcript and the composer, in priority order:
 /// notices, the requests the agent is blocked on, then the messages the

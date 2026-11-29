@@ -1,5 +1,5 @@
 import 'package:alera_mobile/src/features/agent_provider_settings/presentation/agent_provider_secret_dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/phone_modal_harness.dart';

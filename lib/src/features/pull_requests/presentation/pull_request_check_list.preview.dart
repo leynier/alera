@@ -2,7 +2,7 @@ import 'package:alera/src/design_system/alera_preview.dart';
 import 'package:alera/src/features/pull_requests/domain/review_check.dart';
 import 'package:alera/src/features/pull_requests/domain/review_check_details.dart';
 import 'package:alera/src/features/pull_requests/presentation/pull_request_check_list.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 const List<ReviewCheck> _checks = <ReviewCheck>[
   ReviewCheck(

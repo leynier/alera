@@ -5,7 +5,7 @@ import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
 import 'package:alera_mobile/src/design_system/icons/alera_icons.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_provider_identity.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/agent_identity_icon.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// What a sub-agent screen shows instead of the composer, as on the
 /// desktop: the sub-agent's model and effort, its status and running time,

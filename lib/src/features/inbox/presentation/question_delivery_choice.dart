@@ -1,7 +1,7 @@
 import 'package:alera/src/design_system/forms/alera_segmented_choice.dart';
 import 'package:alera/src/features/inbox/domain/inbox_models.dart';
 import 'package:alera/src/features/inbox/presentation/question_status.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The delivery actually sent: `now` falls back to `turnEnd` for an agent
 /// that cannot take a question mid-turn.

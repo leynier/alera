@@ -21,7 +21,7 @@ import 'package:alera_mobile/src/features/runs/presentation/mobile_run_filters_s
 import 'package:alera_mobile/src/features/runs/presentation/new_run_screen.dart';
 import 'package:alera_mobile/src/features/runs/presentation/run_detail_screen.dart';
 import 'package:alera_mobile/src/features/runs/presentation/runs_section_body.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Opens Activity at [section], optionally straight into one item.

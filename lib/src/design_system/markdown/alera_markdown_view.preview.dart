@@ -1,6 +1,6 @@
 import 'package:alera/src/design_system/alera_preview.dart';
 import 'package:alera/src/design_system/markdown/alera_markdown_view.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 const String _sampleDocument = '''
 # Release Notes

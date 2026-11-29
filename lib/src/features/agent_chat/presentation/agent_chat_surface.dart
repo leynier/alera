@@ -31,7 +31,7 @@ import 'package:alera/src/features/workbench/presentation/terminal_composer_work
 import 'package:alera/src/features/workbench/presentation/workbench_pane_focus_registry.dart';
 import 'package:alera/src/shared/infra/uri/external_uri_launcher.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// One chat in a workbench tab: the conversation above, the docks and the

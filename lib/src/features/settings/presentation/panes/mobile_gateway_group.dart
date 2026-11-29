@@ -9,7 +9,7 @@ import 'package:alera/src/features/mobile_devices/domain/mobile_access_status.da
 import 'package:alera/src/features/mobile_devices/domain/mobile_pairing_endpoint_rules.dart';
 import 'package:alera/src/features/settings/presentation/rows/settings_rows.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Mode shown by the selector. Pre-existing custom bind hosts persisted before
 /// endpoint modes existed report loopback, so a non-loopback bind renders as

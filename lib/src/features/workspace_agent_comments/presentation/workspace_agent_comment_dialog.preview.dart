@@ -1,6 +1,6 @@
 import 'package:alera/src/design_system/alera_preview.dart';
 import 'package:alera/src/features/workspace_agent_comments/presentation/workspace_agent_comment_dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 @AleraPreview(
   name: 'File comment',

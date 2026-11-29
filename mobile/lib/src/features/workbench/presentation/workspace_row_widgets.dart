@@ -18,7 +18,7 @@ import 'package:alera_mobile/src/features/workbench/presentation/mobile_agent_ru
 import 'package:alera_mobile/src/features/workbench/presentation/mobile_workspace_agent_compact_summary.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/mobile_workspace_pull_request_status_icon.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/workspace_host_marker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 part 'workspace_row_trays.dart';
 

@@ -8,7 +8,7 @@ import 'package:alera_mobile/src/features/automations/presentation/composer/mobi
 import 'package:alera_mobile/src/features/automations/presentation/mobile_automation_actions.dart';
 import 'package:alera_mobile/src/features/automations/presentation/mobile_automation_confirmations.dart';
 import 'package:alera_mobile/src/features/automations/presentation/mobile_automation_run_sheet.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 enum _RunNowOption { defaults, withoutPrecheck, queue, parallel }
 

@@ -3,7 +3,7 @@ import 'package:alera/src/design_system/icons/alera_icons.dart';
 import 'package:alera/src/features/agent_status/domain/agent_status.dart';
 import 'package:alera/src/features/workbench/presentation/widgets/agent_run_spinner_scope.dart';
 import 'package:alera/src/design_system/feedback/alera_status_dot.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Visual state glyph for one agent run: spinner while working, state-colored
 /// icon otherwise. Shared by the sidebar agent rows and the compact summary.

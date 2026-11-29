@@ -6,7 +6,7 @@ import 'package:alera_mobile/src/features/chat_tasks/presentation/chat_task_deta
 import 'package:alera_mobile/src/features/chat_tasks/presentation/delegate_chat_task_screen.dart';
 import 'package:alera_mobile/src/features/chat_tasks/presentation/send_to_chat_sheet.dart';
 import 'package:alera_mobile/src/features/runtime/domain/workspace_summary.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 // Delegate Task and Send To Chat from inside a chat on the phone. Both default

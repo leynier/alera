@@ -3,7 +3,7 @@ import 'package:alera_mobile/src/design_system/alera_preview.dart';
 import 'package:alera_mobile/src/design_system/markdown/alera_code_highlight.dart';
 import 'package:alera_mobile/src/design_system/markdown/alera_markdown_view.dart';
 import 'package:alera_mobile/src/design_system/markdown/alera_markdown_view.preview.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

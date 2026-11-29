@@ -7,7 +7,7 @@ import 'package:alera_mobile/src/design_system/markdown/alera_code_highlight.dar
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_full_data.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_markdown.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_partial_text.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Long command output and tool payloads are cut to their tail: the end is
 /// where errors and results are, and laying out megabytes of text on the UI

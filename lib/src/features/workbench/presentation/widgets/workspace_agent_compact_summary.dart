@@ -5,7 +5,7 @@ import 'package:alera/src/features/workbench/application/workspace_agent_run_gro
 import 'package:alera/src/features/workbench/application/workspace_agent_status_projection.dart';
 import 'package:alera/src/features/workbench/presentation/widgets/agent_run_state_indicator.dart';
 import 'package:alera/src/features/workbench/presentation/widgets/workspace_agent_run_icon.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Compact tray control for a workspace's agent runs: agents grouped by state,
 /// each group showing its state glyph plus up to three overlapping identity

@@ -6,7 +6,7 @@ import 'package:alera/src/features/agent_chat/presentation/agent_chat_timeline_c
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_transfer_row.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_turn_view.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One timeline row, dispatched by entry kind. Requests are not rows: they
 /// dock above the composer. [preparingAttachmentIds] holds the client message

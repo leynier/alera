@@ -8,7 +8,7 @@ import 'package:alera/src/features/agent_provider_settings/domain/agent_provider
 import 'package:alera/src/features/agent_provider_settings/domain/agent_provider_instance_draft.dart';
 import 'package:alera/src/features/agent_provider_settings/domain/agent_provider_option_specs.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The first free `<provider>-<n>` id, so a second Claude reads
 /// `claudeAgent-2` until the person names it.

@@ -6,7 +6,7 @@ import 'package:alera/src/features/agent_provider_settings/presentation/agent_pr
 import 'package:alera/src/features/agent_provider_settings/presentation/agent_provider_models_group.dart';
 import 'package:alera/src/features/agent_provider_settings/presentation/agent_provider_status_summary.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Everything the detail column shows for the selected instance. The pane
 /// owns the state; this widget only lays it out.

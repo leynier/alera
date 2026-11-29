@@ -1,5 +1,5 @@
 import 'package:alera/src/features/workbench/application/workspace_source_control_controller.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// A lease for a Git surface mounted in the selected workspace. Retained,

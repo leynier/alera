@@ -1,6 +1,6 @@
 import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
 import 'package:alera_mobile/src/design_system/forms/alera_text_field.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Asks for a follow-up to a finished task's chat. The reply is tracked as a
 /// new task; the sheet returns the message, or null when dismissed.

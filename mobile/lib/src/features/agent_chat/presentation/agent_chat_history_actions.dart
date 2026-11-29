@@ -1,6 +1,6 @@
 import 'package:alera_agent_chat/alera_agent_chat.dart';
 import 'package:alera_mobile/src/design_system/layout/alera_confirm_dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// What the transcript may offer on a settled turn, each present only when
 /// both the runtime and the chat's agent support it: Fork From Here on an

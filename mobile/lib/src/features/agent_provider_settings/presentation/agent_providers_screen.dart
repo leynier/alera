@@ -16,7 +16,7 @@ import 'package:alera_mobile/src/features/agent_provider_settings/presentation/a
 import 'package:alera_mobile/src/features/projects/application/projects_controller.dart';
 import 'package:alera_mobile/src/features/workbench/application/workspace_hosts_controller.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/agent_identity_icon.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Settings > Providers: the agents Agent Chat tabs can use on each host,

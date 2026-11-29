@@ -1,6 +1,6 @@
 import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
 import 'package:alera_mobile/src/features/hosts/presentation/pairing/pairing_cli_hint.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Bottom sheet for pasting a pairing offer JSON by hand. Returns the entered
 /// text through [Navigator.pop]; validation happens in the pairing controller

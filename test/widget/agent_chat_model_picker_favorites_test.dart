@@ -4,7 +4,7 @@ import 'package:alera/src/design_system/layout/alera_sectioned_picker.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_composer_model_picker.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_composer_settings.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const AgentChatComposerSettings _settings = AgentChatComposerSettings(

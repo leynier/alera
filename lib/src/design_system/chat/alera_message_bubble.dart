@@ -1,6 +1,6 @@
 import 'package:alera/src/app/theme/alera_tokens.dart';
 import 'package:alera/src/design_system/badges/alera_badge.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One message of a conversation. Outgoing messages (what the user sent) sit
 /// on the trailing edge, incoming ones on the leading edge. The heading names

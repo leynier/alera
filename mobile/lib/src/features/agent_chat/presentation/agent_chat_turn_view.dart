@@ -11,7 +11,7 @@ import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_mar
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_message_view.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_shimmer.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_subagent_view.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One turn as the desktop draws it. While it runs: the prompt, "Working
 /// for", one live row for the current action and what came before behind a

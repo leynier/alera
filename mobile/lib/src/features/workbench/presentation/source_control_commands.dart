@@ -6,7 +6,7 @@ import 'package:alera_mobile/src/features/workbench/application/source_control_a
 import 'package:alera_mobile/src/features/workbench/application/source_control_commit_draft.dart';
 import 'package:alera_mobile/src/features/workbench/application/source_control_controller.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/source_control_amend_dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Every source control action the phone offers, labelled like the desktop

@@ -12,7 +12,7 @@ import 'package:alera/src/features/runs/presentation/run_read_state.dart';
 import 'package:alera/src/features/runs/presentation/run_retry_controls.dart';
 import 'package:alera/src/features/runs/presentation/run_status.dart';
 import 'package:alera/src/features/runs/presentation/run_workspace_actions.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// One task: its gate, workspace actions, retries, facts, spec, result,

@@ -16,7 +16,7 @@ import 'package:alera/src/features/inbox/presentation/ask_agent_dialog.dart';
 import 'package:alera/src/features/inbox/presentation/questions_section.dart';
 import 'package:alera/src/features/runs/presentation/new_run_dialog.dart';
 import 'package:alera/src/features/runs/presentation/runs_section.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Title row of Activity: the app menu, the visible section's primary action,

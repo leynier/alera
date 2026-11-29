@@ -1,6 +1,6 @@
 import 'package:alera/src/design_system/alera_preview.dart';
 import 'package:alera/src/features/keep_alive/presentation/keep_alive_status_chip.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 @AleraPreview(name: 'Keep Alive Off', group: 'Status Bar')
 Widget keepAliveStatusChipOffPreview() => Material(

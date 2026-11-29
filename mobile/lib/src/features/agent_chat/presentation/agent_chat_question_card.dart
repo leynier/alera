@@ -5,7 +5,7 @@ import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
 import 'package:alera_mobile/src/design_system/icons/alera_icons.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_request_card.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_question_preview_sheet.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Questions the agent asked, docked above the composer one at a time. A
 /// single-choice answer advances on tap; the last answer sends them all.

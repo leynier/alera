@@ -2,7 +2,7 @@ import 'package:alera/src/app/theme/alera_tokens.dart';
 import 'package:alera_automations/alera_automations.dart';
 import 'package:alera/src/features/automations/presentation/automation_tone.dart';
 import 'package:alera/src/design_system/surfaces/alera_active_rail.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One run in a history list. Selecting it opens the run panel, which holds
 /// every action, so the row itself stays a single tap target.

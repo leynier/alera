@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:alera/src/features/workbench/presentation/terminal_runtime.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Refreshes visible terminals on workspace entry and terminal selection.
 class const WorkspaceTerminalRefresh({

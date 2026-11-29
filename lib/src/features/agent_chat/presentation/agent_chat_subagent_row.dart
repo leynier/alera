@@ -10,7 +10,7 @@ import 'package:alera/src/features/agent_chat/presentation/agent_chat_timeline_c
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_workflow_panel.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_workflow_phases.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A provider-native sub-agent under the call that started it: its label and
 /// state, and, opened, its own work along a thread line.

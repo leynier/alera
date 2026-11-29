@@ -13,7 +13,7 @@ import 'package:alera_mobile/src/features/workbench/application/prompt_workspace
 import 'package:alera_mobile/src/features/workbench/application/workbench_providers.dart';
 import 'package:alera_mobile/src/features/workbench/domain/background_setup_job.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/create_workspace_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

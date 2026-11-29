@@ -1,7 +1,7 @@
 import 'package:alera_mobile/src/features/projects/domain/project_management_models.dart';
 import 'package:alera_mobile/src/features/projects/presentation/project_removal_dialog.dart';
 import 'package:alera_mobile/src/features/runtime/domain/workspace_removal_dependency.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

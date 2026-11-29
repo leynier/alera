@@ -11,7 +11,7 @@ import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_pre
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_subagent_actions.dart';
 import 'package:alera_mobile/src/features/chat_tasks/presentation/chat_task_open.dart';
 import 'package:alera_mobile/src/features/workbench/application/mobile_chat_agent_presence.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// The chat's lineage as a sheet, from the tab's actions: its parent and fork

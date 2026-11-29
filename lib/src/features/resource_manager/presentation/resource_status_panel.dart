@@ -8,7 +8,7 @@ import 'package:alera/src/features/resource_manager/domain/machine_cpu_share.dar
 import 'package:alera/src/features/resource_manager/domain/resource_snapshot.dart';
 import 'package:alera/src/features/resource_manager/domain/resource_tree.dart';
 import 'package:alera/src/features/resource_manager/presentation/resource_value_format.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 part 'resource_status_panel_chrome.dart';
 part 'resource_status_panel_rows.dart';

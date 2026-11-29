@@ -11,7 +11,7 @@ import 'package:alera/src/features/agent_chat/application/agent_chat_catalog_ref
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_composer_settings.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_provider_icon.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Called with the agent and model picked and the label the chip shows for

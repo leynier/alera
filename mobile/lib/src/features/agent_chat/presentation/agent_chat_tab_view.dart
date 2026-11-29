@@ -26,7 +26,7 @@ import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_req
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_tab_body.dart';
 import 'package:alera_mobile/src/features/agent_provider_settings/presentation/agent_providers_screen.dart';
 import 'package:alera_mobile/src/features/chat_tasks/presentation/chat_task_chat_actions.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 import 'package:uuid/uuid.dart';

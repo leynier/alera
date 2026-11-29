@@ -4,7 +4,7 @@ import 'package:alera_mobile/src/features/workbench/application/explorer_prefere
 import 'package:alera_mobile/src/features/workbench/application/workbench_providers.dart';
 import 'package:alera_mobile/src/features/workbench/domain/explorer_preferences.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/source_control_panel.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

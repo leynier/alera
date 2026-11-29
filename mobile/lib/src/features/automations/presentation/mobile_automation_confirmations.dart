@@ -1,7 +1,7 @@
 import 'package:alera_automations/alera_automations.dart';
 import 'package:alera_mobile/src/design_system/layout/alera_confirm_dialog.dart';
 import 'package:alera_mobile/src/features/automations/presentation/mobile_automation_actions.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 Future<bool> _confirm(
   BuildContext context, {

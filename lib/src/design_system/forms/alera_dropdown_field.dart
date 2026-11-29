@@ -3,7 +3,7 @@ import 'package:alera/src/design_system/forms/alera_dropdown_filter_popover.dart
 import 'package:alera/src/design_system/icons/alera_icons.dart';
 import 'package:alera/src/design_system/menus/alera_dropdown_entry.dart';
 import 'package:alera/src/design_system/surfaces/alera_popover.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One selectable option of an [AleraDropdownField]. Consecutive entries
 /// with the same [group] sit under one header; [detail] is a muted note shown

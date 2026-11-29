@@ -2,7 +2,7 @@ import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
 import 'package:alera_mobile/src/design_system/layout/alera_dialog.dart';
 import 'package:alera_mobile/src/features/runtime/domain/workspace_removal_dependency.dart';
 import 'package:alera_mobile/src/features/runtime/domain/workspace_summary.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 @visibleForTesting
 const workspaceRemovalDialogWidthKey = Key('workspace-removal-dialog-width');

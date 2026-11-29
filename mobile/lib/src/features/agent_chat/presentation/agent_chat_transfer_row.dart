@@ -8,7 +8,7 @@ import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_ite
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_markdown.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_preview_sheet.dart';
 import 'package:alera_mobile/src/features/chat_tasks/presentation/chat_task_open.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Context another chat moved into this one, as the desktop draws it: "Forked

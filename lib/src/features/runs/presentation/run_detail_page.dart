@@ -13,7 +13,7 @@ import 'package:alera/src/features/runs/presentation/run_status.dart';
 import 'package:alera/src/features/runs/presentation/run_task_inspector.dart';
 import 'package:alera/src/features/runs/presentation/run_tasks_tab.dart';
 import 'package:alera/src/features/runs/presentation/run_timeline_tab.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// A selected run: its header and the Overview, Tasks, Timeline and

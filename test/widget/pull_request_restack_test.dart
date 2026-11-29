@@ -7,7 +7,7 @@ import 'package:alera/src/features/pull_requests/presentation/pull_request_compo
 import 'package:alera/src/features/pull_requests/presentation/pull_request_review_view.dart';
 import 'package:alera/src/features/settings/application/settings_controller.dart';
 import 'package:alera/src/shared/infra/git/git_providers.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

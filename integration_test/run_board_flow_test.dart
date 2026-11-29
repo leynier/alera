@@ -5,7 +5,7 @@ import 'package:alera/src/features/activity/application/activity_navigation.dart
 import 'package:alera/src/features/runs/domain/run_error_messages.dart';
 import 'package:alera/src/features/runs/domain/run_summary.dart';
 import 'package:alera/src/features/workbench/application/workbench_controller.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';

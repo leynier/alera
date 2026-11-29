@@ -9,7 +9,7 @@ import 'package:alera/src/features/remote_hosts/domain/remote_host_status.dart';
 import 'package:alera/src/features/remote_hosts/presentation/remote_host_runtime_update_flow.dart';
 import 'package:alera/src/features/remote_hosts/presentation/remote_hosts_status_panel.dart';
 import 'package:alera/src/features/workbench/presentation/workbench_dialog_launchers.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Status bar control for remote hosts. Absent until a host is registered.

@@ -8,7 +8,7 @@ import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_his
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_item_rows.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_markdown.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_shimmer.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// What a running turn shows for its work: narration inline, then one row
 /// for what the agent is doing now and the first sentence of its latest

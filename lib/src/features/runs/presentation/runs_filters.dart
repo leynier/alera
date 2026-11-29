@@ -6,7 +6,7 @@ import 'package:alera/src/design_system/forms/alera_dropdown_field.dart';
 import 'package:alera/src/design_system/forms/alera_search_field.dart';
 import 'package:alera/src/features/activity/domain/activity_location.dart';
 import 'package:alera/src/features/runs/domain/run_summary.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class RunsFilters extends StatefulWidget {
   const RunsFilters({

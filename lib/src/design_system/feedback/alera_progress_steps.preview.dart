@@ -1,6 +1,6 @@
 import 'package:alera/src/design_system/alera_preview.dart';
 import 'package:alera/src/design_system/feedback/alera_progress_steps.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 @AleraPreview(name: 'Running', group: 'Progress steps', size: Size(420, 240))
 Widget aleraProgressStepsRunningPreview() => const SizedBox(

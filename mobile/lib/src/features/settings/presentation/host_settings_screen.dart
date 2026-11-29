@@ -16,7 +16,7 @@ import 'package:alera_mobile/src/features/settings/presentation/host_agent_tools
 import 'package:alera_mobile/src/features/voice/presentation/mobile_voice_settings_screen.dart';
 import 'package:alera_mobile/src/design_system/feedback/alera_empty_state.dart';
 import 'package:alera_mobile/src/design_system/icons/alera_icons.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class const HostSettingsScreen({

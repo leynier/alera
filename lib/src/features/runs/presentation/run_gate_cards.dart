@@ -11,7 +11,7 @@ import 'package:alera/src/features/runs/domain/run_summary.dart';
 import 'package:alera/src/features/runs/presentation/run_gate_review.dart';
 import 'package:alera/src/features/runs/presentation/run_read_state.dart';
 import 'package:alera/src/features/runs/presentation/run_status.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const String _notesLabel = 'Notes (required to reject or request changes)';

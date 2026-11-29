@@ -6,7 +6,7 @@ import 'package:alera/src/design_system/layout/alera_section_header.dart';
 import 'package:alera/src/features/runs/application/run_cleanup_session.dart';
 import 'package:alera/src/features/runs/domain/run_cleanup.dart';
 import 'package:alera/src/features/runs/domain/run_error_messages.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The retained worktrees and branches of a run, a selection of at most 25
 /// for a cleanup preview, and the cleanup history.

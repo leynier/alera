@@ -7,7 +7,7 @@ import 'package:alera_mobile/src/features/runs/domain/run_error_messages.dart';
 import 'package:alera_mobile/src/features/runs/domain/run_timeline_models.dart';
 import 'package:alera_mobile/src/features/runs/presentation/run_status.dart';
 import 'package:alera_mobile/src/features/runs/presentation/run_timeline_labels.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// What happened in a run and what its agents told each other, newest first.

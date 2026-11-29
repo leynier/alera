@@ -10,7 +10,7 @@ import 'package:alera/src/features/workbench/application/background_setup_jobs.d
 import 'package:alera/src/features/workbench/domain/background_setup_job.dart';
 import 'package:alera/src/features/workbench/presentation/background_operation_cards.dart';
 import 'package:alera/src/features/workbench/presentation/workbench_dialog_launchers.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class const BackgroundSetupJobHost({super.key}) extends ConsumerWidget {

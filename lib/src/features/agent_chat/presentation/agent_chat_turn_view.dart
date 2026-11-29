@@ -10,7 +10,7 @@ import 'package:alera/src/features/agent_chat/presentation/agent_chat_timeline_c
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_turn_history.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_turn_parts.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One turn: the prompt, a header that folds the agent's work, then what the
 /// agent answered. While the turn runs its work folds into one live row; a

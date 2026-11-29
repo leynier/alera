@@ -16,7 +16,7 @@ import 'package:alera/src/features/runs/presentation/run_read_state.dart';
 import 'package:alera/src/features/runs/presentation/runs_filters.dart';
 import 'package:alera/src/features/runs/presentation/runs_list.dart';
 import 'package:alera/src/features/workbench/application/workbench_controller.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Reloads what the Runs section shows for [location].

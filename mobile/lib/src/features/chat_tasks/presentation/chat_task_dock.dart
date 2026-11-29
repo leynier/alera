@@ -9,7 +9,7 @@ import 'package:alera_mobile/src/features/chat_tasks/presentation/chat_task_dock
 import 'package:alera_mobile/src/features/chat_tasks/presentation/chat_task_notice_views.dart';
 import 'package:alera_mobile/src/features/chat_tasks/presentation/chat_task_open.dart';
 import 'package:alera_mobile/src/features/chat_tasks/presentation/chat_task_request_card.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// The tasks [chatId] delegated, above its composer: a banner when a child

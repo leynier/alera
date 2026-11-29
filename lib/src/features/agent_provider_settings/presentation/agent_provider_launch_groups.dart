@@ -7,7 +7,7 @@ import 'package:alera/src/design_system/layout/alera_settings_group.dart';
 import 'package:alera/src/features/agent_provider_settings/domain/agent_provider_instance_draft.dart';
 import 'package:alera/src/features/agent_provider_settings/domain/agent_provider_option_specs.dart';
 import 'package:alera/src/features/agent_provider_settings/presentation/agent_provider_form_fields.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 const double _kControlWidth = 320;
 

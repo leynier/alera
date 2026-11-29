@@ -6,7 +6,7 @@ import 'package:alera/src/design_system/feedback/alera_job_card.dart';
 import 'package:alera/src/features/remote_hosts/application/remote_hosts_controller.dart';
 import 'package:alera/src/features/remote_hosts/application/remote_hosts_state.dart';
 import 'package:alera/src/features/workbench/presentation/workbench_dialog_launchers.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Whether [host] gets a job card: an install running, or one that failed and

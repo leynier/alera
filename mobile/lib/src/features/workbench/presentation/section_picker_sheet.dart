@@ -12,7 +12,7 @@ import 'package:alera_mobile/src/features/workbench/application/workspace_list_c
 import 'package:alera_mobile/src/features/workbench/application/workspace_listing_tree.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/background_submission.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/mobile_section_header.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 Future<void> showSectionPickerSheet(

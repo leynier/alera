@@ -2,7 +2,7 @@ import 'package:alera_agent_chat/alera_agent_chat.dart';
 import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
 import 'package:alera_mobile/src/design_system/icons/alera_icons.dart';
 import 'package:alera_mobile/src/features/chat_tasks/presentation/chat_task_tiles.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 // Presentational pieces a chat embeds for chat orchestration on the phone.
 // Every action is a tap; none of them navigates on arrival.

@@ -3,7 +3,7 @@ import 'dart:math' as math;
 
 import 'package:alera/src/app/theme/alera_tokens.dart';
 import 'package:alera/src/features/agent_chat/application/agent_chat_timeline_sessions.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The three scroll behaviors of a chat timeline (following, anchoring a sent
 /// prompt, free) and the save and restore of the reader's place in the

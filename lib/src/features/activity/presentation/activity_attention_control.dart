@@ -17,7 +17,7 @@ import 'package:alera/src/features/runs/application/run_board_pages.dart';
 import 'package:alera/src/features/runs/application/run_providers.dart';
 import 'package:alera/src/features/runs/domain/run_summary.dart';
 import 'package:alera/src/features/runs/presentation/run_status.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// The status-bar tooltip: the total, plus every section the host could not

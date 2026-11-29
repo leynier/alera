@@ -6,7 +6,7 @@ import 'package:alera/src/features/agent_chat/application/agent_chat_relationshi
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_relationships_panel.dart';
 import 'package:alera/src/features/chat_tasks/application/chat_workspace_attention.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// The chat's lineage behind one button: parent, fork source, forks,

@@ -5,7 +5,7 @@ import 'package:alera/src/features/settings/domain/alera_settings.dart';
 import 'package:alera/src/features/workspace_agent_comments/application/workspace_agent_comment_controller.dart';
 import 'package:alera/src/features/workspace_agent_comments/domain/workspace_agent_comment.dart';
 import 'package:alera/src/features/workspace_agent_comments/presentation/workspace_agent_comment_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

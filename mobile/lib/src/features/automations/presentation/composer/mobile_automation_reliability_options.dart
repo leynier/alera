@@ -4,7 +4,7 @@ import 'package:alera_mobile/src/design_system/forms/alera_duration_field.dart';
 import 'package:alera_mobile/src/design_system/forms/alera_text_field.dart';
 import 'package:alera_mobile/src/features/automations/application/mobile_automation_composer_controller.dart';
 import 'package:alera_mobile/src/features/automations/presentation/composer/mobile_automation_composer_options.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Overlap, inactivity, retries and the precheck. Durations are edited in

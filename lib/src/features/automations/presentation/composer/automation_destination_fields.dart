@@ -7,7 +7,7 @@ import 'package:alera/src/features/automations/application/automation_project_ch
 import 'package:alera/src/features/automations/application/automation_workbench_context.dart';
 import 'package:alera/src/features/automations/presentation/composer/automation_agent_chat_fields.dart';
 import 'package:alera_automations/alera_automations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// What the chosen destination still needs: a source branch for a worktree,

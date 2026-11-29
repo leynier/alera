@@ -7,7 +7,7 @@ import 'package:alera/src/features/remote_hosts/application/remote_hosts_state.d
 import 'package:alera/src/features/workbench/domain/workspace.dart';
 import 'package:alera/src/features/workbench/presentation/workspace_host_picker.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Where a delegated task runs, chosen explicitly: an existing chat in any
 /// project or host, a new chat in an existing workspace, or a new workspace

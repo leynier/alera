@@ -16,7 +16,7 @@ import 'package:alera/src/features/workbench/presentation/workspace_editor_surfa
 import 'package:alera/src/features/workbench/presentation/workspace_markdown_uri_policy.dart';
 import 'package:alera/src/features/workbench/presentation/workspace_markdown_viewer_images.dart';
 import 'package:alera/src/rust/api/workspace_files.dart' as native;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 

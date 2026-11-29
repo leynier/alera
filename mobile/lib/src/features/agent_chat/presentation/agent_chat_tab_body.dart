@@ -36,7 +36,7 @@ import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_usa
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_queue_sender.dart';
 import 'package:alera_mobile/src/features/chat_tasks/presentation/chat_task_notice.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// What the chat body asks of the tab that owns the composer state.

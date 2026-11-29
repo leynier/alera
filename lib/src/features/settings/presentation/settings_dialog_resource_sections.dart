@@ -6,7 +6,7 @@ import 'package:alera/src/features/settings/presentation/panes/mobile_devices_pa
 import 'package:alera/src/features/settings/presentation/panes/projects_pane.dart';
 import 'package:alera/src/features/settings/presentation/settings_search_entries_resources.dart';
 import 'package:alera/src/features/settings/presentation/settings_sections.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 const List<SettingsGroupSpec> mobileDeviceGroups = <SettingsGroupSpec>[
   SettingsGroupSpec(id: 'gateway', title: 'Mobile Gateway'),

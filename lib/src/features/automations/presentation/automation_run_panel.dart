@@ -12,7 +12,7 @@ import 'package:alera_automations/alera_automations.dart';
 import 'package:alera/src/features/automations/presentation/automation_actions.dart';
 import 'package:alera/src/features/automations/presentation/automation_tone.dart';
 import 'package:alera/src/features/chat_tasks/presentation/chat_task_open_actions.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const Set<String> _runAgainStatuses = <String>{

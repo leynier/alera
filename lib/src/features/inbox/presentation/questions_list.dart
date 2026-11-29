@@ -12,7 +12,7 @@ import 'package:alera/src/features/inbox/domain/inbox_models.dart';
 import 'package:alera/src/features/inbox/infra/runtime_inbox_repository.dart';
 import 'package:alera/src/features/inbox/presentation/question_page_continuation.dart';
 import 'package:alera/src/features/inbox/presentation/question_status.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Inbox and status filters plus the questions that match them, in the

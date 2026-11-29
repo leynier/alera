@@ -1,6 +1,6 @@
 import 'package:alera/src/app/theme/alera_tokens.dart';
 import 'package:alera/src/design_system/surfaces/alera_workspace_details_card.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A pull request inside the workspace details card: the title row opens the
 /// review, and a meta line beneath it, aligned with the title, carries the

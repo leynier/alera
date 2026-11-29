@@ -2,7 +2,7 @@ import 'package:alera/src/app/providers.dart';
 import 'package:alera/src/features/agent_chat/application/agent_chat_shortcut_targets.dart';
 import 'package:alera/src/features/keyboard/presentation/keyboard_shortcuts_scope.dart';
 import 'package:alera/src/features/settings/domain/alera_settings.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

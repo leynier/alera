@@ -1,6 +1,6 @@
 import 'package:alera/src/app/theme/alera_tokens.dart';
 import 'package:alera/src/design_system/layout/alera_section_header.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One event of an [AleraTimeline]. Consecutive entries that share a [day]
 /// sit under one heading. [open] marks an event that still needs something,

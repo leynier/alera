@@ -3,7 +3,7 @@ import 'package:alera_mobile/src/core/errors/action_failure_feedback.dart';
 import 'package:alera_mobile/src/core/errors/user_facing_error_message.dart';
 import 'package:alera_mobile/src/features/runtime/domain/workspace_creation_result.dart';
 import 'package:alera_mobile/src/features/terminal/application/terminal_providers.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:alera_mobile/src/features/workbench/application/prompt_workspace_pipeline.dart';
 import 'package:alera_mobile/src/features/workbench/application/prompt_workspace_service.dart';
 import 'package:alera_mobile/src/features/workbench/application/workbench_providers.dart';

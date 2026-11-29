@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:alera/src/app/theme/alera_tokens.dart';
 import 'package:alera/src/features/workbench/domain/workbench_layout.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 WorkbenchDropZone resolveWorkbenchPaneDropZone({
   required Size paneSize,

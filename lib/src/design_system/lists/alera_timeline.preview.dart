@@ -1,6 +1,6 @@
 import 'package:alera/src/design_system/alera_preview.dart';
 import 'package:alera/src/design_system/lists/alera_timeline.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 @AleraPreview(name: 'Run events', group: 'Timeline', size: Size(520, 320))
 Widget aleraTimelinePreview() => AleraTimeline(

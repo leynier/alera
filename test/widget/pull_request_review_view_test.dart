@@ -9,7 +9,7 @@ import 'package:alera/src/features/pull_requests/domain/update_review_input.dart
 import 'package:alera/src/features/pull_requests/domain/update_review_result.dart';
 import 'package:alera/src/features/pull_requests/presentation/pull_request_comment_markdown.dart';
 import 'package:alera/src/features/pull_requests/presentation/pull_request_review_view.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 part 'pull_request_review_view_removal_cases.dart';

@@ -8,7 +8,7 @@ import 'package:alera_mobile/src/features/chat_tasks/application/mobile_chat_tas
 import 'package:alera_mobile/src/features/chat_tasks/presentation/chat_task_detail_screen.dart';
 import 'package:alera_mobile/src/features/chat_tasks/presentation/delegate_chat_task_fields.dart';
 import 'package:alera_mobile/src/features/workbench/application/workspace_checkout_selection.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Opens Delegate Task. From Activity the created task opens in its place;

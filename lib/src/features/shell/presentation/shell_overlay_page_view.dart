@@ -1,6 +1,6 @@
 import 'package:alera/src/features/activity/presentation/activity_page.dart';
 import 'package:alera/src/features/shell/application/shell_overlay_page.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Shows Activity over the retained workbench.

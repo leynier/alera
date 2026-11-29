@@ -8,7 +8,7 @@ import 'package:alera_mobile/src/design_system/icons/alera_icons.dart';
 import 'package:alera_mobile/src/design_system/surfaces/alera_active_rail.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_provider_identity.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/agent_identity_icon.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Picks the agent and model for a chat in one list: a section per agent, a
 /// row per model, searchable by either name. An agent that cannot run shows

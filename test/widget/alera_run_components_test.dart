@@ -5,7 +5,7 @@ import 'package:alera/src/design_system/buttons/alera_tab_strip.dart';
 import 'package:alera/src/design_system/feedback/alera_gate_card.dart';
 import 'package:alera/src/design_system/lists/alera_key_value_list.dart';
 import 'package:alera/src/design_system/lists/alera_timeline.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 

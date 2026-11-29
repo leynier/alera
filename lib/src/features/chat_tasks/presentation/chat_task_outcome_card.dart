@@ -1,7 +1,7 @@
 import 'package:alera/src/app/theme/alera_tokens.dart';
 import 'package:alera/src/features/chat_tasks/presentation/chat_task_status.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One task a wake reports: how it ended, how long it took and the start of
 /// what it returned, with the explicit ways to look closer. Presentational.

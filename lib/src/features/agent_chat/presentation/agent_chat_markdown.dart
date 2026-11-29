@@ -8,7 +8,7 @@ import 'package:alera/src/features/agent_chat/presentation/agent_chat_markdown_m
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_skill_chips.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
 import 'package:alera/src/features/settings/domain/editor_syntax_theme_catalog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:re_highlight/languages/all.dart';
 import 'package:re_highlight/re_highlight.dart';
 

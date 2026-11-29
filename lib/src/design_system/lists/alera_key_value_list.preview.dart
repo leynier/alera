@@ -1,6 +1,6 @@
 import 'package:alera/src/design_system/alera_preview.dart';
 import 'package:alera/src/design_system/lists/alera_key_value_list.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 const List<AleraKeyValue> _entries = <AleraKeyValue>[
   AleraKeyValue(label: 'Workflow', value: 'feature-delivery'),

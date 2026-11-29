@@ -3,7 +3,7 @@ import 'package:alera/src/features/pull_requests/domain/review_comment.dart';
 import 'package:alera/src/features/pull_requests/domain/review_conversation.dart';
 import 'package:alera/src/features/pull_requests/presentation/pull_request_comment_composer.dart';
 import 'package:alera/src/features/pull_requests/presentation/pull_request_conversation_entries.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Presentational pull-request conversation: conversation comments and review
 /// summaries as a timeline, diff comments grouped into threads (resolved ones

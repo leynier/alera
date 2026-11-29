@@ -9,7 +9,7 @@ import 'package:alera_mobile/src/design_system/layout/alera_section_header.dart'
 import 'package:alera_mobile/src/features/chat_tasks/application/mobile_chat_task_providers.dart';
 import 'package:alera_mobile/src/features/chat_tasks/presentation/chat_task_detail_screen.dart';
 import 'package:alera_mobile/src/features/chat_tasks/presentation/chat_task_tiles.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// The runtime query behind a Chat Tasks group.

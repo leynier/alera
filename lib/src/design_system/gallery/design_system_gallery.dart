@@ -40,7 +40,7 @@ import 'package:alera/src/design_system/menus/alera_menu_item.dart';
 import 'package:alera/src/design_system/surfaces/alera_command_line.dart';
 import 'package:alera/src/design_system/surfaces/alera_panel.dart';
 import 'package:alera/src/design_system/forms/alera_setting_row.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Aggregated previews that show the whole design system grouped by category,
 /// for a single-glance review of visual coherence in the widget previewer.

@@ -11,7 +11,7 @@ import 'package:alera/src/features/error_reporting/application/user_facing_error
 import 'package:alera/src/features/settings/presentation/rows/settings_rows.dart';
 import 'package:alera/src/features/voice/application/voice_session_controller.dart';
 import 'package:alera/src/features/voice/domain/voice_settings.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 

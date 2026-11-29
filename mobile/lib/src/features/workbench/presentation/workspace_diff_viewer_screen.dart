@@ -11,7 +11,7 @@ import 'package:alera_mobile/src/features/workbench/presentation/source_control_
 import 'package:alera_mobile/src/features/workbench/presentation/workspace_path_display.dart';
 import 'package:alera_mobile/src/features/workspace_agent_comments/presentation/workspace_agent_comment_composer.dart';
 import 'package:alera_mobile/src/features/workspace_agent_comments/presentation/workspace_agent_comment_queue.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class const WorkspaceDiffViewerScreen({

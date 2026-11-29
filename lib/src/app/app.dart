@@ -10,7 +10,7 @@ import 'package:alera/src/features/text_actions/presentation/text_actions_scope.
 import 'package:alera/src/features/updater/presentation/update_availability_watch.dart';
 import 'package:alera/src/features/desktop_presence/presentation/desktop_presence_scope.dart';
 import 'package:alera/src/features/runtime_host/presentation/runtime_host_quit_gate_scope.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class const AleraApp({super.key}) extends StatelessWidget {
   @override

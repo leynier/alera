@@ -3,7 +3,7 @@ import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
 import 'package:alera_mobile/src/design_system/icons/alera_icons.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_provider_identity.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/agent_identity_icon.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The divider above a turn that carried the transcript into a fresh
 /// provider session, as the desktop draws it: "Context Handoff" with the

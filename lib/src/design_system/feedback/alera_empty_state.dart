@@ -1,5 +1,5 @@
 import 'package:alera/src/app/theme/alera_tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Centered, low-emphasis placeholder shown when a list or search yields no
 /// results. Optionally renders a leading [icon] and a trailing [action], which

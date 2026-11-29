@@ -5,7 +5,7 @@ import 'package:alera/src/features/agent_chat/application/agent_chat_usage_fallb
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_surface.dart';
 import 'package:alera/src/features/workbench/domain/workspace.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

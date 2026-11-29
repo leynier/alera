@@ -9,7 +9,7 @@ import 'package:alera_mobile/src/features/automations/presentation/composer/mobi
 import 'package:alera_mobile/src/features/automations/presentation/composer/mobile_automation_composer_sheet.dart';
 import 'package:alera_mobile/src/features/automations/presentation/composer/mobile_automation_destination_sheet.dart';
 import 'package:alera_mobile/src/features/automations/presentation/composer/mobile_automation_schedule_sheet.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Schedule, destination, agent, reuse and options of the draft, one row

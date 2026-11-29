@@ -18,7 +18,7 @@ import 'package:alera/src/features/projects/presentation/project_host_row.dart';
 import 'package:alera/src/features/remote_hosts/application/remote_host_selection.dart';
 import 'package:alera/src/features/remote_hosts/application/remote_hosts_state.dart';
 import 'package:alera/src/features/workbench/domain/remote_workspace.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The hosts a Git project is on, with the way to add it to another ready
 /// host and to forget it on one. Removing never deletes files. [onOpenHost]

@@ -23,7 +23,7 @@ import 'package:alera_mobile/src/features/workbench/presentation/workspace_actio
 import 'package:alera_mobile/src/features/workbench/presentation/workspace_agent_terminal_actions.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/workspace_row_widgets.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/workspace_view_options_sheet.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Scrolling workspace list for one host: pull-to-refresh over the list and

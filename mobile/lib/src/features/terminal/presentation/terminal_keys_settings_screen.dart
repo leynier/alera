@@ -6,7 +6,7 @@ import 'package:alera_mobile/src/features/terminal/domain/terminal_accessory_lay
 import 'package:alera_mobile/src/features/terminal/presentation/custom_key_dialog.dart';
 import 'package:alera_mobile/src/design_system/feedback/alera_empty_state.dart';
 import 'package:alera_mobile/src/design_system/icons/alera_icons.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Configuration for the terminal quick-key bar: drag to reorder, toggle

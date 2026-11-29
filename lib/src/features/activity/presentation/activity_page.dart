@@ -7,7 +7,7 @@ import 'package:alera/src/features/automations/presentation/automations_section.
 import 'package:alera/src/features/chat_tasks/presentation/chat_tasks_section.dart';
 import 'package:alera/src/features/inbox/presentation/questions_section.dart';
 import 'package:alera/src/features/runs/presentation/runs_section.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

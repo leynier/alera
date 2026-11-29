@@ -9,7 +9,7 @@ import 'package:alera/src/design_system/surfaces/hover_container.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_composer_model_picker.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_composer_settings.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 export 'package:alera/src/features/agent_chat/presentation/agent_chat_composer_model_picker.dart'
     show AgentChatChooseCallback;

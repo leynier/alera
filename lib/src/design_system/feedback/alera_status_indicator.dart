@@ -1,5 +1,5 @@
 import 'package:alera/src/app/theme/alera_tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Icon framed inside a soft color-tinted square. The caller maps domain state
 /// to an [icon] and [color]; this component owns only the framing so the same

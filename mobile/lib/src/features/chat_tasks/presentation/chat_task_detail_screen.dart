@@ -7,7 +7,7 @@ import 'package:alera_mobile/src/features/chat_tasks/application/mobile_chat_tas
 import 'package:alera_mobile/src/features/chat_tasks/presentation/chat_task_detail_body.dart';
 import 'package:alera_mobile/src/features/chat_tasks/presentation/chat_task_follow_up_sheet.dart';
 import 'package:alera_mobile/src/features/chat_tasks/presentation/chat_task_open.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Pushes one task. Nothing else changes until the person taps an action.

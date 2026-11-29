@@ -16,7 +16,7 @@ import 'package:alera_mobile/src/features/workbench/infra/prompt_image_picker.da
 import 'package:alera_mobile/src/features/workbench/presentation/prompt_attachment_sheet.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/prompt_path_insertion.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/workspace_file_picker_sheet.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 

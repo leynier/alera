@@ -12,7 +12,7 @@ import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_sub
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_subagent_bar.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_subagent_view.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_workflow_view.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// A provider-native sub-agent on its own screen, read-only: what it was

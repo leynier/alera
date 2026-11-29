@@ -1,7 +1,7 @@
 import 'package:alera/src/design_system/badges/alera_badge.dart';
 import 'package:alera/src/features/agent_status/domain/agent_status.dart';
 import 'package:alera/src/features/workbench/presentation/widgets/agent_run_state_indicator.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Badge label and tone for an agent run, or null when the run needs no label:
 /// a working run keeps its spinner and an idle row shows nothing.

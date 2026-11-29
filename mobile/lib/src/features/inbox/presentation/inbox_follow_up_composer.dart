@@ -11,7 +11,7 @@ import 'package:alera_mobile/src/features/inbox/domain/inbox_error_messages.dart
 import 'package:alera_mobile/src/features/inbox/domain/inbox_models.dart';
 import 'package:alera_mobile/src/features/inbox/presentation/inbox_delivery_choice.dart';
 import 'package:alera_mobile/src/features/inbox/presentation/inbox_delivery_labels.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Continues a question thread with the same agent and inbox. Hosts with

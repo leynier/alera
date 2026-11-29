@@ -2,7 +2,7 @@ import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
 import 'package:alera_mobile/src/features/hosts/domain/paired_host_profile.dart';
 import 'package:alera_mobile/src/features/voice/application/mobile_voice_session_controller.dart';
 import 'package:alera_mobile/src/features/voice/presentation/mobile_voice_settings_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class const MobileVoiceScreen({super.key, required this.host})

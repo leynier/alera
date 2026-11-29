@@ -3,7 +3,7 @@ import 'package:alera/src/design_system/feedback/alera_status_dot.dart';
 import 'package:alera/src/features/agent_chat/application/agent_chat_workspace_activity.dart';
 import 'package:alera/src/features/agent_chat/domain/agent_chat_tab_activity.dart';
 import 'package:alera/src/features/chat_tasks/application/chat_task_parent_activity.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// The status dot of a chat tab, in the same colors terminal agents use:

@@ -7,7 +7,7 @@ import 'package:alera_mobile/src/features/agent_chat/application/agent_chat_prov
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_markdown.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_subagent_actions.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_workflow_sheets.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// The color a member's status draws in.

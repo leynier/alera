@@ -16,7 +16,7 @@ import 'package:alera_mobile/src/features/automations/presentation/catalog/mobil
 import 'package:alera_mobile/src/features/automations/presentation/catalog/mobile_automation_workspace_runs.dart';
 import 'package:alera_mobile/src/features/automations/presentation/composer/mobile_automation_composer_screen.dart';
 import 'package:alera_mobile/src/features/automations/presentation/mobile_automation_filters_sheet.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Opens an automation's detail, optionally at one of its runs.

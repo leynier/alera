@@ -19,7 +19,7 @@ import 'package:alera/src/features/workbench/domain/workbench_layout.dart';
 import 'package:alera/src/features/workbench/domain/workspace_tab_record.dart';
 import 'package:alera/src/features/workbench/presentation/workbench_drop_zones.dart';
 import 'package:alera/src/features/workbench/presentation/workbench_split_glyphs.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 part 'workspace_panel_pane.dart';
 part 'workspace_panel_split.dart';

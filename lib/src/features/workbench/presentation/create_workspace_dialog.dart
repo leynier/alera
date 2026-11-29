@@ -33,7 +33,7 @@ import 'package:alera/src/features/workbench/domain/background_setup_job.dart';
 import 'package:alera/src/features/workbench/domain/workspace_creation_result.dart';
 import 'package:alera/src/features/workbench/domain/workspace_parent_selection_order.dart';
 import 'package:alera/src/features/workbench/presentation/workspace_host_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 part 'create_workspace_dialog_pickers.dart';
 part 'create_workspace_dialog_branch_loading.dart';

@@ -1,7 +1,7 @@
 import 'package:alera_agent_chat/alera_agent_chat.dart';
 import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_approval_text_view.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// An open request of a task's child chat. Approvals are answered here with
 /// the decisions the provider offers, in its order; questions and forms open

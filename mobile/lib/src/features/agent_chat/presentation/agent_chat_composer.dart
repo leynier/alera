@@ -5,7 +5,7 @@ import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_att
 import 'package:alera_mobile/src/features/ai_dictation/presentation/mobile_ai_dictation_control.dart';
 import 'package:alera_mobile/src/features/ai_dictation/presentation/mobile_ai_dictation_review_bar.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 double agentChatComposerMinimumInputHeight(BuildContext context) {
   final painter = TextPainter(

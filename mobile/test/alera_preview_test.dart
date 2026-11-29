@@ -10,7 +10,7 @@ import 'package:alera_mobile/src/design_system/layout/alera_key_value_row.previe
 import 'package:alera_mobile/src/design_system/menus/alera_action_sheet.preview.dart';
 import 'package:alera_mobile/src/design_system/surfaces/alera_active_rail.preview.dart';
 import 'package:alera_mobile/src/features/runs/presentation/run_gate_card.preview.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

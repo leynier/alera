@@ -4,7 +4,7 @@ import 'package:alera/src/features/agent_chat/presentation/agent_chat_workflow_d
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_workflow_phases.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_workflow_scope.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Opens a member of the workflow [callId] started, or `null` outside a
 /// chat's workflow scope.

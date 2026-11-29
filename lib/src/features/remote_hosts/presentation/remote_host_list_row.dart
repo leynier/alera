@@ -4,7 +4,7 @@ import 'package:alera/src/design_system/surfaces/alera_active_rail.dart';
 import 'package:alera/src/features/remote_hosts/application/remote_host_usage_provider.dart';
 import 'package:alera/src/features/remote_hosts/application/remote_hosts_state.dart';
 import 'package:alera/src/features/remote_hosts/presentation/remote_host_status_badge.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One host in the Remote Hosts list: OS icon, alias and status on the first
 /// line, address and usage on the second.

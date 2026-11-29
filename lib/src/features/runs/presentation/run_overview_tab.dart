@@ -13,7 +13,7 @@ import 'package:alera/src/features/runs/presentation/run_gate_cards.dart';
 import 'package:alera/src/features/runs/presentation/run_planning_card.dart';
 import 'package:alera/src/features/runs/presentation/run_status.dart';
 import 'package:alera/src/features/runs/presentation/run_workspace_actions.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Pending gates first (newest on top), then the objective, the run's facts

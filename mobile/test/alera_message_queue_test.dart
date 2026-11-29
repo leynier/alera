@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:alera_mobile/src/design_system/chat/alera_message_queue.dart';
 import 'package:alera_mobile/src/design_system/chat/alera_message_editor.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

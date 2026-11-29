@@ -9,7 +9,7 @@ import 'package:alera/src/features/runs/presentation/run_remote_workspaces_notic
 import 'package:alera/src/features/workbench/application/workbench_state.dart';
 import 'package:alera/src/features/workbench/domain/remote_workspace.dart';
 import 'package:alera/src/features/workbench/domain/workspace.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Isolated runs need a local Git workspace to branch worktrees from; shared
 /// runs work in any active local workspace.

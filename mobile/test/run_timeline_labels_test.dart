@@ -1,7 +1,7 @@
 import 'package:alera_mobile/src/features/runs/domain/run_timeline_models.dart';
 import 'package:alera_mobile/src/features/runs/presentation/run_timeline_labels.dart';
 import 'package:alera_mobile/src/features/runs/presentation/run_timeline_view.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _kinds = <String>[

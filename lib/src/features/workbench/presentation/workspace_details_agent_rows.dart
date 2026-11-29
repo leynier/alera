@@ -25,7 +25,7 @@ import 'package:alera/src/features/workbench/presentation/widgets/agent_run_stat
 import 'package:alera/src/features/workbench/presentation/widgets/workspace_agent_compact_summary.dart';
 import 'package:alera/src/features/workbench/presentation/widgets/workspace_agent_run_icon.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Agents running in the workspace's terminals and its agent chats, each

@@ -3,7 +3,7 @@ import 'package:alera/src/design_system/badges/alera_attention_chip.dart';
 import 'package:alera/src/design_system/badges/alera_badge.dart';
 import 'package:alera/src/design_system/surfaces/alera_active_rail.dart';
 import 'package:alera/src/design_system/surfaces/hover_container.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One destination of an [AleraRail]. A zero [count] shows no badge.
 class const AleraRailItem({

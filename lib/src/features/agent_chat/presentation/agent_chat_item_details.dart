@@ -8,7 +8,7 @@ import 'package:alera/src/features/agent_chat/presentation/agent_chat_full_data.
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_partial_text.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 // Long process output only shows its tail; the full text stays on the host.
 const int _maxShownOutputLength = 20000;

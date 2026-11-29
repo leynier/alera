@@ -6,7 +6,7 @@ import 'package:alera/src/features/agent_chat/presentation/agent_chat_provider_i
 import 'package:alera/src/features/agent_provider_settings/domain/agent_provider_status.dart';
 import 'package:alera/src/features/agent_provider_settings/presentation/agent_provider_list_row.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The detail header: the instance's identity and verified status, then the
 /// host-verified setup commands it offers. [setupHostLabel] names the Remote

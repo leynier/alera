@@ -6,7 +6,7 @@ import 'package:alera_mobile/src/features/automations/application/mobile_automat
 import 'package:alera_mobile/src/features/automations/application/mobile_automation_context.dart';
 import 'package:alera_mobile/src/features/automations/application/mobile_automation_destinations.dart';
 import 'package:alera_mobile/src/features/automations/presentation/composer/mobile_automation_agent_chat_fields.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// What the chosen destination still needs: a source branch for a worktree,

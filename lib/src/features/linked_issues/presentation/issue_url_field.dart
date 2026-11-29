@@ -6,7 +6,7 @@ import 'package:alera/src/design_system/icons/alera_icons.dart';
 import 'package:alera/src/features/linked_issues/domain/issue_details.dart';
 import 'package:alera/src/features/linked_issues/presentation/linked_issue_state_icon.dart';
 import 'package:alera/src/features/workbench/domain/remote_workspace.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Pause after the last keystroke before the issue is fetched, so pasting or
 /// typing a URL costs one forge CLI call rather than one per character.

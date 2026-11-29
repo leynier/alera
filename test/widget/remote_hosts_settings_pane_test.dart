@@ -4,7 +4,7 @@ import 'package:alera/src/features/remote_hosts/presentation/remote_host_header_
 import 'package:alera/src/features/remote_hosts/presentation/remote_host_state_strip.dart';
 import 'package:alera/src/features/remote_hosts/presentation/remote_hosts_settings_pane.dart';
 import 'package:alera/src/features/workbench/infra/terminal_host/terminal_host_protocol.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/remote_hosts_widget_harness.dart';

@@ -12,7 +12,7 @@ import 'package:alera_mobile/src/features/agent_provider_settings/domain/agent_p
 import 'package:alera_mobile/src/features/agent_provider_settings/presentation/agent_provider_models_section.dart';
 import 'package:alera_mobile/src/features/agent_provider_settings/presentation/agent_provider_secret_dialog.dart';
 import 'package:alera_mobile/src/features/agent_provider_settings/presentation/agent_provider_settings_feedback.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

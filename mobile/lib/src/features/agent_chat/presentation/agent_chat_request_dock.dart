@@ -6,7 +6,7 @@ import 'package:alera_mobile/src/design_system/icons/alera_icons.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_question_card.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_request_card.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_secret_card.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// When the person last typed into this chat, so a request that arrives
 /// mid-sentence does not pull the dock to another page under their thumb.

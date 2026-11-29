@@ -1,5 +1,5 @@
 import 'package:alera/src/app/theme/alera_tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Single-select segmented control with Alera's tokenized shape and cursor
 /// behavior. Wraps Material's [SegmentedButton] for the common case of one

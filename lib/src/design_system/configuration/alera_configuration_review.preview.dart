@@ -1,7 +1,7 @@
 import 'package:alera/src/design_system/alera_preview.dart';
 import 'package:alera/src/design_system/configuration/alera_configuration_review.dart';
 import 'package:alera_configuration/alera_configuration.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 @AleraPreview(name: 'Configuration Review', group: 'Configuration')
 Widget configurationReviewPreview() => AleraConfigurationReview(

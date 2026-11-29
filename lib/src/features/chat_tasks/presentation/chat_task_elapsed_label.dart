@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// How long a task has run, or ran. Only this label rebuilds while the task
 /// is unsettled, once a second, and only while it is on screen.

@@ -14,7 +14,7 @@ import 'package:alera/src/features/chat_tasks/application/chat_task_providers.da
 import 'package:alera/src/features/chat_tasks/presentation/chat_task_chat_actions.dart';
 import 'package:alera/src/features/error_reporting/presentation/action_failure_toast.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 enum _ChatAction {

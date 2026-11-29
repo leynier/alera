@@ -1,5 +1,5 @@
 import 'package:alera/src/app/theme/alera_tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A token chip that sits inside a run of text, such as a skill a person
 /// invoked in a chat message. It is outlined rather than filled so it stays

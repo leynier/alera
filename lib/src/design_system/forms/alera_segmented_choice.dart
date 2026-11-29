@@ -1,6 +1,6 @@
 import 'package:alera/src/app/theme/alera_tokens.dart';
 import 'package:alera/src/design_system/buttons/alera_segmented_button.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One option of an [AleraSegmentedChoice]. [helper] explains what picking it
 /// does; [disabledReason] explains why it cannot be picked right now.

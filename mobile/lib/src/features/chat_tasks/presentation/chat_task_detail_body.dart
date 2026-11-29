@@ -6,7 +6,7 @@ import 'package:alera_mobile/src/design_system/layout/alera_key_value_row.dart';
 import 'package:alera_mobile/src/design_system/layout/alera_section_header.dart';
 import 'package:alera_mobile/src/features/chat_tasks/presentation/chat_task_request_card.dart';
 import 'package:alera_mobile/src/features/chat_tasks/presentation/chat_task_tiles.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// What a person can do with a task. A null callback hides its action.
 class const ChatTaskDetailCallbacks({

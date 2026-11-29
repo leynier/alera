@@ -5,7 +5,7 @@ import 'package:alera/src/features/ai_dictation/domain/ai_dictation_settings.dar
 import 'package:alera/src/features/ai_dictation/presentation/ai_dictation_control.dart';
 import 'package:alera/src/features/ai_dictation/presentation/ai_dictation_remote_settings.dart';
 import 'package:alera/src/features/ai_dictation/presentation/ai_dictation_target.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class const AiDictationSettingsTest({
   super.key,

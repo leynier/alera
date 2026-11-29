@@ -6,7 +6,7 @@ import 'package:alera/src/features/webhooks/domain/webhook_repository.dart';
 import 'package:alera/src/features/webhooks/presentation/add_webhook_dialog.dart';
 import 'package:alera/src/features/webhooks/presentation/webhook_secret_dialog.dart';
 import 'package:alera/src/features/webhooks/presentation/webhooks_settings_group.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Wires the webhook providers into [WebhooksSettingsGroup]. Account sign-in

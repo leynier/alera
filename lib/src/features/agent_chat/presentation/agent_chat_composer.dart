@@ -26,7 +26,7 @@ import 'package:alera/src/features/workbench/presentation/terminal_composer_cont
 import 'package:alera/src/features/workbench/presentation/terminal_path_drop.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 typedef AgentChatSendCallback = bool Function(

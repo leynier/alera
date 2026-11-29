@@ -5,7 +5,7 @@ import 'package:alera_mobile/src/features/chat_tasks/application/mobile_chat_tas
 import 'package:alera_mobile/src/features/chat_tasks/presentation/chat_task_detail_screen.dart';
 import 'package:alera_mobile/src/features/chat_tasks/presentation/chat_task_notice_views.dart';
 import 'package:alera_mobile/src/features/chat_tasks/presentation/chat_task_open.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 export 'chat_task_dock.dart' show ChatTasksForChat;

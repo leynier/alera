@@ -23,7 +23,7 @@ import 'package:alera/src/features/error_reporting/application/user_facing_error
 import 'package:alera/src/features/settings/application/settings_controller.dart';
 import 'package:alera/src/features/settings/presentation/panes/agent_profile_editor.dart';
 import 'package:alera/src/features/settings/presentation/panes/agent_profile_list_row.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 

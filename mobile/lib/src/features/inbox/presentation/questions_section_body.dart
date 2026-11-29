@@ -14,7 +14,7 @@ import 'package:alera_mobile/src/features/inbox/domain/inbox_models.dart';
 import 'package:alera_mobile/src/features/inbox/presentation/inbox_labels.dart';
 import 'package:alera_mobile/src/features/inbox/presentation/inbox_thread_screen.dart';
 import 'package:alera_mobile/src/features/inbox/presentation/load_more_button.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Questions this host's agents were asked from outside a terminal, from the

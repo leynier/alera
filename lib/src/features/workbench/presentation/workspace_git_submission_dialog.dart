@@ -12,7 +12,7 @@ import 'package:alera/src/features/workbench/domain/workspace_git_quick_action.d
 import 'package:alera/src/features/workbench/presentation/git_change_status_style.dart';
 import 'package:alera/src/shared/git_hosting/domain/git_hosting_provider.dart';
 import 'package:alera/src/shared/infra/git/git_workspace_comparison.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class const WorkspaceGitSubmissionDialog({
   super.key,

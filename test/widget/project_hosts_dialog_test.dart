@@ -11,7 +11,7 @@ import 'package:alera/src/features/projects/presentation/project_host_row.dart';
 import 'package:alera/src/features/projects/presentation/project_hosts_dialog.dart';
 import 'package:alera/src/features/remote_hosts/application/remote_hosts_state.dart';
 import 'package:alera/src/features/remote_hosts/domain/remote_host_status.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/remote_hosts_widget_harness.dart';

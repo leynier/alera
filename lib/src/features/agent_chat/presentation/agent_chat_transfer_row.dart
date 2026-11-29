@@ -8,7 +8,7 @@ import 'package:alera/src/features/agent_chat/presentation/agent_chat_preview_ca
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_timeline_context.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_transfer_scope.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Context another chat moved into this one, as a divider row: "Forked

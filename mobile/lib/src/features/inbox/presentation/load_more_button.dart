@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:alera_mobile/src/core/errors/action_failure_feedback.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Loads the next page and reports a failure instead of letting it escape.
 class const LoadMoreButton({

@@ -13,7 +13,7 @@ import 'package:alera/src/features/agent_chat/presentation/agent_chat_timeline_c
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_timeline_entry.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_timeline_scrolling.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// The scrolling conversation. It follows new output while the reader is at

@@ -6,7 +6,7 @@ import 'package:alera/src/features/agent_chat/presentation/agent_chat_markdown.d
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_timeline_context.dart';
 import 'package:alera/src/features/chat_tasks/presentation/chat_task_plan_delegation.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A plan the agent proposed in plan mode. Long plans show a preview until
 /// expanded; the latest one offers to refine it from the composer in plan

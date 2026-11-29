@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:alera/src/app/theme/alera_tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Resource-management scaffold: a resizable master column (header with
 /// title and optional action, then a scrollable list) beside an expanded

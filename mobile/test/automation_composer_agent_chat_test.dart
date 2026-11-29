@@ -8,7 +8,7 @@ import 'package:alera_mobile/src/features/automations/presentation/composer/mobi
 import 'package:alera_mobile/src/features/automations/presentation/composer/mobile_automation_prompt_field.dart';
 import 'package:alera_mobile/src/features/runs/domain/activity_section.dart';
 import 'package:alera_mobile/src/features/runs/presentation/activity_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
