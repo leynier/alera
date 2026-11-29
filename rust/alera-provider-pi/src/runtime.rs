@@ -229,9 +229,21 @@ impl<T: JsonTransport> PiProvider<T> {
     }
 
     pub(crate) async fn set_model(&mut self, model: &str) -> Result<(), ProviderError> {
-        let (provider, model_id) = model.split_once('/').ok_or_else(|| {
-            ProviderError::Validation("Pi model must use provider/model format".into())
-        })?;
+        // Provider names and model ids may both contain a slash, so a slug
+        // with several splits only through the models Pi reports.
+        let mut reported = reported_model(&self.available_models, model);
+        if reported.is_none()
+            && model.matches('/').count() > 1
+            && self.refresh_models().await.is_ok()
+        {
+            reported = reported_model(&self.available_models, model);
+        }
+        let (provider, model_id) = match &reported {
+            Some((provider, model_id)) => (provider.as_str(), model_id.as_str()),
+            None => model.split_once('/').ok_or_else(|| {
+                ProviderError::Validation("Pi model must use provider/model format".into())
+            })?,
+        };
         if provider.trim().is_empty() || model_id.trim().is_empty() {
             return Err(ProviderError::Validation(
                 "Pi model must use provider/model format".into(),
@@ -359,6 +371,15 @@ impl<T: JsonTransport> PiProvider<T> {
             .as_ref()
             .and_then(|session| session.active_turn_id.clone())
     }
+}
+
+/// The `{provider, id}` pair Pi reported for [slug].
+fn reported_model(models: &[Value], slug: &str) -> Option<(String, String)> {
+    models.iter().find_map(|model| {
+        let provider = model.get("provider").and_then(Value::as_str)?;
+        let id = model.get("id").and_then(Value::as_str)?;
+        (format!("{provider}/{id}") == slug).then(|| (provider.to_owned(), id.to_owned()))
+    })
 }
 
 pub(crate) fn native_thread_id(state: &Value) -> Option<String> {
