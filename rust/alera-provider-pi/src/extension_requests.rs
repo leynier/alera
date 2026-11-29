@@ -138,8 +138,13 @@ fn notice<T: JsonTransport>(provider: &PiProvider<T>, message: Value) -> Provide
     else {
         return unknown(provider, message, "extension_ui_request");
     };
-    let mut payload = json!({ "message": text, "detail": message });
-    if let Some(level) = message.get("notifyType").and_then(Value::as_str) {
+    let notify_type = message.get("notifyType").and_then(Value::as_str);
+    let mut payload = json!({
+        "message": text,
+        "detail": message,
+        "level": alera_provider_protocol::notice_level(notify_type),
+    });
+    if let Some(level) = notify_type {
         payload["notifyType"] = json!(level);
     }
     event(provider, EventKind::RuntimeWarning, payload, &message, None)

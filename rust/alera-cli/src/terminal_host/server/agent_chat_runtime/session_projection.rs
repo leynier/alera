@@ -169,7 +169,8 @@ impl ChatSession {
                 .then(|| alera_provider_protocol::mcp_sign_in_server(&event.payload))
                 .flatten()
                 .map(super::session_mcp_sign_in::notice_data);
-                self.add_notice("notice", &message, sign_in.as_ref());
+                let data = with_notice_level(sign_in, &event.payload);
+                self.add_notice("notice", &message, data.as_ref());
             }
             EventKind::McpOauthCompleted => self.apply_mcp_sign_in_completed(&event.payload).await,
             _ => {}
@@ -439,6 +440,16 @@ impl ChatSession {
             Some(&json!({"message": error})),
         );
     }
+}
+
+/// Keeps the level an agent gave its notice, so info is not shown as a warning.
+fn with_notice_level(data: Option<Value>, payload: &Value) -> Option<Value> {
+    let Some(level) = alera_provider_protocol::payload_notice_level(payload) else {
+        return data;
+    };
+    let mut data = data.unwrap_or_else(|| json!({}));
+    data[alera_provider_protocol::NOTICE_LEVEL_KEY] = Value::from(level);
+    Some(data)
 }
 
 fn canonical_data_fields(item_type: &str) -> &'static [&'static str] {

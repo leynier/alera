@@ -48,6 +48,7 @@ async fn notifications_are_notices_and_blank_ones_stay_native_records() {
     assert_eq!(notice.kind, EventKind::RuntimeWarning);
     assert_eq!(notice.payload["message"], "Command finished\nwith details");
     assert_eq!(notice.payload["notifyType"], "warning");
+    assert_eq!(notice.payload["level"], "warning");
     assert!(notice.request_id.is_none());
     let unknown = next(&mut provider).await;
     assert_eq!(

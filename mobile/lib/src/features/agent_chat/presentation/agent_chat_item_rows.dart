@@ -51,12 +51,7 @@ class const AgentChatItemRowView({super.key, required final AgentChatItem item})
         item: item,
         signIn: AgentChatMcpSignIn.fromItem(item)!,
       ),
-    AgentChatItemType.notice => AgentChatNoticeCard(
-      title: item.title ?? 'Notice',
-      body: item.text.trim().isNotEmpty ? item.text : item.detail,
-      tone: item.isFailed ? AleraTokens.error : AleraTokens.warning,
-      icon: AleraIcons.warning,
-    ),
+    AgentChatItemType.notice => _noticeCard(item),
     AgentChatItemType.plan => AgentChatPlanCard(item: item),
     _ => _Expandable(
       icon: AleraIcons.info,
@@ -69,6 +64,23 @@ class const AgentChatItemRowView({super.key, required final AgentChatItem item})
 }
 
 /// A tinted callout for warnings and errors the agent or runtime reported.
+/// A notice in the look of the level its agent gave it; one without a level
+/// reads as a warning.
+Widget _noticeCard(AgentChatItem item) {
+  final level = AgentChatNoticeLevel.fromItem(item);
+  final info = level == AgentChatNoticeLevel.info && !item.isFailed;
+  return AgentChatNoticeCard(
+    title: item.title ?? 'Notice',
+    body: item.text.trim().isNotEmpty ? item.text : item.detail,
+    tone: item.isFailed || level == AgentChatNoticeLevel.error
+        ? AleraTokens.error
+        : info
+        ? AleraTokens.foregroundMuted
+        : AleraTokens.warning,
+    icon: info ? AleraIcons.info : AleraIcons.warning,
+  );
+}
+
 class const AgentChatNoticeCard({
   super.key,
   required final String title,

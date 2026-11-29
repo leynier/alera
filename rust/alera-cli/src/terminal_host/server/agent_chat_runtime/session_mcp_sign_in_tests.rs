@@ -133,3 +133,37 @@ async fn a_chat_whose_agent_is_not_running_refuses_the_sign_in() {
     runtime.shutdown().await;
     harness.finish().await;
 }
+
+#[tokio::test]
+async fn a_notice_keeps_the_level_its_agent_gave_it() {
+    let (_harness, runtime, factory) = fixture().await;
+    let chat = create(&runtime, None).await;
+    send(&runtime, &chat, "first", "Hello").await;
+    let control = provider_control(&factory, &chat).await;
+    control.wait_turns(1).await;
+    control.event(
+        EventKind::RuntimeWarning,
+        1,
+        json!({"message": "Model fallback", "level": "info"}),
+    );
+    let level = tokio::time::timeout(Duration::from_secs(5), async {
+        loop {
+            let snapshot = runtime.snapshot(&chat).await.unwrap();
+            let level = snapshot["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find_map(|item| {
+                    (item["type"] == "notice" && item["title"] == "Model fallback")
+                        .then(|| item["data"]["level"].clone())
+                });
+            if let Some(level) = level {
+                return level;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("the notice is projected");
+    assert_eq!(level, "info");
+}

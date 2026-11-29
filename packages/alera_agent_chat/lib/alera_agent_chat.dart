@@ -18,6 +18,7 @@ export 'src/agent_chat_generated_image.dart';
 export 'src/agent_chat_goal.dart';
 export 'src/agent_chat_handoff.dart';
 export 'src/agent_chat_mcp_sign_in.dart';
+export 'src/agent_chat_notice_level.dart';
 export 'src/agent_chat_inputs.dart';
 export 'src/agent_chat_lifecycle_inputs.dart';
 export 'src/agent_chat_links.dart';

@@ -7,6 +7,7 @@ import 'package:alera/src/features/agent_chat/presentation/agent_chat_item_detai
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_markdown.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_mcp_sign_in_row.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_message_views.dart';
+import 'package:alera/src/features/agent_chat/presentation/agent_chat_notice_row.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_partial_text.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_subagent_row.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_timeline_context.dart';
@@ -14,6 +15,7 @@ import 'package:alera/src/features/agent_chat/presentation/agent_chat_worked_act
 import 'package:alera_agent_chat/alera_agent_chat.dart';
 import 'package:material_ui/material_ui.dart';
 
+export 'package:alera/src/features/agent_chat/presentation/agent_chat_notice_row.dart';
 export 'package:alera/src/features/agent_chat/presentation/agent_chat_worked_action_icon.dart';
 
 /// A row under "Worked for": a folded group of actions or a single item.
@@ -110,8 +112,8 @@ class const AgentChatItemRowView({
           message: _message(item, fallback: 'Notice'),
           actions: actions,
         ),
-      AgentChatItemType.notice => AgentChatNoticeRow(
-        icon: AleraIcons.info,
+      AgentChatItemType.notice => AgentChatNoticeRow.leveled(
+        level: AgentChatNoticeLevel.fromItem(item),
         message: _message(item, fallback: 'Notice'),
       ),
       AgentChatItemType.contextCompaction => AgentChatNoticeRow(
@@ -146,45 +148,6 @@ class const AgentChatItemRowView({
       if (candidate != null && candidate.trim().isNotEmpty) return candidate;
     }
     return fallback;
-  }
-}
-
-enum AgentChatNoticeTone { muted, error }
-
-class const AgentChatNoticeRow({
-  super.key,
-  required final IconData icon,
-  required final String message,
-  final AgentChatNoticeTone tone = AgentChatNoticeTone.muted,
-  final bool shimmer = false,
-}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final color = tone == AgentChatNoticeTone.error
-        ? AleraTokens.error
-        : AleraTokens.foregroundMuted;
-    final style = Theme.of(context).textTheme.bodySmall?.copyWith(color: color);
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AleraTokens.space6,
-        vertical: AleraTokens.space4,
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.only(top: AleraTokens.space2),
-            child: Icon(icon, size: AleraTokens.iconSm, color: color),
-          ),
-          const SizedBox(width: AleraTokens.space6),
-          Expanded(
-            child: shimmer
-                ? AleraShimmerText(text: message, style: style)
-                : Text(message, style: style),
-          ),
-        ],
-      ),
-    );
   }
 }
 

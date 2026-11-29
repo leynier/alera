@@ -21,6 +21,7 @@ pub(crate) fn notice_payload(update: &Value) -> Option<Value> {
     let mut payload = json!({
         "message": message,
         "title": title,
+        "level": alera_provider_protocol::notice_level(Some(&severity)),
         "severity": severity,
         "source": "acp.notice",
     });
@@ -73,6 +74,9 @@ mod tests {
         assert!(notice_payload(&json!({"description":"x"})).is_none());
         let payload = notice_payload(&json!({"title":"Model fallback"})).unwrap();
         assert_eq!(payload["severity"], "info");
+        assert_eq!(payload["level"], "info");
+        let warning = notice_payload(&json!({"title":"Fallback","severity":"warning"})).unwrap();
+        assert_eq!(warning["level"], "warning");
         assert_eq!(payload["message"], "Model fallback");
         assert!(payload.get("description").is_none());
     }
