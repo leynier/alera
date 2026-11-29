@@ -173,3 +173,45 @@ async fn grok_turns_carrying_the_session_model_keep_running() {
     );
     assert_eq!(writes[3]["params"]["modelId"], "grok-code");
 }
+
+#[tokio::test]
+async fn a_steer_is_an_interjection_into_the_running_turn() {
+    let transport = MockTransport::new([
+        json!({"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentCapabilities":{},"authMethods":[]}}),
+        json!({"jsonrpc":"2.0","id":2,"result":{"sessionId":"grok-session"}}),
+        // id 3 is the running prompt; id 4 the interjection.
+        json!({"jsonrpc":"2.0","id":4,"result":{"status":"queued"}}),
+        json!({"jsonrpc":"2.0","id":5,"result":{"status":"rejected"}}),
+    ]);
+    let mut provider =
+        GrokProvider::with_transport(transport, GrokProviderConfig::default()).expect("config");
+    provider
+        .start_session(SessionStartInput::new("app-thread"))
+        .await
+        .expect("session");
+    assert!(provider.capabilities().steer);
+    let turn = provider
+        .send_turn(TurnInput::text("app-thread", "start"))
+        .await
+        .expect("turn");
+    provider
+        .steer_turn(TurnInput::text("app-thread", "also this"), &turn.turn_id)
+        .await
+        .expect("queued");
+    assert!(provider
+        .steer_turn(TurnInput::text("app-thread", "again"), &turn.turn_id)
+        .await
+        .is_err());
+    let writes = provider.inner().client().transport().writes();
+    let interject = writes
+        .iter()
+        .find(|write| write["method"] == "_x.ai/interject")
+        .expect("interjection");
+    assert_eq!(
+        interject["params"],
+        json!({"sessionId":"grok-session","text":"also this"})
+    );
+    assert!(writes
+        .iter()
+        .all(|write| write["method"] != "session/cancel"));
+}

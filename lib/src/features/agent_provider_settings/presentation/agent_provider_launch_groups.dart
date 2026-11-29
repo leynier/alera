@@ -115,10 +115,10 @@ class const AgentProviderLaunchGroup({
       ),
       'antigravity' => (
         description:
-            'Leave empty to find the Antigravity ACP runtime (agy_acp_server) '
-            'on the host PATH. The Antigravity app, IDE, and agy CLI are '
-            'separate installations and do not provide it.',
-        hint: 'agy_acp_server on PATH',
+            'Leave empty to run the Antigravity CLI (agy) 1.5 or newer from '
+            'the host PATH. The 1.4 agy_acp_server runtime is no longer '
+            'supported.',
+        hint: 'agy on PATH',
       ),
       _ => (
         description: 'Leave empty to find it on the host PATH.',

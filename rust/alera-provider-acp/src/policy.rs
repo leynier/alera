@@ -49,11 +49,11 @@ impl<T: JsonTransport> AcpProvider<T> {
             self.adopt_config_options(&result);
             return Ok(());
         }
+        if self.config.flavor == AcpFlavor::Antigravity {
+            return self.apply_antigravity_mode(session_id, mode).await;
+        }
         let native_mode = match (self.config.flavor, mode) {
             (_, RuntimeMode::ApprovalRequired) => return Ok(()),
-            (AcpFlavor::Antigravity, RuntimeMode::AutoAcceptEdits) => "auto_edit",
-            (AcpFlavor::Antigravity, RuntimeMode::Auto) => "default",
-            (AcpFlavor::Antigravity, RuntimeMode::FullAccess) => "yolo",
             (AcpFlavor::Generic | AcpFlavor::Registry, RuntimeMode::Auto) => "auto",
             (AcpFlavor::Generic | AcpFlavor::Registry, RuntimeMode::FullAccess) => "always-approve",
             requested => {
@@ -74,6 +74,37 @@ impl<T: JsonTransport> AcpProvider<T> {
             .await
             .map_err(crate::runtime_response::acp_error)?;
         self.adopt_config_options(&result);
+        Ok(())
+    }
+
+    /// `agy acp` runs every session in `default`, or `auto` for Auto when
+    /// the session lists it; Alera answers the rest from the runtime mode.
+    async fn apply_antigravity_mode(
+        &mut self,
+        session_id: &str,
+        mode: RuntimeMode,
+    ) -> Result<(), ProviderError> {
+        let (offers_auto, _) = self.session_mode("auto");
+        let target = crate::antigravity_policy::antigravity_session_mode(mode, offers_auto);
+        let (listed, current) = self.session_mode(target);
+        if current || (!listed && target == "default") {
+            return Ok(());
+        }
+        if !self.supports_config_option("mode") {
+            return Err(ProviderError::Unsupported(
+                "ACP agent did not advertise a mode configuration option".into(),
+            ));
+        }
+        let result = self
+            .client
+            .set_config_option(session_id, "mode", Value::String(target.into()))
+            .await
+            .map_err(crate::runtime_response::acp_error)?;
+        self.adopt_config_options(&result);
+        self.follow_mode_update(&serde_json::json!({
+            "sessionUpdate": "current_mode_update",
+            "currentModeId": target,
+        }));
         Ok(())
     }
 

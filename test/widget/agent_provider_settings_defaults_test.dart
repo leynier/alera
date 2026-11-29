@@ -59,9 +59,9 @@ void main() {
       installed: false,
       checkedAt: checkedAt,
       unavailableReason:
-          'The Antigravity ACP runtime (agy_acp_server) was not found. Set a '
-          'custom ACP executable path in Providers Settings. The Antigravity '
-          'app, IDE, and agy CLI are separate installations.',
+          'The Antigravity CLI (agy) was not found. Install Antigravity CLI '
+          '1.5 or newer so `agy` is on PATH, or set a custom executable path '
+          'in Providers Settings.',
     ),
   ];
 
@@ -279,18 +279,17 @@ void main() {
     expect(find.text('Command or full path'), findsNothing);
   });
 
-  testWidgets('Antigravity names the ACP runtime it looks for', (tester) async {
+  testWidgets('Antigravity names the CLI runtime it looks for', (tester) async {
     await pumpPane(tester, initialProviderInstanceId: 'antigravity');
 
     expect(
       find.text(
-        'Leave empty to find the Antigravity ACP runtime (agy_acp_server) on '
-        'the host PATH. The Antigravity app, IDE, and agy CLI are separate '
-        'installations and do not provide it.',
+        'Leave empty to run the Antigravity CLI (agy) 1.5 or newer from the '
+        'host PATH. The 1.4 agy_acp_server runtime is no longer supported.',
       ),
       findsOneWidget,
     );
-    expect(find.text('agy_acp_server on PATH'), findsOneWidget);
+    expect(find.text('agy on PATH'), findsOneWidget);
     expect(find.text('Found on PATH'), findsNothing);
   });
 }

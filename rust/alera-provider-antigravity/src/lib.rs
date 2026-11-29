@@ -1,4 +1,4 @@
-//! Rust provider boundary for Antigravity's ACP executable.
+//! Rust provider boundary for Antigravity's `agy acp` CLI runtime (1.5+).
 //!
 //! The proprietary Antigravity host is intentionally external. This crate
 //! contains launch/auth policy and delegates ACP lifecycle handling to the
@@ -7,20 +7,22 @@
 mod config;
 mod models;
 mod probe;
+mod profile_links;
 mod provider;
 mod session_files;
 mod skills;
 
 pub use alera_provider_protocol;
 pub use config::{
-    AntigravityPermissionMode, AntigravityProviderConfig, ANTIGRAVITY_AUTH_METHOD,
-    ANTIGRAVITY_CLIENT_NAME, ANTIGRAVITY_CLIENT_VERSION, FORCE_FILE_STORAGE_ENV, GEMINI_HOME_ENV,
-    MISSING_RUNTIME_MESSAGE,
+    unsupported_runtime_message, AntigravityPermissionMode, AntigravityProviderConfig,
+    ANTIGRAVITY_AUTH_METHOD, ANTIGRAVITY_CLIENT_NAME, ANTIGRAVITY_CLIENT_VERSION, APP_DATA_DIR,
+    FORCE_FILE_STORAGE_ENV, GEMINI_HOME_ENV, MIN_RUNTIME_RELEASE, MISSING_RUNTIME_MESSAGE,
 };
 pub use models::{
     models_from_session, thinking_from_options, AntigravityModel, AntigravityThinking,
 };
 pub use probe::{discover_models, probe_cwd, probe_models};
+pub use profile_links::{link_user_config, link_user_config_at};
 pub use provider::{spawn_error, AntigravityProvider};
 pub use session_files::{profile_root, remove_session_files};
 pub use skills::{antigravity_user_home, discover_skills, discover_skills_at};

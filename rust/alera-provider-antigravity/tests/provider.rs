@@ -56,43 +56,6 @@ async fn eager_auth_and_model_do_not_elevate_explicit_session_approval() {
 }
 
 #[tokio::test]
-async fn full_access_session_maps_to_yolo_mode() {
-    let transport = MockTransport::new([
-        json!({
-            "jsonrpc":"2.0","id":1,"result":{
-                "protocolVersion":2,
-                "agentCapabilities":{"sessionCapabilities":{"resume":true}},
-                "capabilities":{},
-                "authMethods":[{"id":"oauth-personal","name":"Personal OAuth"}]
-            }
-        }),
-        json!({"jsonrpc":"2.0","id":2,"result":{}}),
-        json!({
-            "jsonrpc":"2.0",
-            "id":3,
-            "result":{
-                "sessionId":"agy-session",
-                "configOptions":[
-                    {"id":"model","type":"select","currentValue":"default","options":[]},
-                    {"id":"mode","type":"select","currentValue":"default","options":[]}
-                ]
-            }
-        }),
-        json!({"jsonrpc":"2.0","id":4,"result":{}}),
-    ]);
-    let mut provider =
-        AntigravityProvider::with_transport(transport, AntigravityProviderConfig::default())
-            .unwrap();
-    let mut input = SessionStartInput::new("app-thread");
-    input.runtime_mode = alera_provider_protocol::RuntimeMode::FullAccess;
-    provider.start_session(input).await.unwrap();
-    let writes = provider.inner().client().transport().writes();
-    assert_eq!(writes[3]["method"], "session/set_config_option");
-    assert_eq!(writes[3]["params"]["configId"], "mode");
-    assert_eq!(writes[3]["params"]["value"], "yolo");
-}
-
-#[tokio::test]
 async fn skill_mentions_reach_antigravity_unchanged() {
     let transport = MockTransport::new([
         json!({
@@ -133,26 +96,4 @@ async fn skill_mentions_reach_antigravity_unchanged() {
         .find(|write| write["method"] == "session/prompt")
         .expect("prompt request");
     assert_eq!(prompt["params"]["prompt"][0]["text"], "$review fix it");
-}
-
-#[tokio::test]
-async fn initialize_identifies_as_zed_without_client_file_access() {
-    let transport = MockTransport::new([
-        json!({"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentCapabilities":{},
-            "authMethods":[{"id":"oauth-personal","name":"Personal OAuth"}]}}),
-        json!({"jsonrpc":"2.0","id":2,"result":{}}),
-    ]);
-    let mut provider =
-        AntigravityProvider::with_transport(transport, AntigravityProviderConfig::default())
-            .unwrap();
-    provider.initialize().await.unwrap();
-    let initialize = &provider.inner().client().transport().writes()[0];
-    assert_eq!(initialize["method"], "initialize");
-    let zed = json!({"name":"zed","version":"0.0.0"});
-    assert_eq!(initialize["params"]["clientInfo"], zed);
-    assert_eq!(initialize["params"]["info"], zed);
-    assert_eq!(
-        initialize["params"]["clientCapabilities"]["fs"],
-        json!({"readTextFile":false,"writeTextFile":false})
-    );
 }

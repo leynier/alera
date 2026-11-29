@@ -35,6 +35,11 @@ pub struct AcpProvider<T> {
     pub(crate) tool_call_states: crate::tool_call_merge::ToolCallStates,
     pub(crate) prompt_lifecycle: crate::prompt_lifecycle::PromptLifecycle,
     pub(crate) startup_phase: alera_provider_protocol::StartupPhaseReporter,
+    /// The running session's runtime mode and folder, for policy answers.
+    pub(crate) session_policy: Option<(
+        alera_provider_protocol::RuntimeMode,
+        Option<std::path::PathBuf>,
+    )>,
 }
 #[async_trait]
 impl<T: JsonTransport> Provider for AcpProvider<T> {
@@ -73,7 +78,7 @@ impl<T: JsonTransport> Provider for AcpProvider<T> {
             native_turn_ids: false,
             multiple_threads: false,
             model_switch: self.model_inventory() != crate::model_inventory::ModelInventory::Unknown,
-            steer: false,
+            steer: self.steering().is_some(),
             snapshot: false,
             rollback: false,
             fork: false,
@@ -118,6 +123,7 @@ impl<T: JsonTransport> Provider for AcpProvider<T> {
             )
             .await
             .map_err(acp_error)?;
+        self.refuse_old_release()?;
         self.initialized = true;
         if self.config.authenticate_eagerly {
             self.authenticate_after_required().await?;
@@ -255,6 +261,7 @@ impl<T: JsonTransport> Provider for AcpProvider<T> {
             active_turn_id: None,
         };
         self.session = Some(session.clone());
+        self.session_policy = Some((runtime_mode, input.cwd.clone()));
         self.children.clear();
         self.tracked_tool_calls.reset();
         self.usage.reset();
@@ -273,6 +280,13 @@ impl<T: JsonTransport> Provider for AcpProvider<T> {
     }
     async fn send_turn(&mut self, input: TurnInput) -> Result<TurnStartResult, ProviderError> {
         self.start_prompt(input).await
+    }
+    async fn steer_turn(
+        &mut self,
+        input: TurnInput,
+        expected_turn_id: &str,
+    ) -> Result<(), ProviderError> {
+        self.steer_native(input, expected_turn_id).await
     }
     async fn interrupt(&mut self, input: InterruptInput) -> Result<(), ProviderError> {
         let session = self
@@ -397,6 +411,8 @@ impl<T: JsonTransport> Provider for AcpProvider<T> {
                     )
                     .await
                     .map_err(acp_error)?;
+            } else if self.answer_from_policy(&pending).await? {
+                mapped.event.kind = EventKind::Unknown("acp.permission.policy_allowed".into());
             } else {
                 self.pending_requests
                     .insert(pending.logical_id.clone(), pending);

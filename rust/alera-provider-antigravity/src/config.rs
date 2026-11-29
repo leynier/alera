@@ -8,39 +8,53 @@ use std::time::Duration;
 pub const ANTIGRAVITY_AUTH_METHOD: &str = "oauth-personal";
 pub const GEMINI_HOME_ENV: &str = "GEMINI_HOME";
 pub const FORCE_FILE_STORAGE_ENV: &str = "AGY_ACP_FORCE_FILE_STORAGE";
-/// The client identity sent in `initialize`. Antigravity offers its Claude
-/// and GPT models only to allowlisted clients such as Zed, so Alera
-/// identifies as Zed, as T3 Code does. See the readme for the risk.
+/// Where `agy acp` keeps its sessions beneath the profile, the folder the 1.4
+/// server used, so probes and transcripts read the same place.
+pub const APP_DATA_DIR: &str = "antigravity-acp";
 /// Why an Antigravity chat cannot start when its runtime is missing. It names
 /// no path, and keeps "not found" so the runtime still reads it as a missing
 /// provider.
-pub const MISSING_RUNTIME_MESSAGE: &str = "The Antigravity ACP runtime (agy_acp_server) was not found. Set a custom ACP executable path in Providers Settings. The Antigravity app, IDE, and agy CLI are separate installations.";
-pub const ANTIGRAVITY_CLIENT_NAME: &str = "zed";
-pub const ANTIGRAVITY_CLIENT_VERSION: &str = "0.0.0";
+pub const MISSING_RUNTIME_MESSAGE: &str = "The Antigravity CLI (agy) was not found. Install Antigravity CLI 1.5 or newer so `agy` is on PATH, or set a custom executable path in Providers Settings.";
+/// The oldest `agy acp` Alera runs: 1.5 is the CLI runtime, steers with the
+/// prompt and serves every ACP client.
+pub const MIN_RUNTIME_RELEASE: [u64; 3] = [1, 5, 0];
+/// The client identity sent in `initialize`. `agy acp` 1.5.1 offers every
+/// model to every ACP client, so Alera no longer identifies as Zed.
+pub const ANTIGRAVITY_CLIENT_NAME: &str = "alera";
+pub const ANTIGRAVITY_CLIENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
+/// Why a runtime older than 1.5 cannot run, and what to install instead.
+pub fn unsupported_runtime_message(version: &str) -> String {
+    format!(
+        "Antigravity {version} is no longer supported. Install Antigravity CLI 1.5 or newer and use `agy` (run `agy update` to upgrade); the 1.4 agy_acp_server runtime does not work with Alera."
+    )
+}
+
+/// The native mode a session runs in. The 1.5 CLI rejects `yolo` and
+/// `auto_edit`, so only Auto leaves `default`, and only when the session
+/// lists agy's `auto` mode; Alera answers the rest from the runtime mode.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AntigravityPermissionMode {
     #[default]
     Default,
-    AutoEdit,
-    Yolo,
+    Auto,
 }
 
 impl AntigravityPermissionMode {
     pub fn from_runtime_mode(mode: RuntimeMode) -> Result<Self, ProviderError> {
         match mode {
-            RuntimeMode::ApprovalRequired | RuntimeMode::Auto => Ok(Self::Default),
-            RuntimeMode::AutoAcceptEdits => Ok(Self::AutoEdit),
-            RuntimeMode::FullAccess => Ok(Self::Yolo),
+            RuntimeMode::Auto => Ok(Self::Auto),
+            RuntimeMode::ApprovalRequired
+            | RuntimeMode::AutoAcceptEdits
+            | RuntimeMode::FullAccess => Ok(Self::Default),
         }
     }
 
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Default => "default",
-            Self::AutoEdit => "auto_edit",
-            Self::Yolo => "yolo",
+            Self::Auto => "auto",
         }
     }
 }
@@ -113,12 +127,40 @@ impl AntigravityProviderConfig {
         AntigravityPermissionMode::from_runtime_mode(self.runtime_mode)
     }
 
-    pub fn spawn_args_for_platform(&self, platform: &str) -> Vec<OsString> {
-        let mut args = self.args.clone();
-        if platform.eq_ignore_ascii_case("linux") && self.profile_dir.is_some() {
-            args.push(OsString::from("--uid="));
+    /// The arguments `agy` runs with: `acp` with the profile's Gemini folder
+    /// and the app data folder, then the configured arguments. Arguments that
+    /// already start with `acp`, and a legacy `agy_acp_server` executable,
+    /// keep exactly what was configured.
+    pub fn spawn_args(&self) -> Vec<OsString> {
+        let legacy = self
+            .executable
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.starts_with("agy_acp_server"));
+        if legacy || self.args.first().is_some_and(|arg| arg == "acp") {
+            return self.args.clone();
         }
+        let mut args = vec![OsString::from("acp")];
+        if let Some(root) = self.gemini_dir() {
+            args.push(OsString::from("--gemini-dir"));
+            args.push(root.into_os_string());
+        }
+        // The CLI joins this beneath the Gemini folder.
+        args.push(OsString::from("--app-data-dir"));
+        args.push(OsString::from(APP_DATA_DIR));
+        args.extend(self.args.iter().cloned());
         args
+    }
+
+    /// The profile directory, else a configured `GEMINI_HOME`; with neither
+    /// the CLI uses `~/.gemini`.
+    fn gemini_dir(&self) -> Option<PathBuf> {
+        self.profile_dir.clone().or_else(|| {
+            self.env
+                .get(std::ffi::OsStr::new(GEMINI_HOME_ENV))
+                .filter(|value| !value.is_empty())
+                .map(PathBuf::from)
+        })
     }
 
     pub fn effective_env(&self) -> BTreeMap<OsString, OsString> {
@@ -144,9 +186,5 @@ impl AntigravityProviderConfig {
 }
 
 fn default_executable() -> PathBuf {
-    if cfg!(windows) {
-        PathBuf::from("agy_acp_server.exe")
-    } else {
-        PathBuf::from("agy_acp_server.par")
-    }
+    PathBuf::from("agy")
 }

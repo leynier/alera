@@ -18,6 +18,9 @@ url = "2.5.8"
 tokio = { version = "1.53.1", features = ["fs", "time"] }
 uuid = { version = "1.26.0", features = ["v4"] }
 
+[dev-dependencies]
+tempfile = "3.27.0"
+
 [[bin]]
 name = "acp-jsonl-fixture"
 path = "tests/support/acp_jsonl_fixture.rs"

@@ -1,5 +1,6 @@
 //! Shared provider adapter for Agent Client Protocol runtimes.
 
+mod antigravity_policy;
 mod antigravity_questions;
 mod attachments;
 mod config;
@@ -26,6 +27,7 @@ mod respond;
 mod runtime_response;
 mod session_notice;
 mod state;
+mod steering;
 mod tool_call_fields;
 mod tool_call_merge;
 mod tracked_tool_calls;
@@ -40,5 +42,6 @@ pub use alera_provider_protocol;
 pub use config::{AcpFlavor, AcpProviderConfig, AcpSpawnConfig};
 pub use provider::AcpProvider;
 pub use reasoning_effort::{config_reasoning_efforts, default_config_reasoning_effort};
+pub use steering::parse_agent_release;
 pub use transport::BoxedTransport;
 pub type BoxedAcpProvider = AcpProvider<BoxedTransport>;

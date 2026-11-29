@@ -82,6 +82,10 @@ pub struct AcpProviderConfig {
     /// names it: Copilot reports a built-in default there, not the model it
     /// runs (github/copilot-cli#5363, T3 Code `e9e934bb3d`).
     pub always_set_model: bool,
+    /// The oldest agent release this flavor runs, and why an older one is
+    /// refused (`{version}` names it). Checked at `initialize`, before any
+    /// sign-in; an agent that reports no parseable version is let through.
+    pub minimum_release: Option<([u64; 3], String)>,
 }
 
 impl Default for AcpProviderConfig {
@@ -104,6 +108,7 @@ impl Default for AcpProviderConfig {
             reports_per_turn_prompt_usage: false,
             client_capabilities_meta: None,
             always_set_model: false,
+            minimum_release: None,
         }
     }
 }

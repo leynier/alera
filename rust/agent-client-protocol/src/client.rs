@@ -231,6 +231,12 @@ impl<T: JsonTransport> AcpClient<T> {
             .await
     }
 
+    /// Sends an agent-specific request, such as x.ai `_x.ai/interject`, and
+    /// waits for its result.
+    pub async fn request(&mut self, method: &str, params: Value) -> Result<Value, AcpError> {
+        self.call(method, params, PendingCallKind::Other).await
+    }
+
     pub async fn cancel(&mut self, session_id: &str) -> Result<(), AcpError> {
         self.cancel_with_meta(session_id, None).await
     }

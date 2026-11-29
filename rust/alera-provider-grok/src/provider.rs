@@ -104,6 +104,16 @@ impl<T: JsonTransport> Provider for GrokProvider<T> {
         self.inner.send_turn(input).await
     }
 
+    /// Queues the message into the running turn with `_x.ai/interject`,
+    /// which lets the running tool finish (T3 Code `f82162f033`).
+    async fn steer_turn(
+        &mut self,
+        input: alera_provider_protocol::TurnInput,
+        expected_turn_id: &str,
+    ) -> Result<(), ProviderError> {
+        self.inner.steer_turn(input, expected_turn_id).await
+    }
+
     async fn interrupt(
         &mut self,
         input: alera_provider_protocol::InterruptInput,
@@ -157,6 +167,7 @@ fn acp_config(config: &GrokProviderConfig) -> AcpProviderConfig {
         reports_per_turn_prompt_usage: false,
         client_capabilities_meta: None,
         always_set_model: false,
+        minimum_release: None,
     }
 }
 

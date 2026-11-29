@@ -155,7 +155,9 @@ pub(crate) fn provider_traits(provider: &str) -> Option<ProviderTraits> {
         _ => return None,
     };
     traits.capabilities.native_turn_ids = matches!(provider, "codex" | "cursor" | "muse");
-    traits.capabilities.steer = provider == "codex";
+    // Antigravity 1.5 steers with the next prompt and Grok with
+    // `_x.ai/interject`; neither stops the turn's subagents.
+    traits.capabilities.steer = matches!(provider, "codex" | "antigravity" | "grok");
     traits.capabilities.fork = matches!(provider, "codex" | "claudeAgent");
     traits.capabilities.rollback = provider == "codex";
     Some(traits)

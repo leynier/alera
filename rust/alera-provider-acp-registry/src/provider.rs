@@ -264,6 +264,7 @@ fn acp_config(config: &AcpRegistryProviderConfig) -> AcpProviderConfig {
         client_capabilities_meta: (config.agent_flavor() == AcpRegistryAgentFlavor::Copilot)
             .then(crate::copilot_foreground::copilot_client_capabilities_meta),
         always_set_model: config.agent_flavor() == AcpRegistryAgentFlavor::Copilot,
+        minimum_release: None,
     }
 }
 

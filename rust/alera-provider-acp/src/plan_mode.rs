@@ -124,6 +124,22 @@ impl<T: JsonTransport> AcpProvider<T> {
                 .any(|(_, _, choices)| choices.iter().any(|choice| is_plan_mode_id(choice)))
     }
 
+    /// Whether the session lists the mode `id`, in ACP v1 `modes` or a mode
+    /// option, and whether it is the current one.
+    pub(crate) fn session_mode(&self, id: &str) -> (bool, bool) {
+        let legacy = self.plan_modes.legacy.as_ref();
+        let options = mode_options(&self.session_config_options);
+        let listed = legacy.is_some_and(|legacy| legacy.available.iter().any(|mode| mode == id))
+            || options
+                .iter()
+                .any(|(_, _, choices)| choices.iter().any(|choice| choice == id));
+        let current = legacy.and_then(|legacy| legacy.current.as_deref()) == Some(id)
+            || options
+                .iter()
+                .any(|(_, current, _)| current.as_deref() == Some(id));
+        (listed, current)
+    }
+
     /// Follows `current_mode_update`: the session's mode and its mode
     /// options now read `mode`.
     pub(crate) fn follow_mode_update(&mut self, update: &Value) {

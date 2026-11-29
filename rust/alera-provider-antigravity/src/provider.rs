@@ -1,6 +1,6 @@
 use crate::{
     AntigravityProviderConfig, ANTIGRAVITY_AUTH_METHOD, ANTIGRAVITY_CLIENT_NAME,
-    ANTIGRAVITY_CLIENT_VERSION, MISSING_RUNTIME_MESSAGE,
+    ANTIGRAVITY_CLIENT_VERSION, MIN_RUNTIME_RELEASE, MISSING_RUNTIME_MESSAGE,
 };
 use alera_agent_transport::{JsonLineProcess, JsonTransport, ProcessConfig, TransportError};
 use alera_provider_acp::{AcpFlavor, AcpProvider, AcpProviderConfig};
@@ -37,6 +37,7 @@ impl<T: JsonTransport> AntigravityProvider<T> {
 impl AntigravityProvider<JsonLineProcess> {
     pub async fn spawn(config: AntigravityProviderConfig) -> Result<Self, ProviderError> {
         config.validate()?;
+        crate::profile_links::link_user_config(&config);
         let process = JsonLineProcess::spawn(process_config(&config))
             .await
             .map_err(spawn_error)?;
@@ -109,6 +110,14 @@ impl<T: JsonTransport> Provider for AntigravityProvider<T> {
         self.inner.send_turn(input).await
     }
 
+    async fn steer_turn(
+        &mut self,
+        input: alera_provider_protocol::TurnInput,
+        expected_turn_id: &str,
+    ) -> Result<(), ProviderError> {
+        self.inner.steer_turn(input, expected_turn_id).await
+    }
+
     async fn interrupt(
         &mut self,
         input: alera_provider_protocol::InterruptInput,
@@ -170,13 +179,18 @@ fn acp_config(config: &AntigravityProviderConfig) -> AcpProviderConfig {
         reports_per_turn_prompt_usage: false,
         client_capabilities_meta: None,
         always_set_model: false,
+        // Refuses the 1.4 `agy_acp_server` before it signs in.
+        minimum_release: Some((
+            MIN_RUNTIME_RELEASE,
+            crate::config::unsupported_runtime_message("{version}"),
+        )),
     }
 }
 
 fn process_config(config: &AntigravityProviderConfig) -> ProcessConfig {
     ProcessConfig {
         executable: config.executable.clone(),
-        args: config.spawn_args_for_platform(std::env::consts::OS),
+        args: config.spawn_args(),
         cwd: config.cwd.clone(),
         env: config.effective_env(),
         max_frame_bytes: config.max_frame_bytes,
