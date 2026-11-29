@@ -17,6 +17,7 @@ import 'package:alera/src/features/agent_chat/presentation/agent_chat_goal_banne
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_native_history_notice.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_plan_views.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_queued_edit.dart';
+import 'package:alera/src/features/agent_chat/application/agent_chat_timeline_sessions.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_request_dock.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_shortcut_target.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_status_views.dart';
@@ -109,6 +110,15 @@ class const AgentChatFooter({
         );
       }
     });
+    ref.listen(
+      provider.select((state) => state.projection?.requests),
+      (previous, next) => carryAgentChatUnsentAnswers(
+        session: ref.read(agentChatTimelineSessionsProvider).of(chatId),
+        previous: previous ?? const <AgentChatRequest>[],
+        next: next ?? const <AgentChatRequest>[],
+        composer: composer,
+      ),
+    );
     final goalOffered =
         ref
             .watch(agentChatCapabilityProvider(AgentChatWire.goalCapability))

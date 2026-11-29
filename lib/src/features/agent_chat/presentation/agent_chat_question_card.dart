@@ -59,6 +59,23 @@ class AgentChatQuestionDraft {
 
   bool hasAnswer(AgentChatQuestion question) => answersOf(question).isNotEmpty;
 
+  /// Whether [question] can be answered as it stands: with an answer, or
+  /// with nothing checked when the provider accepts "none of these".
+  bool canSubmit(AgentChatQuestion question) =>
+      hasAnswer(question) || question.acceptsEmptyAnswer;
+
+  /// What the person typed into [questions] and would lose if the request
+  /// went away unanswered, one answer per paragraph. Secret answers and
+  /// unedited suggestions are left out.
+  String unsentText(List<AgentChatQuestion> questions) => <String>[
+    for (final question in questions)
+      if (!question.secret)
+        if (_customAnswers[question.id]?.text.trim() case final text?
+            when text.isNotEmpty &&
+                text != (question.initialAnswer ?? '').trim())
+          text,
+  ].join('\n\n');
+
   AgentChatUserInputResponse responseFor(AgentChatRequest request) =>
       AgentChatUserInputResponse(<String, List<String>>{
         for (final question in request.questions)
@@ -211,7 +228,7 @@ class _AgentChatQuestionCardState extends State<AgentChatQuestionCard> {
 
   void _handleEnter() {
     if (_enterGuard.isActive || !_canAnswer) return;
-    if (!widget.draft.hasAnswer(_question)) return;
+    if (!widget.draft.canSubmit(_question)) return;
     _advanceOrSubmit();
   }
 
@@ -471,7 +488,7 @@ class _AgentChatQuestionCardState extends State<AgentChatQuestionCard> {
         if (question.multiSelect || showsAnswer) ...<Widget>[
           const SizedBox(width: AleraTokens.space8),
           FilledButton(
-            onPressed: canAnswer && widget.draft.hasAnswer(question)
+            onPressed: canAnswer && widget.draft.canSubmit(question)
                 ? _advanceOrSubmit
                 : null,
             child: Text(label),

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:alera/src/app/theme/alera_tokens.dart';
+import 'package:alera/src/design_system/feedback/alera_toast.dart';
 import 'package:alera/src/features/agent_chat/application/agent_chat_providers.dart';
 import 'package:alera/src/features/agent_chat/application/agent_chat_timeline_sessions.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_elicitation_form.dart';
@@ -71,8 +72,13 @@ class _AgentChatRequestDockState extends ConsumerState<AgentChatRequestDock> {
   bool _carryFocus = false;
   int _takeover = 0;
 
-  AgentChatTimelineSession get _session =>
-      ref.read(agentChatTimelineSessionsProvider).of(widget.chatId);
+  // Kept from the last read so dispose, where ref is gone, can still clean
+  // up what the dock registered.
+  late AgentChatTimelineSession _sessionCache;
+
+  AgentChatTimelineSession get _session => _sessionCache = ref
+      .read(agentChatTimelineSessionsProvider)
+      .of(widget.chatId);
 
   @override
   void initState() {
@@ -115,6 +121,9 @@ class _AgentChatRequestDockState extends ConsumerState<AgentChatRequestDock> {
   @override
   void dispose() {
     _guard.dispose();
+    for (final key in _questionDrafts.keys) {
+      _sessionCache.unsentAnswers.remove(key.$2);
+    }
     for (final draft in _questionDrafts.values) {
       draft.dispose();
     }
@@ -156,8 +165,11 @@ class _AgentChatRequestDockState extends ConsumerState<AgentChatRequestDock> {
     final pending = <_DraftKey>{
       for (final request in widget.requests) _draftKey(request),
     };
+    final session = _session;
     _questionDrafts.removeWhere((key, draft) {
       if (pending.contains(key)) return false;
+      session.unsentAnswers.remove(key.$2);
+      session.answeredRequestIds.remove(key.$2);
       draft.dispose();
       return true;
     });
@@ -252,14 +264,29 @@ class _AgentChatRequestDockState extends ConsumerState<AgentChatRequestDock> {
     final key = _draftKey(request);
     final responding = widget.respondingRequestIds.contains(request.id);
     if (request.isQuestion) {
+      final draft = _questionDrafts.putIfAbsent(
+        key,
+        AgentChatQuestionDraft.new,
+      );
+      final session = _session;
+      session.unsentAnswers[request.id] = () =>
+          draft.unsentText(request.questions);
       return AgentChatQuestionCard(
         key: ValueKey<(String, String, int)>((key.$1, key.$2, _takeover)),
         request: request,
-        draft: _questionDrafts.putIfAbsent(key, AgentChatQuestionDraft.new),
+        draft: draft,
         responding: responding,
         enabled: widget.enabled,
         takeFocus: _carryFocus,
-        onRespond: widget.onRespond,
+        onRespond: (request, response) async {
+          session.answeredRequestIds.add(request.id);
+          try {
+            await widget.onRespond(request, response);
+          } on Object {
+            session.answeredRequestIds.remove(request.id);
+            rethrow;
+          }
+        },
       );
     }
     if (request.isSecret) {
@@ -362,4 +389,35 @@ class _AgentChatRequestDockState extends ConsumerState<AgentChatRequestDock> {
       ),
     );
   }
+}
+
+/// Moves what the person typed into questions that left [previous] without
+/// an answer from here, as when Stop or a timeout cancels them, into
+/// [composer]'s draft, one answer per paragraph after the draft.
+void carryAgentChatUnsentAnswers({
+  required AgentChatTimelineSession session,
+  required List<AgentChatRequest> previous,
+  required List<AgentChatRequest> next,
+  required TerminalComposerController composer,
+}) {
+  final pending = <String>{for (final request in next) request.id};
+  final texts = <String>[
+    for (final request in previous)
+      if (request.isQuestion &&
+          !pending.contains(request.id) &&
+          !session.answeredRequestIds.contains(request.id))
+        if (session.unsentAnswers.remove(request.id)?.call() case final text?
+            when text.isNotEmpty)
+          text,
+  ];
+  if (texts.isEmpty) return;
+  final draft = composer.textController.text;
+  final merged = <String>[if (draft.isNotEmpty) draft, ...texts].join('\n\n');
+  composer.textController.value = TextEditingValue(
+    text: merged,
+    selection: TextSelection.collapsed(offset: merged.length),
+  );
+  AleraToast.publish(
+    message: 'The question was cancelled; your answers are in the draft.',
+  );
 }

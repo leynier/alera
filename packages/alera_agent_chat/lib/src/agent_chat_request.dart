@@ -36,6 +36,10 @@ class const AgentChatQuestion({
   final String? initialAnswer,
   final bool multiSelect = false,
   final bool secret = false,
+
+  /// The provider needs a choice; a multi-select question that is not
+  /// required can be answered with nothing checked.
+  final bool required = false,
 }) {
   factory fromJson(Object? value, {int index = 0}) {
     final json = agentChatJsonMap(value);
@@ -57,8 +61,12 @@ class const AgentChatQuestion({
       initialAnswer: agentChatJsonString(json['initialAnswer']),
       multiSelect: agentChatJsonBool(json['multiSelect']),
       secret: agentChatJsonBool(json['secret']),
+      required: agentChatJsonBool(json['required']),
     );
   }
+
+  /// Whether nothing checked is an answer: "none of these".
+  bool get acceptsEmptyAnswer => multiSelect && !required;
 }
 
 /// How both apps present an MCP elicitation, so they offer the same answers.

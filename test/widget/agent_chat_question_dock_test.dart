@@ -134,6 +134,7 @@ void main() {
         'id': 'langs',
         'question': 'Which languages?',
         'multiSelect': true,
+        'required': true,
         'allowCustomAnswer': true,
         'options': <Object?>['Dart', 'Rust', 'Go'],
       },

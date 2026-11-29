@@ -47,6 +47,15 @@ final class AgentChatTimelineSession {
   /// Approvals the timeline rows have already shown, kept apart from
   /// [seenRequestIds] because the dock no longer holds approvals.
   final Set<String> seenApprovalIds = <String>{};
+
+  /// Reads what the person typed into each question the dock holds, by
+  /// request id, so answers to a question that Stop or a timeout takes away
+  /// can move into the composer before the dock lets the question go.
+  final Map<String, String Function()> unsentAnswers =
+      <String, String Function()>{};
+
+  /// Questions answered or skipped here; their typed text was sent.
+  final Set<String> answeredRequestIds = <String>{};
 }
 
 /// Per-chat timeline sessions, most recently used last. Bounded, because a
