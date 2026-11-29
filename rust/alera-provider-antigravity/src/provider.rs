@@ -11,6 +11,8 @@ use async_trait::async_trait;
 pub struct AntigravityProvider<T> {
     inner: AcpProvider<T>,
     configured_model: Option<String>,
+    goal: crate::goal::NativeGoal,
+    events: std::collections::VecDeque<alera_provider_protocol::ProviderEvent>,
 }
 
 impl<T: JsonTransport> AntigravityProvider<T> {
@@ -22,6 +24,8 @@ impl<T: JsonTransport> AntigravityProvider<T> {
         Ok(Self {
             inner: AcpProvider::with_transport(transport, acp_config(&config)),
             configured_model: config.model,
+            goal: Default::default(),
+            events: Default::default(),
         })
     }
 
@@ -107,7 +111,14 @@ impl<T: JsonTransport> Provider for AntigravityProvider<T> {
         &mut self,
         input: alera_provider_protocol::TurnInput,
     ) -> Result<alera_provider_protocol::TurnStartResult, ProviderError> {
-        self.inner.send_turn(input).await
+        let objective = self.goal.admit(&input)?;
+        let thread_id = input.thread_id.clone();
+        let started = self.inner.send_turn(input).await?;
+        if let Some(objective) = objective {
+            let update = self.goal.started(objective, &started.turn_id);
+            self.queue_goal(&thread_id, update);
+        }
+        Ok(started)
     }
 
     async fn steer_turn(
@@ -135,11 +146,35 @@ impl<T: JsonTransport> Provider for AntigravityProvider<T> {
     async fn next_event(
         &mut self,
     ) -> Result<Option<alera_provider_protocol::ProviderEvent>, ProviderError> {
-        self.inner.next_event().await
+        if let Some(event) = self.events.pop_front() {
+            return Ok(Some(event));
+        }
+        let event = self.inner.next_event().await?;
+        if let Some(event) = &event {
+            if let Some(update) = self.goal.observe(event) {
+                let thread_id = event.thread_id.clone();
+                self.queue_goal(&thread_id, update);
+            }
+        }
+        Ok(event)
     }
 
     async fn close(&mut self) -> Result<(), ProviderError> {
         self.inner.close().await
+    }
+}
+
+impl<T: JsonTransport> AntigravityProvider<T> {
+    fn queue_goal(&mut self, thread_id: &str, update: alera_provider_protocol::ProviderGoalUpdate) {
+        self.events
+            .push_back(alera_provider_protocol::ProviderEvent::new(
+                self.inner.kind(),
+                self.inner.config().provider_instance_id.clone(),
+                thread_id.to_owned(),
+                alera_provider_protocol::EventKind::SessionGoalUpdated,
+                update.payload(),
+                None,
+            ));
     }
 }
 

@@ -5,6 +5,7 @@
 //! shared runtime.
 
 mod config;
+mod goal;
 mod models;
 mod probe;
 mod profile_links;
