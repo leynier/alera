@@ -13,9 +13,9 @@ output "public_api_url" {
   value       = "https://${var.api_hostname}"
 }
 
-output "neon_project_id" {
-  description = "External Neon project selected as the production database."
-  value       = var.neon_project_id
+output "supabase_project_ref" {
+  description = "External Supabase project selected as the production database."
+  value       = var.supabase_project_ref
 }
 
 output "jwt_kms_key_version" {
