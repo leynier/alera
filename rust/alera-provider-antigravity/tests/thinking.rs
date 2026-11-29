@@ -96,3 +96,16 @@ async fn a_model_without_thinking_levels_refuses_one() {
         .unwrap_err();
     assert!(matches!(error, ProviderError::Unsupported(_)), "{error:?}");
 }
+
+#[test]
+fn a_silent_antigravity_prompt_times_out_after_fifteen_minutes() {
+    let provider = provider(Vec::new());
+    assert_eq!(
+        provider.inner().config().prompt_inactivity_timeout,
+        Some(alera_provider_antigravity::PROMPT_INACTIVITY_TIMEOUT)
+    );
+    assert_eq!(
+        alera_provider_antigravity::PROMPT_INACTIVITY_TIMEOUT,
+        Duration::from_secs(15 * 60)
+    );
+}

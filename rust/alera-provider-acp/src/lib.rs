@@ -22,6 +22,7 @@ mod plan_mode;
 mod plans;
 mod policy;
 mod prompt_lifecycle;
+mod prompt_watch;
 mod provider;
 mod questions;
 mod reasoning_effort;

@@ -86,6 +86,10 @@ pub struct AcpProviderConfig {
     /// refused (`{version}` names it). Checked at `initialize`, before any
     /// sign-in; an agent that reports no parseable version is let through.
     pub minimum_release: Option<([u64; 3], String)>,
+    /// Fails a sent prompt that gets no output for this long while nothing
+    /// waits on the person, a tool or a child, and asks the host to replace
+    /// the agent (T3 Code `3f905cac2e`). Host sleep does not count.
+    pub prompt_inactivity_timeout: Option<Duration>,
 }
 
 impl Default for AcpProviderConfig {
@@ -109,6 +113,7 @@ impl Default for AcpProviderConfig {
             client_capabilities_meta: None,
             always_set_model: false,
             minimum_release: None,
+            prompt_inactivity_timeout: None,
         }
     }
 }

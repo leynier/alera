@@ -94,6 +94,9 @@ impl<T: JsonTransport> AcpProvider<T> {
         });
         self.queue_event(started)?;
         self.prompt_id = Some(prompt_id);
+        if self.config.prompt_inactivity_timeout.is_some() {
+            self.prompt_watch.arm(crate::prompt_watch::Now::current());
+        }
         self.children.reset_turn();
         self.plans.turn_started();
         self.prompt_lifecycle.prompt_sent();

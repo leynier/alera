@@ -37,6 +37,7 @@ impl<T: JsonTransport> AcpProvider<T> {
             session_policy: None,
             update_steps_calls: Default::default(),
             agy_background: Default::default(),
+            prompt_watch: Default::default(),
         }
     }
 

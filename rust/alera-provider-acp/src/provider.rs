@@ -43,6 +43,7 @@ pub struct AcpProvider<T> {
     /// Antigravity `update_steps` calls that read as plan updates.
     pub(crate) update_steps_calls: std::collections::HashSet<String>,
     pub(crate) agy_background: crate::antigravity_background::AgyBackground,
+    pub(crate) prompt_watch: crate::prompt_watch::PromptWatch,
 }
 #[async_trait]
 impl<T: JsonTransport> Provider for AcpProvider<T> {
@@ -332,7 +333,11 @@ impl<T: JsonTransport> Provider for AcpProvider<T> {
         self.stop_native_child(task_id).await
     }
     async fn respond(&mut self, response: RuntimeResponse) -> Result<(), ProviderError> {
-        self.respond_native(response).await
+        self.respond_native(response).await?;
+        // An answered request restarts a silent prompt's window.
+        self.prompt_watch
+            .progress(crate::prompt_watch::Now::current());
+        Ok(())
     }
     async fn next_event(&mut self) -> Result<Option<ProviderEvent>, ProviderError> {
         self.ensure_open()?;
@@ -340,10 +345,14 @@ impl<T: JsonTransport> Provider for AcpProvider<T> {
             event.validate()?;
             return Ok(Some(event));
         }
-        let incoming = self.client.next_incoming().await.map_err(acp_error)?;
+        let incoming = match self.next_incoming_watched().await? {
+            crate::prompt_watch::Watched::Incoming(incoming) => incoming,
+            crate::prompt_watch::Watched::Silent => return self.retire_silent_prompt(),
+        };
         let Some(mut incoming) = incoming else {
             // The runtime ends the turn's open items and requests on exit.
             self.closed = true;
+            self.prompt_watch.disarm();
             self.pending_requests.clear();
             self.agy_background = Default::default();
             self.tracked_tool_calls.reset();
@@ -449,6 +458,7 @@ impl<T: JsonTransport> Provider for AcpProvider<T> {
             return Ok(());
         }
         self.closed = true;
+        self.prompt_watch.disarm();
         self.pending_requests.clear();
         self.queued_events.clear();
         self.tracked_tool_calls.reset();

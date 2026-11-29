@@ -241,6 +241,9 @@ fn acp_config(config: &AntigravityProviderConfig) -> AcpProviderConfig {
             MIN_RUNTIME_RELEASE,
             crate::config::unsupported_runtime_message("{version}"),
         )),
+        // agy can leave a prompt open without updates (T3 Code `3f905cac2e`);
+        // long tools, children and open requests pause it.
+        prompt_inactivity_timeout: Some(crate::PROMPT_INACTIVITY_TIMEOUT),
     }
 }
 

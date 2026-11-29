@@ -41,6 +41,7 @@ impl<T: JsonTransport> AcpProvider<T> {
         self.prompt_lifecycle
             .observe(frame, &mapped.event, awaits_idle);
         if mapped.event.kind == EventKind::TurnCompleted {
+            self.prompt_watch.disarm();
             if let Some(session) = self.session.as_mut() {
                 session.active_turn_id = None;
                 session.status = SessionStatus::Ready;

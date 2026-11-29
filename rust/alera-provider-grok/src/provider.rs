@@ -168,6 +168,7 @@ fn acp_config(config: &GrokProviderConfig) -> AcpProviderConfig {
         client_capabilities_meta: None,
         always_set_model: false,
         minimum_release: None,
+        prompt_inactivity_timeout: None,
     }
 }
 

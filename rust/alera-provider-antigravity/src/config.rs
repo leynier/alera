@@ -15,6 +15,9 @@ pub const APP_DATA_DIR: &str = "antigravity-acp";
 /// no path, and keeps "not found" so the runtime still reads it as a missing
 /// provider.
 pub const MISSING_RUNTIME_MESSAGE: &str = "The Antigravity CLI (agy) was not found. Install Antigravity CLI 1.5 or newer so `agy` is on PATH, or set a custom executable path in Providers Settings.";
+/// How long a sent prompt may stay silent before its turn fails and agy is
+/// restarted, as T3 Code's Antigravity flavor.
+pub const PROMPT_INACTIVITY_TIMEOUT: Duration = Duration::from_secs(15 * 60);
 /// The oldest `agy acp` Alera runs: 1.5 is the CLI runtime, steers with the
 /// prompt and serves every ACP client.
 pub const MIN_RUNTIME_RELEASE: [u64; 3] = [1, 5, 0];

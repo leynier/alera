@@ -23,6 +23,7 @@ pub use config::{
     unsupported_runtime_message, AntigravityPermissionMode, AntigravityProviderConfig,
     ANTIGRAVITY_AUTH_METHOD, ANTIGRAVITY_CLIENT_NAME, ANTIGRAVITY_CLIENT_VERSION, APP_DATA_DIR,
     FORCE_FILE_STORAGE_ENV, GEMINI_HOME_ENV, MIN_RUNTIME_RELEASE, MISSING_RUNTIME_MESSAGE,
+    PROMPT_INACTIVITY_TIMEOUT,
 };
 pub use models::{
     models_from_session, thinking_from_options, AntigravityModel, AntigravityThinking,

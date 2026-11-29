@@ -83,6 +83,11 @@ impl TrackedToolCalls {
         }
     }
 
+    /// Whether a call of the session's running turn has not finished.
+    pub(crate) fn has_open(&self, session: &str, turn: Option<&str>) -> bool {
+        self.in_scope(session, turn) && !self.calls.is_empty()
+    }
+
     /// Fills the absent `title`, `rawInput` and command `kind` of a
     /// permission request's `toolCall` from the tracked call of the same
     /// session and turn. Fields the agent sent, even as null, are kept; only
