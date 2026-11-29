@@ -29,6 +29,7 @@ impl<T: JsonTransport> AcpProvider<T> {
             children: Default::default(),
             tracked_tool_calls: Default::default(),
             usage: Default::default(),
+            plans: Default::default(),
             prompt_lifecycle: Default::default(),
             startup_phase: Default::default(),
         }

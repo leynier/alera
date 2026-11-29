@@ -12,6 +12,7 @@ mod model_selection;
 mod native_children;
 mod native_children_route;
 mod permission_payload;
+mod plans;
 mod policy;
 mod prompt_lifecycle;
 mod provider;

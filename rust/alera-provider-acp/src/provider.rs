@@ -31,6 +31,7 @@ pub struct AcpProvider<T> {
     pub(crate) children: crate::native_children::NativeChildren,
     pub(crate) tracked_tool_calls: crate::tracked_tool_calls::TrackedToolCalls,
     pub(crate) usage: crate::usage::AcpUsageState,
+    pub(crate) plans: crate::plans::AcpPlans,
     pub(crate) prompt_lifecycle: crate::prompt_lifecycle::PromptLifecycle,
     pub(crate) startup_phase: alera_provider_protocol::StartupPhaseReporter,
 }
@@ -240,6 +241,7 @@ impl<T: JsonTransport> Provider for AcpProvider<T> {
         self.children.clear();
         self.tracked_tool_calls.reset();
         self.usage.reset();
+        self.plans.reset();
         let event = ProviderEvent::new(
             self.kind(),
             self.config.provider_instance_id.clone(),
@@ -338,6 +340,7 @@ impl<T: JsonTransport> Provider for AcpProvider<T> {
         self.queue_event(started)?;
         self.prompt_id = Some(prompt_id);
         self.children.reset_turn();
+        self.plans.turn_started();
         self.prompt_lifecycle.prompt_sent();
         self.prompt_meta_id = (self.config.flavor == AcpFlavor::Grok).then(|| turn_id.clone());
         if let Some(active) = self.session.as_mut() {
@@ -453,6 +456,7 @@ impl<T: JsonTransport> Provider for AcpProvider<T> {
             self.settle_root_event(&mut mapped.event);
         }
         self.settle_usage(&mut mapped.event);
+        self.settle_plan(&mut mapped.event);
         mapped.event.validate()?;
         self.apply_mapped_state(&mapped, frame);
         if let Some(pending) = mapped.pending {
