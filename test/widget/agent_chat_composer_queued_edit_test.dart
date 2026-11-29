@@ -2,6 +2,7 @@ import 'package:alera/src/app/theme/alera_dark_theme.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_composer.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_composer_controls.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_queued_edit.dart';
+import 'package:alera/src/features/workbench/infra/terminal_clipboard.dart';
 import 'package:alera/src/features/workbench/presentation/terminal_composer_controller.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
 import 'package:flutter/material.dart';
@@ -30,15 +31,20 @@ void main() {
   late AgentChatQueuedEdit edit;
   late List<String> sent;
   late List<(String, String)> saved;
+  late List<String> steered;
   late int interrupts;
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    TerminalClipboard clipboard = const _Clipboard(),
+  }) async {
     composer = TerminalComposerController();
     edit = AgentChatQueuedEdit(composer);
     addTearDown(edit.dispose);
     addTearDown(composer.dispose);
     sent = <String>[];
     saved = <(String, String)>[];
+    steered = <String>[];
     interrupts = 0;
     composer.textController.text = 'My draft';
     await tester.pumpWidget(
@@ -67,7 +73,10 @@ void main() {
               onConfigure: (_) {},
               onChoose: (_, _) {},
               onOpenFile: (_) {},
+              canSteer: true,
+              clipboard: clipboard,
               queuedEdit: edit,
+              onSteerQueued: (queueId) async => steered.add(queueId),
               onSaveQueuedEdit: (queueId, text) async {
                 saved.add((queueId, text));
                 return null;
@@ -102,6 +111,55 @@ void main() {
     expect(composer.textController.text, 'My draft');
   });
 
+  testWidgets('Mod+Enter saves the edit and steers it into the turn', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.enterText(find.byType(TextField), 'Edited text');
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+    await tester.pump();
+
+    expect(saved, <(String, String)>[('q1', 'Edited text')]);
+    expect(steered, <String>['q1']);
+    expect(sent, isEmpty);
+    expect(composer.textController.text, 'My draft');
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  testWidgets('pasting text with a picture keeps both', (tester) async {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async => call.method == 'Clipboard.getData'
+          ? <String, Object?>{'text': ' pasted'}
+          : null,
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await pump(
+      tester,
+      clipboard: const _Clipboard(text: ' pasted', imagePath: '/tmp/shot.png'),
+    );
+    edit.cancel();
+    await tester.pump();
+    final focus = tester.binding.focusManager.primaryFocus!.context!;
+    Actions.invoke(
+      focus,
+      const PasteTextIntent(SelectionChangedCause.keyboard),
+    );
+    for (var frame = 0; frame < 5; frame += 1) {
+      await tester.pump();
+    }
+
+    expect(composer.attachments.single.path, '/tmp/shot.png');
+    expect(composer.textController.text, 'My draft pasted');
+  });
+
   testWidgets('Escape cancels the edit before it would stop the turn', (
     tester,
   ) async {
@@ -129,4 +187,19 @@ void main() {
     expect(edit.isEditing, isFalse);
     expect(composer.textController.text, 'My draft');
   });
+}
+
+final class const _Clipboard({final String? text, final String? imagePath})
+    implements TerminalClipboard {
+  @override
+  Future<List<String>> readFilePaths() async => const <String>[];
+
+  @override
+  Future<String?> readText() async => text;
+
+  @override
+  Future<String?> saveImageAsTempFile() async => imagePath;
+
+  @override
+  Future<void> writeText(String text) async {}
 }

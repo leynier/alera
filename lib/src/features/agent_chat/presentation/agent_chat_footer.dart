@@ -344,6 +344,7 @@ class const AgentChatFooter({
                 pickerController: pickerController,
                 queuedEdit: queuedEdit,
                 onSaveQueuedEdit: controller.editQueued,
+                onSteerQueued: controller.steerQueued,
                 onSend: (text, attachments, {steer = false}) {
                   final feedbackTaken = handleAgentChatFeedbackSend(
                     context,

@@ -185,10 +185,17 @@ Widget? agentChatQueuedEditBanner(AgentChatQueuedEdit? edit) {
 }
 
 /// Saves [edit] through [save] and reports a refusal as an error toast.
+/// With [steer] the saved message then steers into the running turn.
 Future<void> saveAgentChatQueuedEdit(
   AgentChatQueuedEdit edit,
-  AgentChatQueuedEditSave save,
-) async {
+  AgentChatQueuedEditSave save, {
+  Future<void> Function(String queueId)? steer,
+}) async {
+  final queueId = edit.queueId;
   final error = await edit.save(save);
-  if (error != null) AleraToast.publish(message: error, tone: .error);
+  if (error != null) {
+    AleraToast.publish(message: error, tone: .error);
+    return;
+  }
+  if (steer != null && queueId != null) await steer(queueId);
 }

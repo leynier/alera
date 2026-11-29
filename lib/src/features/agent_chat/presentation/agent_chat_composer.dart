@@ -89,9 +89,11 @@ class const AgentChatComposer({
   final Widget? chatActions,
 
   /// A queued message being edited here; Send saves it through
-  /// [onSaveQueuedEdit] and Escape cancels it.
+  /// [onSaveQueuedEdit], Mod+Enter also steers it into the running turn
+  /// through [onSteerQueued], and Escape cancels it.
   final AgentChatQueuedEdit? queuedEdit,
   final AgentChatQueuedEditSave? onSaveQueuedEdit,
+  final Future<void> Function(String queueId)? onSteerQueued,
   final TerminalClipboard clipboard = const NativeTerminalClipboard(),
   final Future<List<String>> Function() pickFiles = _pickFiles,
 }) extends StatefulWidget {
@@ -264,7 +266,13 @@ class _AgentChatComposerState extends State<AgentChatComposer> {
   void _send({bool steer = false}) {
     final edit = widget.queuedEdit;
     if (edit != null && edit.isEditing && widget.onSaveQueuedEdit != null) {
-      unawaited(saveAgentChatQueuedEdit(edit, widget.onSaveQueuedEdit!));
+      unawaited(
+        saveAgentChatQueuedEdit(
+          edit,
+          widget.onSaveQueuedEdit!,
+          steer: steer ? widget.onSteerQueued : null,
+        ),
+      );
       return;
     }
     if (!widget.canSubmit) return;
@@ -322,12 +330,15 @@ class _AgentChatComposerState extends State<AgentChatComposer> {
     } on Object {
       // Text and image formats are still worth trying.
     }
+    var hasText = false;
     try {
       final text = await widget.clipboard.readText();
-      if (text != null && text.isNotEmpty) return false;
+      hasText = text != null && text.isNotEmpty;
     } on Object {
       // Image-only clipboards can reject text reads on some platforms.
     }
+    // A clipboard holding text and a picture pastes both: the picture joins
+    // the attachments and the field pastes the text as usual.
     try {
       final imagePath = await widget.clipboard.saveImageAsTempFile();
       if (imagePath == null || imagePath.isEmpty) return false;
@@ -336,8 +347,9 @@ class _AgentChatComposerState extends State<AgentChatComposer> {
         kind: TerminalComposerAttachmentKind.image,
         localSource: true,
       );
-      return true;
+      return !hasText;
     } on Object {
+      if (hasText) return false;
       AleraToast.publish(
         message: 'Could not paste clipboard image.',
         tone: .error,
