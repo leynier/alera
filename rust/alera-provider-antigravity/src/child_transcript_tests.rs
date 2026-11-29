@@ -179,7 +179,10 @@ fn only_the_tail_of_a_large_transcript_is_read_from_a_line_boundary() {
     let (tail, cut) = read_tail(profile.path(), "child", 1_000).unwrap();
     assert!(cut);
     assert!(tail.len() <= 1_000);
-    assert!(tail.starts_with("{\"content\""));
+    // Key order depends on serde_json's `preserve_order`, so check that
+    // the cut lands on a whole line instead of on its first key.
+    let first = tail.lines().next().unwrap();
+    assert!(serde_json::from_str::<Value>(first).is_ok(), "{first}");
     assert!(project(&tail, "", "", None, false).len() >= 2);
     let (whole, cut) = read_tail(profile.path(), "child", 1 << 20).unwrap();
     assert!(!cut);
