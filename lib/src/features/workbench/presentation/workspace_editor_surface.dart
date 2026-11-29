@@ -33,6 +33,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:path/path.dart' as p;
 import 'package:re_highlight/languages/all.dart';
 import 'package:re_highlight/re_highlight.dart';
+import 'package:alera/src/design_system/compat/legacy_material_scope.dart';
 
 part 'workspace_editor_language_registry.dart';
 part 'workspace_editor_widgets.dart';
@@ -195,37 +196,39 @@ class _WorkspaceEditorSurfaceState
     } else {
       content = Stack(
         children: <Widget>[
-          Listener(
-            onPointerDown: _captureEditorPointerDown,
-            child: code_forge.CodeForge(
-              key: ValueKey<String>(
-                workspaceEditorCodeForgeKey(
-                  tabId: widget.tab.id,
-                  filePath: filePath,
-                  themeName: effectiveThemeName,
+          LegacyMaterialScope(
+            child: Listener(
+              onPointerDown: _captureEditorPointerDown,
+              child: code_forge.CodeForge(
+                key: ValueKey<String>(
+                  workspaceEditorCodeForgeKey(
+                    tabId: widget.tab.id,
+                    filePath: filePath,
+                    themeName: effectiveThemeName,
+                  ),
                 ),
-              ),
-              controller: _controller,
-              undoController: _undoController,
-              findController: _findController,
-              focusNode: _focusNode,
-              autoFocus: widget.autofocus,
-              lineWrap: true,
-              enableLocalSuggestions: false,
-              enableGuideLines: true,
-              enableGutter: true,
-              enableGutterDivider: false,
-              editorTheme: editorTheme,
-              language: _languageForPath(filePath),
-              tabSize: effectiveTabSize,
-              useSpaceAsTab: true,
-              scrollbarDecoration: _scrollbarDecoration(),
-              suggestionStyle: _editorOverlayStyle(context),
-              customContextMenuItems: _editorTextActionMenuItems(context),
-              textStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontFamily: 'JetBrains Mono',
-                color: rootStyle.color ?? AleraTokens.foreground,
-                height: 1.35,
+                controller: _controller,
+                undoController: _undoController,
+                findController: _findController,
+                focusNode: _focusNode,
+                autoFocus: widget.autofocus,
+                lineWrap: true,
+                enableLocalSuggestions: false,
+                enableGuideLines: true,
+                enableGutter: true,
+                enableGutterDivider: false,
+                editorTheme: editorTheme,
+                language: _languageForPath(filePath),
+                tabSize: effectiveTabSize,
+                useSpaceAsTab: true,
+                scrollbarDecoration: _scrollbarDecoration(),
+                suggestionStyle: _editorOverlayStyle(context),
+                customContextMenuItems: _editorTextActionMenuItems(context),
+                textStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  fontFamily: 'JetBrains Mono',
+                  color: rootStyle.color ?? AleraTokens.foreground,
+                  height: 1.35,
+                ),
               ),
             ),
           ),

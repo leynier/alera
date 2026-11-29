@@ -4,6 +4,7 @@ import 'package:alera/src/design_system/markdown/alera_code_block.dart';
 import 'package:alera/src/design_system/markdown/alera_markdown_table.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
+import 'package:alera/src/design_system/compat/legacy_material_scope.dart';
 
 /// Builds the widget for a Markdown image. [source] is the raw URL or path,
 /// and [width] and [height] come from a `WxH` alt text when present.
@@ -117,24 +118,26 @@ class _AleraMarkdownViewState extends State<AleraMarkdownView> {
       gptThemeData: _markdownThemeFor(theme),
       child: DefaultTextStyle(
         style: bodyStyle,
-        child: GptMarkdown(
-          widget.data,
-          style: bodyStyle,
-          onLinkTap: _handleLinkTap,
-          imageBuilder: _buildImage,
-          codeBuilder: _buildCode,
-          tableBuilder: _buildTable,
-          blockQuoteBuilder: widget.quoteCards ? _buildQuoteCard : null,
-          inlinePatterns: widget.inlineTokens.isEmpty
-              ? null
-              : <InlinePattern>[
-                  for (final token in widget.inlineTokens)
-                    InlinePattern(
-                      pattern: token.pattern,
-                      builder: (context, match, style) =>
-                          token.build(context, match, style),
-                    ),
-                ],
+        child: LegacyMaterialScope(
+          child: GptMarkdown(
+            widget.data,
+            style: bodyStyle,
+            onLinkTap: _handleLinkTap,
+            imageBuilder: _buildImage,
+            codeBuilder: _buildCode,
+            tableBuilder: _buildTable,
+            blockQuoteBuilder: widget.quoteCards ? _buildQuoteCard : null,
+            inlinePatterns: widget.inlineTokens.isEmpty
+                ? null
+                : <InlinePattern>[
+                    for (final token in widget.inlineTokens)
+                      InlinePattern(
+                        pattern: token.pattern,
+                        builder: (context, match, style) =>
+                            token.build(context, match, style),
+                      ),
+                  ],
+          ),
         ),
       ),
     );

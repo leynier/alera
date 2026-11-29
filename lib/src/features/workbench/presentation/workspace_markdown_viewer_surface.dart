@@ -19,6 +19,7 @@ import 'package:alera/src/rust/api/workspace_files.dart' as native;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
+import 'package:alera/src/design_system/compat/legacy_material_scope.dart';
 
 class const WorkspaceMarkdownViewerSurface({
   super.key,
@@ -122,10 +123,12 @@ class _WorkspaceMarkdownViewerSurfaceState
                   Theme.of(context).textTheme.bodyMedium
                       ?.copyWith(color: AleraTokens.foreground, height: 1.45) ??
                   const TextStyle(color: AleraTokens.foreground, height: 1.45),
-              child: GptMarkdown(
-                _content ?? '',
-                imageBuilder: _buildImage,
-                onLinkTap: (url, _) => unawaited(_openLink(url)),
+              child: LegacyMaterialScope(
+                child: GptMarkdown(
+                  _content ?? '',
+                  imageBuilder: _buildImage,
+                  onLinkTap: (url, _) => unawaited(_openLink(url)),
+                ),
               ),
             ),
           ),

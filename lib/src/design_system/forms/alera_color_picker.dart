@@ -2,6 +2,7 @@ import 'package:alera/src/app/theme/alera_tokens.dart';
 import 'package:alera/src/design_system/layout/alera_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
+import 'package:alera/src/design_system/compat/legacy_material_scope.dart';
 
 /// Styled color picker widget wrapping [ColorPicker] from `flutter_colorpicker`.
 ///
@@ -14,16 +15,18 @@ class const AleraColorPicker({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return ColorPicker(
-      pickerColor: pickerColor,
-      onColorChanged: onColorChanged,
-      enableAlpha: false,
-      labelTypes: const [],
-      portraitOnly: true,
-      pickerAreaBorderRadius: .circular(AleraTokens.radiusLg),
-      colorPickerWidth: 260,
-      pickerAreaHeightPercent: 0.7,
-      paletteType: .hsvWithHue,
+    return LegacyMaterialScope(
+      child: ColorPicker(
+        pickerColor: pickerColor,
+        onColorChanged: onColorChanged,
+        enableAlpha: false,
+        labelTypes: const [],
+        portraitOnly: true,
+        pickerAreaBorderRadius: .circular(AleraTokens.radiusLg),
+        colorPickerWidth: 260,
+        pickerAreaHeightPercent: 0.7,
+        paletteType: .hsvWithHue,
+      ),
     );
   }
 }

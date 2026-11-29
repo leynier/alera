@@ -2,6 +2,7 @@ import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
 import 'package:alera_mobile/src/design_system/markdown/alera_code_highlight.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
+import 'package:alera_mobile/src/design_system/compat/legacy_material_scope.dart';
 
 typedef AleraMarkdownImageBuilder = Widget Function(
   BuildContext context,
@@ -73,11 +74,13 @@ class _AleraMarkdownViewState extends State<AleraMarkdownView> {
         ),
         child: DefaultTextStyle(
           style: bodyStyle,
-          child: GptMarkdown(
-            widget.data,
-            imageBuilder: widget.imageBuilder,
-            codeBuilder: _buildCodeBlock,
-            onLinkTap: (url, _) => widget.onLinkTap(url),
+          child: LegacyMaterialScope(
+            child: GptMarkdown(
+              widget.data,
+              imageBuilder: widget.imageBuilder,
+              codeBuilder: _buildCodeBlock,
+              onLinkTap: (url, _) => widget.onLinkTap(url),
+            ),
           ),
         ),
       ),

@@ -11,6 +11,7 @@ import 'package:alera/src/features/updater/presentation/update_availability_watc
 import 'package:alera/src/features/desktop_presence/presentation/desktop_presence_scope.dart';
 import 'package:alera/src/features/runtime_host/presentation/runtime_host_quit_gate_scope.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:alera/src/design_system/compat/legacy_material_scope.dart';
 
 class const AleraApp({super.key}) extends StatelessWidget {
   @override
@@ -23,15 +24,18 @@ class const AleraApp({super.key}) extends StatelessWidget {
       ),
       debugShowCheckedModeBanner: false,
       builder: (context, child) {
-        return AiDictationDownloadBootstrap(
-          child: AppWindowLifecycleScope(
-            child: DiagnosticsSettingsScope(
-              child: UpdateAvailabilityWatch(
-                child: Stack(
-                  children: <Widget>[
-                    TextActionsScope(child: child ?? const SizedBox.shrink()),
-                    const ErrorNotificationHost(),
-                  ],
+        // Covers dependencies that still import package:flutter/material.dart.
+        return AleraLegacyMaterialBridge(
+          child: AiDictationDownloadBootstrap(
+            child: AppWindowLifecycleScope(
+              child: DiagnosticsSettingsScope(
+                child: UpdateAvailabilityWatch(
+                  child: Stack(
+                    children: <Widget>[
+                      TextActionsScope(child: child ?? const SizedBox.shrink()),
+                      const ErrorNotificationHost(),
+                    ],
+                  ),
                 ),
               ),
             ),

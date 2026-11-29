@@ -8,6 +8,7 @@ import 'package:alera_mobile/src/features/updater/presentation/mobile_update_pro
 import 'package:alera_mobile/src/features/workbench/presentation/background_setup_job_host.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:alera_mobile/src/design_system/compat/legacy_material_scope.dart';
 
 class const AleraMobileApp({super.key}) extends ConsumerWidget {
   @override
@@ -32,11 +33,14 @@ class const AleraMobileApp({super.key}) extends ConsumerWidget {
       // Job cards sit in `builder` so they survive route changes, and hide
       // themselves while a create/retry form is open.
       builder: (context, child) {
-        return Stack(
-          children: <Widget>[
-            child ?? const SizedBox.shrink(),
-            const BackgroundSetupJobHost(),
-          ],
+        // Covers dependencies that still import package:flutter/material.dart.
+        return AleraLegacyMaterialBridge(
+          child: Stack(
+            children: <Widget>[
+              child ?? const SizedBox.shrink(),
+              const BackgroundSetupJobHost(),
+            ],
+          ),
         );
       },
       home: const MobileUpdatePrompt(child: HostListScreen()),
