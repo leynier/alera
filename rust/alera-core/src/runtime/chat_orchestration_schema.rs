@@ -149,7 +149,12 @@ impl RuntimeStore {
             .await?;
         }
         tx.commit().await?;
-        Ok(())
+        // Nullable additions an older runtime of the same version ignores:
+        // it reads the columns it names.
+        self.ensure_column("chatOrchestrationTasks", "outputJson", "TEXT")
+            .await?;
+        self.ensure_column("chatOrchestrationTasks", "outputSubmittedAt", "TEXT")
+            .await
     }
 }
 

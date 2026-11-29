@@ -10,7 +10,7 @@ use super::parse_timestamp;
 pub(super) const TASK_COLUMNS: &str = "sequence, taskId, kind, status, revision, callerScope, \
      parentTaskId, rootTaskId, depth, parentChatId, rootChatId, childChatId, childTurnId, \
      projectId, workspaceId, hostId, targetJson, title, role, brief, notify, launchOptionsJson, resultText, \
-     resultTruncated, resultDelivery, errorCode, error, createdAt, updatedAt, cancelRequestedAt, settledAt";
+     resultTruncated, resultDelivery, errorCode, error, outputJson, outputSubmittedAt, createdAt, updatedAt, cancelRequestedAt, settledAt";
 
 pub(super) fn invalid(message: impl Into<String>) -> anyhow::Error {
     ChatOrchestrationStoreError::Invalid(message.into()).into()
@@ -122,6 +122,11 @@ pub(super) fn task_from_row(row: &SqliteRow) -> Result<ChatOrchestrationTask> {
         )?,
         error_code: row.try_get("errorCode")?,
         error: row.try_get("error")?,
+        output: row
+            .try_get::<Option<String>, _>("outputJson")?
+            .map(|json| serde_json::from_str(&json))
+            .transpose()?,
+        output_submitted_at: optional_timestamp(row, "outputSubmittedAt")?,
         created_at: parse_timestamp(row.try_get("createdAt")?),
         updated_at: parse_timestamp(row.try_get("updatedAt")?),
         cancel_requested_at: optional_timestamp(row, "cancelRequestedAt")?,

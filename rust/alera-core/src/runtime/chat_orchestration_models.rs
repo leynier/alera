@@ -23,13 +23,21 @@ pub const FOLLOWUP_OF_KEY: &str = "followupOfTaskId";
 pub const INPUT_OWNER_KEY: &str = "inputOwner";
 pub const INPUT_OWNER_PARENT: &str = "parent";
 pub const INPUT_OWNER_PERSON: &str = "person";
+/// `launchOptions` key holding the JSON Schema a task's result must match,
+/// submitted by the child with `chat_submit_output`. A follow-up never copies it.
+pub const OUTPUT_SCHEMA_KEY: &str = "outputSchema";
+/// The most characters an output schema may take, serialized.
+pub const CHAT_ORCHESTRATION_OUTPUT_SCHEMA_MAX_CHARS: usize = 32_000;
+/// The most bytes a submitted output may take, serialized.
+pub const CHAT_ORCHESTRATION_OUTPUT_MAX_BYTES: usize = 200_000;
 /// Final assistant text kept on a task; the parent reads the chat for more.
 pub const CHAT_ORCHESTRATION_RESULT_MAX_BYTES: usize = 64 * 1024;
 pub const CHAT_ORCHESTRATION_BRIEF_MAX_BYTES: usize = 256 * 1024;
 pub const CHAT_ORCHESTRATION_ERROR_MAX_BYTES: usize = 4 * 1024;
 pub const CHAT_ORCHESTRATION_LABEL_MAX_BYTES: usize = 512;
 pub const CHAT_ORCHESTRATION_ID_MAX_BYTES: usize = 256;
-pub const CHAT_ORCHESTRATION_OPTIONS_MAX_BYTES: usize = 64 * 1024;
+/// Room for the launch choices and an output schema of up to 32,000 characters.
+pub const CHAT_ORCHESTRATION_OPTIONS_MAX_BYTES: usize = 192 * 1024;
 pub const CHAT_ORCHESTRATION_RECEIPT_MAX_BYTES: usize = 256 * 1024;
 pub const CHAT_ORCHESTRATION_RECEIPT_RETENTION_DAYS: i64 = 7;
 pub const CHAT_ORCHESTRATION_REVOKED_CREDENTIAL_RETENTION_DAYS: i64 = 30;
@@ -302,6 +310,10 @@ pub struct ChatOrchestrationTask {
     /// Stable code for `error` (`runtimeRestarted`, `childChatMissing`, ...).
     pub error_code: Option<String>,
     pub error: Option<String>,
+    /// The value the child submitted against `launchOptions.outputSchema`,
+    /// already validated. A later accepted submission replaces it.
+    pub output: Option<Value>,
+    pub output_submitted_at: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub cancel_requested_at: Option<DateTime<Utc>>,
@@ -309,6 +321,22 @@ pub struct ChatOrchestrationTask {
 }
 
 impl ChatOrchestrationTask {
+    /// The JSON Schema the task's result must match, when it asked for one.
+    pub fn output_schema(&self) -> Option<&Value> {
+        self.launch_options
+            .as_ref()
+            .and_then(|options| options.get(OUTPUT_SCHEMA_KEY))
+            .filter(|schema| !schema.is_null())
+    }
+
+    /// Completed without the output it was asked for; the child may still
+    /// submit it from a later turn.
+    pub fn owes_output(&self) -> bool {
+        self.status == ChatOrchestrationTaskStatus::Completed
+            && self.output.is_none()
+            && self.output_schema().is_some()
+    }
+
     /// Needs a person or the parent: waiting for input, or failed with a
     /// result nobody has acknowledged.
     pub fn needs_attention(&self) -> bool {

@@ -18,6 +18,8 @@ use super::{format_timestamp, RuntimeStore};
 
 #[path = "chat_orchestration_input_owner.rs"]
 mod input_owner;
+#[path = "chat_orchestration_output.rs"]
+mod output;
 #[cfg(test)]
 #[path = "chat_orchestration_followup_tests.rs"]
 mod tests;
@@ -127,6 +129,9 @@ impl RuntimeStore {
         if let Some(options) = options.as_object_mut() {
             options.remove("waitNotify");
             options.remove(CHAIN_START_TURN_KEY);
+            // An owed output stays on the original task, which the child
+            // may still submit it to.
+            options.remove(OUTPUT_SCHEMA_KEY);
             // Work the child resumed after its parent's Stop wakes the
             // parent again.
             if options.remove(PARENT_STOPPED_KEY).is_some() {
