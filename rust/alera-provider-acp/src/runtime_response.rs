@@ -27,12 +27,25 @@ pub(crate) fn permission_response(
         .find_map(|kind| {
             options
                 .iter()
+                .filter(|option| answerable(option))
                 .find(|option| option.get("kind").and_then(Value::as_str) == Some(*kind))
         })
         .and_then(|option| option.get("optionId"))
         .and_then(Value::as_str)
         .ok_or_else(|| ProviderError::Validation("ACP permission option lacks optionId".into()))?;
     Ok(json!({"outcome":{"outcome":"selected","optionId":option}}))
+}
+
+/// Options Alera never answers with, after T3 Code `1dfc746c8f`: Devin's
+/// plan exit lists a bypass-permissions `allow_once` among its approvals, in
+/// no promised order.
+const UNANSWERABLE_OPTIONS: &[&str] = &["plan_bypass"];
+
+fn answerable(option: &Value) -> bool {
+    option
+        .get("optionId")
+        .and_then(Value::as_str)
+        .is_none_or(|id| !UNANSWERABLE_OPTIONS.contains(&id.trim()))
 }
 
 pub(crate) fn grok_permission_response(
@@ -190,5 +203,25 @@ pub(crate) fn acp_error(error: AcpError) -> ProviderError {
         AcpError::QueueFull { capacity } => {
             ProviderError::Protocol(format!("ACP incoming queue full at {capacity}"))
         }
+    }
+}
+
+#[cfg(test)]
+mod permission_option_tests {
+    use super::permission_response;
+    use alera_provider_protocol::ApprovalDecision;
+    use serde_json::json;
+
+    #[test]
+    fn approving_a_devin_plan_never_picks_its_bypass_option() {
+        let params = json!({"options":[
+            {"optionId":"plan_bypass","kind":"allow_once","name":"Bypass permissions"},
+            {"optionId":"plan_accept","kind":"allow_once","name":"Accept"},
+            {"optionId":"plan_reject","kind":"reject_once","name":"Keep planning"},
+        ]});
+        let answer = permission_response(&params, ApprovalDecision::Accept).unwrap();
+        assert_eq!(answer["outcome"]["optionId"], "plan_accept");
+        let only_bypass = json!({"options":[{"optionId":"plan_bypass","kind":"allow_once"}]});
+        assert!(permission_response(&only_bypass, ApprovalDecision::Accept).is_err());
     }
 }
