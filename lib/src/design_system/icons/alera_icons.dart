@@ -175,6 +175,9 @@ abstract final class const AleraIcons._() {
   static const IconData viewImage = LucideIcons.image;
   static const IconData audio = LucideIcons.audioLines;
   static const IconData imageError = LucideIcons.imageOff;
+  static const IconData drawOnImage = LucideIcons.pencilLine;
+  static const IconData undo = LucideIcons.undo2;
+  static const IconData clearDrawing = LucideIcons.eraser;
 
   // Views / layout
   static const IconData sidebarToggle = LucideIcons.panelLeft;

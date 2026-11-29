@@ -89,6 +89,7 @@ class TerminalComposerController extends ChangeNotifier {
 
   TerminalComposerAttachment? _pathAttachment(
     String path, {
+    String? id,
     TerminalComposerAttachmentKind? kind,
     bool localSource = false,
   }) {
@@ -98,7 +99,7 @@ class TerminalComposerController extends ChangeNotifier {
     final resolvedKind = kind ?? terminalComposerAttachmentKindForPath(path);
     final displayName = sanitizeTerminalImagePastePath(p.basename(path));
     return TerminalComposerAttachment(
-      id: 'attachment-${_nextAttachmentId++}',
+      id: id ?? 'attachment-${_nextAttachmentId++}',
       kind: resolvedKind,
       path: path,
       localSourcePath: localSource ? path : null,
@@ -108,6 +109,26 @@ class TerminalComposerController extends ChangeNotifier {
                 : 'Pasted File'
           : displayName,
     );
+  }
+
+  /// Points image [id] at the drawn copy at [path], keeping its place in
+  /// the list. The copy lives on this machine, so it uploads like a paste.
+  void replaceImageAttachment(String id, String path) {
+    if (_disposed) {
+      return;
+    }
+    final index = _attachments.indexWhere((attachment) => attachment.id == id);
+    final replacement = _pathAttachment(
+      path,
+      id: id,
+      kind: TerminalComposerAttachmentKind.image,
+      localSource: true,
+    );
+    if (index < 0 || replacement == null) {
+      return;
+    }
+    _attachments[index] = replacement;
+    notifyListeners();
   }
 
   void removeAttachment(String id) {

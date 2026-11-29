@@ -381,6 +381,7 @@ class _AgentChatComposerState extends State<AgentChatComposer> {
               onRemove: _composer.removeAttachment,
               onOpenFile: widget.onOpenFile,
               enabled: widget.canSend,
+              onReplaceImage: _composer.replaceImageAttachment,
             ),
             textActions: textActions?.enabled == true
                 ? textActions!.actions
