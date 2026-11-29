@@ -14,6 +14,7 @@ mod failure;
 mod lifecycle;
 mod provider;
 mod responses;
+mod retries;
 mod session_mcp;
 mod workspace;
 

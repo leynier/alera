@@ -315,7 +315,32 @@ impl Provider for MuseProvider {
             let Some(frame) = frame else {
                 return Ok(None);
             };
-            if let Some(event) = self.handle_frame(frame).await? {
+            let (instance, thread, active) = {
+                let session = self.session_ref()?;
+                (
+                    self.config.provider_instance_id.clone(),
+                    session.thread_id.clone(),
+                    session.active_turn_id.clone(),
+                )
+            };
+            if let Some(event) =
+                self.retries
+                    .scheduled(&frame, &instance, &thread, active.as_deref())
+            {
+                event.validate()?;
+                return Ok(Some(event));
+            }
+            // A settled retry shows before what settled it.
+            let mut settled = self.retries.settled_by(&frame, &instance, &thread);
+            let event = self.handle_frame(frame).await?;
+            if !settled.is_empty() {
+                let first = settled.remove(0);
+                self.queued_events.extend(settled);
+                self.queued_events.extend(event);
+                first.validate()?;
+                return Ok(Some(first));
+            }
+            if let Some(event) = event {
                 return Ok(Some(event));
             }
         }

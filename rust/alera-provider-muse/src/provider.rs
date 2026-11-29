@@ -21,6 +21,7 @@ pub struct MuseProvider {
     /// Child approvals answered without the person, by approval stage.
     pub(crate) auto_approved: HashMap<RequestId, Value>,
     pub(crate) startup_phase: alera_provider_protocol::StartupPhaseReporter,
+    pub(crate) retries: crate::retries::Retries,
 }
 
 impl MuseProvider {
@@ -38,6 +39,7 @@ impl MuseProvider {
             approval_mode: None,
             auto_approved: HashMap::new(),
             startup_phase: Default::default(),
+            retries: Default::default(),
         })
     }
 
