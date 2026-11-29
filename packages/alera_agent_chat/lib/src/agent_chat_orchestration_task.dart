@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:alera_agent_chat/src/agent_chat_json.dart';
 import 'package:alera_agent_chat/src/agent_chat_modes.dart';
 import 'package:alera_agent_chat/src/agent_chat_orchestration_target.dart';
@@ -189,6 +191,10 @@ class const AgentChatTask({
   final AgentChatTaskDelivery delivery = AgentChatTaskDelivery.pending,
   final AgentChatTaskResult? result,
   final AgentChatTaskFailure? failure,
+
+  /// The value the child submitted against the task's output schema,
+  /// already validated by the runtime.
+  final Object? output,
   final String? actor,
   final DateTime? completedAt,
   final AgentChatTaskLabels labels = const AgentChatTaskLabels(),
@@ -244,6 +250,7 @@ class const AgentChatTask({
       failure: json['error'] == null
           ? null
           : AgentChatTaskFailure.fromJson(json['error']),
+      output: json['output'],
       actor: agentChatJsonString(json['actor']),
       completedAt: agentChatJsonDate(json['completedAt']),
       labels: AgentChatTaskLabels.fromJson(json['labels']),
@@ -255,6 +262,11 @@ class const AgentChatTask({
   bool get ownedByPerson => parentChatId == null;
 
   bool get needsAttention => attention != AgentChatTaskAttention.none;
+
+  /// [output] as indented JSON, or null when the child submitted none.
+  String? get outputText => output == null
+      ? null
+      : const JsonEncoder.withIndent('  ').convert(output);
 
   /// The list name: the title, else the first line of the brief.
   String get displayTitle {

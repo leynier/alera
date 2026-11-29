@@ -25,12 +25,15 @@ FakeChatTaskTransport _transport({bool orchestration = true}) =>
         taskId: 'task-running',
         title: 'Review the parser',
       )
-      ..tasks['task-done'] = chatTaskJson(
-        taskId: 'task-done',
-        status: 'completed',
-        title: 'Write the changelog',
-        parentChatId: null,
-      );
+      ..tasks['task-done'] = <String, Object?>{
+        ...chatTaskJson(
+          taskId: 'task-done',
+          status: 'completed',
+          title: 'Write the changelog',
+          parentChatId: null,
+        ),
+        'output': <String, Object?>{'entries': 3},
+      };
 
 Widget _app(
   FakeChatTaskTransport transport,
@@ -118,6 +121,7 @@ void main() {
         .sent(AgentChatOrchestrationWire.task)
         .where((payload) => payload['acknowledge'] == true);
     expect(acknowledged.single['taskId'], 'task-done');
+    expect(find.textContaining('"entries": 3'), findsOneWidget);
   });
 
   testWidgets('cancel asks first, then cancels the task', (tester) async {

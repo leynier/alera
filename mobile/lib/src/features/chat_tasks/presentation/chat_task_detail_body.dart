@@ -161,6 +161,17 @@ class const ChatTaskDetailBody({
             ),
           ],
         ],
+        if (task.outputText case final output?) ...<Widget>[
+          const SizedBox(height: AleraTokens.spaceLg),
+          const AleraSectionHeader(label: 'Output'),
+          SelectableText(
+            output,
+            key: const ValueKey<String>('chatTaskOutput'),
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontFamily: AleraTokens.monoFontFamily,
+            ),
+          ),
+        ],
       ],
     );
   }

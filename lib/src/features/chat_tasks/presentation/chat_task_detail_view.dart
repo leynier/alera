@@ -131,6 +131,17 @@ class const ChatTaskDetailView({
               ),
             ],
           ],
+          if (task.outputText case final output?) ...<Widget>[
+            const SizedBox(height: AleraTokens.space16),
+            const AleraSectionHeader(label: 'Output'),
+            SelectableText(
+              output,
+              key: const ValueKey<String>('chatTaskOutput'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontFamily: 'JetBrains Mono',
+              ),
+            ),
+          ],
         ],
       ),
     );

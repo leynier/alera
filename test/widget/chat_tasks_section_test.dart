@@ -108,14 +108,20 @@ FakeChatTaskTransport _transport() => FakeChatTaskTransport()
     title: 'Review the parser',
     updatedAt: '2026-08-30T11:40:00Z',
   )
-  ..tasks['task-done'] = chatTaskJson(
-    taskId: 'task-done',
-    status: 'completed',
-    title: 'Write the changelog',
-    parentChatId: null,
-    result: <String, Object?>{'text': 'Changelog written.', 'truncated': true},
-    updatedAt: '2026-08-30T11:30:00Z',
-  );
+  ..tasks['task-done'] = <String, Object?>{
+    ...chatTaskJson(
+      taskId: 'task-done',
+      status: 'completed',
+      title: 'Write the changelog',
+      parentChatId: null,
+      result: <String, Object?>{
+        'text': 'Changelog written.',
+        'truncated': true,
+      },
+      updatedAt: '2026-08-30T11:30:00Z',
+    ),
+    'output': <String, Object?>{'entries': 3},
+  };
 
 void main() {
   testWidgets('groups tasks and selecting one never changes the workspace', (
@@ -194,6 +200,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('The result was shortened'), findsOneWidget);
+      expect(find.textContaining('"entries": 3'), findsOneWidget);
     },
   );
 

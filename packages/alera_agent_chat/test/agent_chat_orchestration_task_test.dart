@@ -156,6 +156,18 @@ void main() {
     expect(task.result?.turnId, 'turn-9');
     expect(task.failure?.message, 'Provider exited.');
     expect(task.failure?.code, isNull);
+    expect(task.outputText, isNull);
+  });
+
+  test('a submitted output reads as indented JSON', () {
+    final task = AgentChatTask.fromJson(
+      _wireTask(<String, Object?>{
+        'status': 'completed',
+        'output': <String, Object?>{'ok': true},
+      }),
+    );
+    expect(task.output, <String, Object?>{'ok': true});
+    expect(task.outputText, '{\n  "ok": true\n}');
   });
 
   test('the title falls back to the first brief line, then the id', () {
