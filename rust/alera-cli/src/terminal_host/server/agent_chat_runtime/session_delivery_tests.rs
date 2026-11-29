@@ -26,6 +26,8 @@ mod provider_commands;
 mod queue_reorder;
 #[path = "session_redirect_tests.rs"]
 mod redirect;
+#[path = "session_retry_watch_tests.rs"]
+mod retry_watch;
 #[path = "session_skills_tests.rs"]
 mod skills;
 #[path = "session_stop_tests.rs"]

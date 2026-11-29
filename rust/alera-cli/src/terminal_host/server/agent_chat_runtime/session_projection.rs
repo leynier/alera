@@ -16,6 +16,7 @@ use super::wire::{json, ChatItem, STREAM_OUTPUT, STREAM_REASONING, STREAM_TEXT};
 
 impl ChatSession {
     pub(super) async fn apply_provider_event(&mut self, event: ProviderEvent) {
+        self.observe_retry(&event);
         if let Some(turn_id) = event.turn_id.as_deref() {
             self.adopt_turn(turn_id).await;
         }

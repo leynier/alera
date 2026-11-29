@@ -172,6 +172,29 @@ async fn explicit_and_unknown_nonnull_runtime_errors_remain_canonical() {
 }
 
 #[tokio::test]
+async fn a_retrying_error_is_flagged_as_a_provider_retry() {
+    let frame = json!({
+        "method": "error",
+        "params": {
+            "threadId": "native",
+            "turnId": "turn-error",
+            "error": { "message": "stream disconnected", "codexErrorInfo": "other" },
+            "willRetry": true,
+        }
+    });
+    let transport = MockTransport::new([initialize_response(), thread_response(), frame]);
+    let mut provider = CodexProvider::new(transport, config());
+    provider
+        .start_session(SessionStartInput::new("app"))
+        .await
+        .unwrap();
+    let event = support::next_event(&mut provider).await.unwrap().unwrap();
+    assert_eq!(event.kind, EventKind::RuntimeError);
+    assert_eq!(event.provider_retry(), Some(true));
+    event.validate().unwrap();
+}
+
+#[tokio::test]
 async fn malformed_core_runtime_messages_with_null_errors_are_still_rejected() {
     for method in ["error", "warning", "guardianWarning"] {
         let transport = MockTransport::new([

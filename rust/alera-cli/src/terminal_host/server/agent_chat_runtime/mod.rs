@@ -54,6 +54,7 @@ mod session_provider;
 mod session_question_answers;
 mod session_queue;
 mod session_requests;
+mod session_retry_watch;
 pub(crate) mod session_runtime_requests;
 mod session_send;
 mod session_skills;

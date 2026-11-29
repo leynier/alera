@@ -158,6 +158,7 @@ impl ClaudeProvider {
         if kind == EventKind::ItemCompleted {
             data["completedAt"] = json!(chrono::Utc::now().to_rfc3339());
         }
+        let retrying = kind != EventKind::ItemCompleted;
         let mut event = self.event(
             kind,
             json!({
@@ -166,6 +167,7 @@ impl ClaudeProvider {
                 "title": title,
                 "detail": detail,
                 "data": data,
+                "providerRetry": retrying,
             }),
             raw,
         );

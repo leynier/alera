@@ -61,6 +61,12 @@ impl ProviderEvent {
         self.payload.get("childTurnsContinue") == Some(&Value::Bool(true))
     }
 
+    /// `providerRetry`: `Some(true)` on an event announcing that the provider
+    /// retries a failed request, `Some(false)` once that retry settled.
+    pub fn provider_retry(&self) -> Option<bool> {
+        self.payload.get("providerRetry").and_then(Value::as_bool)
+    }
+
     /// A `task.*` the agent resumes from when it ends, so it holds the chat
     /// as working after the turn that started it. Native sub-agents are
     /// awaited; a background command or monitor is only when the agent said

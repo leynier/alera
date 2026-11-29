@@ -101,6 +101,9 @@ async fn api_retries_update_one_item_and_resolve_on_assistant_activity() {
     assert_eq!(items[1].payload["data"]["attempt"], 3);
     assert_eq!(items[2].kind, EventKind::ItemCompleted);
     assert_eq!(items[2].payload["title"], "Provider recovered");
+    assert_eq!(items[0].provider_retry(), Some(true));
+    assert_eq!(items[1].provider_retry(), Some(true));
+    assert_eq!(items[2].provider_retry(), Some(false));
     let recovered = events
         .iter()
         .position(|event| event.payload["title"] == "Provider recovered");

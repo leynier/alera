@@ -17,6 +17,7 @@ fn quick() -> StopTiming {
         interrupt: Duration::from_millis(50),
         control: Duration::from_millis(50),
         unresponsive: Duration::from_millis(300),
+        retry_budget: Duration::from_secs(600),
     }
 }
 

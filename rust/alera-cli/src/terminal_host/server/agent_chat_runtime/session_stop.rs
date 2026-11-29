@@ -32,6 +32,8 @@ pub(crate) struct StopTiming {
     pub control: Duration,
     /// From the Stop until it reads as unresponsive.
     pub unresponsive: Duration,
+    /// How long a turn may keep retrying before it is stopped as failed.
+    pub retry_budget: Duration,
 }
 
 impl Default for StopTiming {
@@ -40,6 +42,7 @@ impl Default for StopTiming {
             interrupt: Duration::from_secs(5),
             control: Duration::from_secs(10),
             unresponsive: Duration::from_secs(15),
+            retry_budget: Duration::from_secs(10 * 60),
         }
     }
 }

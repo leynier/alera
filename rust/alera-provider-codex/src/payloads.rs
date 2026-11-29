@@ -125,7 +125,11 @@ pub(crate) fn normalized_payload(method: &str, params: &Value) -> Result<Value, 
     if matches!(method, "error" | "warning" | "guardianWarning")
         || params.get("error").is_some_and(|error| !error.is_null())
     {
-        return normalized_runtime_message(params, None);
+        let mut payload = normalized_runtime_message(params, None)?;
+        if method == "error" && params.get("willRetry") == Some(&Value::Bool(true)) {
+            payload["providerRetry"] = Value::Bool(true);
+        }
+        return Ok(payload);
     }
     Ok(params.clone())
 }

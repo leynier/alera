@@ -118,6 +118,7 @@ pub(crate) struct ChatSession {
     pub(super) stop_deadline: Option<Instant>,
     /// What the turn a stop reached records when it ends interrupted.
     pub(super) stop_notice: Option<super::session_stop::StopNotice>,
+    pub(super) retry_watch: Option<super::session_retry_watch::RetryWatch>,
     pub(super) native_ids: HashMap<(String, String), String>,
     pub(super) open_requests: Vec<OpenRequest>,
     /// Native background work the agent resumes from (`task.*.awaited`, or
@@ -142,6 +143,7 @@ enum Next {
     Event(Box<Result<Option<ProviderEvent>, ProviderError>>),
     Flush,
     StopDeadline,
+    RetryDeadline,
 }
 
 impl ChatSession {
@@ -249,6 +251,7 @@ impl ChatSession {
             stopping_turn: None,
             stop_deadline: None,
             stop_notice: None,
+            retry_watch: None,
             busy_flag: false,
             live_flag: false,
             closed: false,
@@ -267,6 +270,7 @@ impl ChatSession {
             let has_startup = self.startup.is_some();
             let deadline = self.pending.deadline;
             let stop_deadline = self.stop_deadline;
+            let retry_deadline = self.retry_deadline();
             let next = {
                 let provider = self.provider.as_mut();
                 let startup = self.startup.as_mut();
@@ -284,6 +288,9 @@ impl ChatSession {
                     }
                     _ = tokio::time::sleep_until(stop_deadline.unwrap_or_else(Instant::now)), if stop_deadline.is_some() => {
                         Next::StopDeadline
+                    }
+                    _ = tokio::time::sleep_until(retry_deadline.unwrap_or_else(Instant::now)), if retry_deadline.is_some() => {
+                        Next::RetryDeadline
                     }
                 }
             };
@@ -309,6 +316,7 @@ impl ChatSession {
                     let _ = self.flush().await;
                 }
                 Next::StopDeadline => self.stop_deadline_passed().await,
+                Next::RetryDeadline => self.retry_deadline_passed().await,
             }
         }
         self.live_flag_set(false);

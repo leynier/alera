@@ -297,16 +297,21 @@ impl ChatSession {
     /// Ends the running turn and everything that belonged to it.
     pub(super) async fn end_turn(&mut self, end: TurnEnd) {
         let TurnEnd {
-            status,
-            error_message,
-            reason,
+            mut status,
+            mut error_message,
+            mut reason,
             failure_class,
             child_turns_continue,
         } = end;
-        let status = status.as_str();
         let Some(turn_id) = self.header.session.active_turn_id.take() else {
             return;
         };
+        if self.retry_stall_end(&turn_id, &status) {
+            status = "failed".into();
+            error_message = Some(super::session_retry_watch::RETRY_STALLED_MESSAGE.into());
+            reason = Some(super::session_retry_watch::RETRY_STALLED_REASON.into());
+        }
+        let status = status.as_str();
         let notice = self.clear_stop().filter(|_| status == "interrupted");
         if let Some(turn) = self.header.turn_mut(&turn_id) {
             turn.status = status.into();
