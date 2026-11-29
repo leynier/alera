@@ -123,7 +123,7 @@ async fn dropping_terminal_service_stops_and_reaps_process_owner() {
 async fn per_terminal_and_aggregate_output_limits_keep_bounded_tail() {
     let spawner = Arc::new(FakeSpawner {
         immediate_exit: true,
-        stdout: vec![b'x'; 8 * 1024 * 1024 + 4],
+        stdout: vec![b'x'; crate::client_terminals::MAX_OUTPUT_BYTE_LIMIT + 4],
         ..Default::default()
     });
     let service = service(spawner);
@@ -135,7 +135,7 @@ async fn per_terminal_and_aggregate_output_limits_keep_bounded_tail() {
     )
     .unwrap();
     let mut ids = Vec::new();
-    for _ in 0..3 {
+    for _ in 0..5 {
         let terminal = call(
             &service,
             "terminal/create",
@@ -163,11 +163,11 @@ async fn per_terminal_and_aggregate_output_limits_keep_bounded_tail() {
         .await
         .unwrap();
         let bytes = output["output"].as_str().unwrap().len();
-        assert!(bytes <= 8 * 1024 * 1024);
+        assert!(bytes <= crate::client_terminals::MAX_OUTPUT_BYTE_LIMIT);
         assert_eq!(output["truncated"], true);
         total += bytes;
     }
-    assert_eq!(total, 16 * 1024 * 1024);
+    assert_eq!(total, crate::client_terminals::MAX_RETAINED_OUTPUT_BYTES);
     service.close().await.unwrap();
 }
 

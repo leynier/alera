@@ -20,12 +20,14 @@ use tokio::sync::{watch, Mutex as AsyncMutex};
 #[path = "client_terminals_policy.rs"]
 mod policy;
 
-const DEFAULT_OUTPUT_BYTE_LIMIT: usize = 4 * 1024 * 1024;
-const MAX_OUTPUT_BYTE_LIMIT: usize = 8 * 1024 * 1024;
+/// The output a terminal keeps, after T3 Code `91c6ecce42`: four bytes per
+/// character of the 320 Ki characters a command row shows.
+pub(crate) const MAX_OUTPUT_BYTE_LIMIT: usize = 4 * 320 * 1024;
+const DEFAULT_OUTPUT_BYTE_LIMIT: usize = MAX_OUTPUT_BYTE_LIMIT;
 const MAX_LIVE_TERMINALS: usize = 16;
 const MAX_UNRELEASED_TERMINALS: usize = 64;
 const MAX_RETAINED_TERMINALS: usize = 32;
-pub(crate) const MAX_RETAINED_OUTPUT_BYTES: usize = 16 * 1024 * 1024;
+pub(crate) const MAX_RETAINED_OUTPUT_BYTES: usize = 4 * MAX_OUTPUT_BYTE_LIMIT;
 
 pub(crate) type TerminalExit = Result<ClientTerminalExitStatus, RpcError>;
 
