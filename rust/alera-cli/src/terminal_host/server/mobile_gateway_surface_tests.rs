@@ -40,13 +40,19 @@ mod mcp_sign_in_surface_tests {
             assert!(super::MOBILE_HELLO_CAPABILITIES.contains(&capability));
         }
         assert!(super::mobile_request_allowed("agentChat.mcpSignIn"));
-        assert!(super::mobile_request_allowed("agentChat.mcpSignIn.complete"));
+        assert!(super::mobile_request_allowed(
+            "agentChat.mcpSignIn.complete"
+        ));
     }
 
     /// The automation verbs moved to their own list stay admitted.
     #[test]
     fn mobile_may_still_manage_automations() {
-        for request in ["automation.create", "automation.runNow", "automation.cancel"] {
+        for request in [
+            "automation.create",
+            "automation.runNow",
+            "automation.cancel",
+        ] {
             assert!(super::mobile_request_allowed(request), "{request}");
         }
         assert!(!super::mobile_request_allowed("automation.unknown"));
