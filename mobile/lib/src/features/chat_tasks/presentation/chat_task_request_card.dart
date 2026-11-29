@@ -1,5 +1,6 @@
 import 'package:alera_agent_chat/alera_agent_chat.dart';
 import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
+import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_approval_text_view.dart';
 import 'package:flutter/material.dart';
 
 /// An open request of a task's child chat. Approvals are answered here with
@@ -21,11 +22,8 @@ class const ChatTaskRequestCard({
   Widget build(BuildContext context) {
     final value = request.request;
     final decide = onDecision;
-    final lines = <String>[
-      agentChatRequestTitle(value),
-      ?value.detail,
-      ?value.command,
-    ];
+    // What the child asks to approve shows every hidden character by name.
+    final lines = <String>[?value.detail, ?value.command];
     return Card(
       key: ValueKey<String>('chatTaskRequest:${value.id}'),
       child: Padding(
@@ -33,10 +31,14 @@ class const ChatTaskRequestCard({
         child: Column(
           crossAxisAlignment: .start,
           children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.only(bottom: AleraTokens.spaceXs),
+              child: SelectableText(agentChatRequestTitle(value)),
+            ),
             for (final line in lines)
               Padding(
                 padding: const EdgeInsets.only(bottom: AleraTokens.spaceXs),
-                child: SelectableText(line),
+                child: AgentChatApprovalTextView(text: line),
               ),
             for (final question in value.questions) Text(question.question),
             const SizedBox(height: AleraTokens.spaceSm),

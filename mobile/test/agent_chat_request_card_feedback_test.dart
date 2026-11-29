@@ -1,5 +1,6 @@
 import 'package:alera_agent_chat/alera_agent_chat.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_request_card.dart';
+import 'package:alera_mobile/src/features/chat_tasks/presentation/chat_task_request_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -102,5 +103,39 @@ void main() {
     expect(find.textContaining('U+202E', findRichText: true), findsOneWidget);
     expect(find.textContaining('U+200B', findRichText: true), findsOneWidget);
     expect(find.textContaining('\u202E', findRichText: true), findsNothing);
+  });
+
+  testWidgets('a child approval answered in the parent names hidden text', (
+    tester,
+  ) async {
+    final decisions = <AgentChatApprovalDecision>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ChatTaskRequestCard(
+            request: AgentChatTaskRequest(
+              chatId: 'child-1',
+              taskId: 'task-1',
+              request: AgentChatRequest.fromJson(<String, Object?>{
+                'requestId': 'approval-3',
+                'kind': 'commandExecutionApproval',
+                'createdAt': '2026-10-25T10:00:00Z',
+                'command': 'cat notes⁦.txt',
+                'decisions': <Object?>['accept', 'decline'],
+              }),
+            ),
+            enabled: true,
+            onDecision: (_, decision) => decisions.add(decision),
+          ),
+        ),
+      ),
+    );
+    expect(find.textContaining('U+2066', findRichText: true), findsOneWidget);
+    await tester.tap(
+      find.byKey(const ValueKey<String>('chatTaskDecision:approval-3:accept')),
+    );
+    expect(decisions, <AgentChatApprovalDecision>[
+      AgentChatApprovalDecision.accept,
+    ]);
   });
 }
