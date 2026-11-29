@@ -14,6 +14,8 @@ mod provider;
 mod session_db;
 mod session_files;
 mod skills;
+mod turn_failure;
+mod turn_outcome;
 
 pub use alera_provider_protocol;
 pub use config::{

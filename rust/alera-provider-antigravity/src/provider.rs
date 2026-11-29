@@ -13,6 +13,9 @@ pub struct AntigravityProvider<T> {
     configured_model: Option<String>,
     goal: crate::goal::NativeGoal,
     events: std::collections::VecDeque<alera_provider_protocol::ProviderEvent>,
+    /// Where the runtime keeps this profile's sessions.
+    profile_root: Option<std::path::PathBuf>,
+    outcome: Option<crate::turn_outcome::OutcomeWatch>,
 }
 
 impl<T: JsonTransport> AntigravityProvider<T> {
@@ -21,11 +24,14 @@ impl<T: JsonTransport> AntigravityProvider<T> {
         config: AntigravityProviderConfig,
     ) -> Result<Self, ProviderError> {
         config.validate()?;
+        let profile_root = crate::session_files::profile_root(&config);
         Ok(Self {
             inner: AcpProvider::with_transport(transport, acp_config(&config)),
             configured_model: config.model,
             goal: Default::default(),
             events: Default::default(),
+            profile_root,
+            outcome: None,
         })
     }
 
@@ -113,7 +119,14 @@ impl<T: JsonTransport> Provider for AntigravityProvider<T> {
     ) -> Result<alera_provider_protocol::TurnStartResult, ProviderError> {
         let objective = self.goal.admit(&input)?;
         let thread_id = input.thread_id.clone();
+        let watch = match (&self.profile_root, self.inner.session()) {
+            (Some(root), Some(session)) => {
+                crate::turn_outcome::watch(root, &session.native_thread_id, "").await
+            }
+            _ => None,
+        };
         let started = self.inner.send_turn(input).await?;
+        self.outcome = watch.map(|watch| watch.for_turn(&started.turn_id));
         if let Some(objective) = objective {
             let update = self.goal.started(objective, &started.turn_id);
             self.queue_goal(&thread_id, update);
@@ -149,8 +162,17 @@ impl<T: JsonTransport> Provider for AntigravityProvider<T> {
         if let Some(event) = self.events.pop_front() {
             return Ok(Some(event));
         }
-        let event = self.inner.next_event().await?;
-        if let Some(event) = &event {
+        let mut event = self.inner.next_event().await?;
+        if let Some(event) = event.as_mut() {
+            if event.kind == alera_provider_protocol::EventKind::TurnCompleted {
+                if let Some(watch) = self.outcome.take() {
+                    if event.turn_id.as_deref() == Some(watch.turn_id()) {
+                        watch.settle(event).await;
+                    } else {
+                        self.outcome = Some(watch);
+                    }
+                }
+            }
             if let Some(update) = self.goal.observe(event) {
                 let thread_id = event.thread_id.clone();
                 self.queue_goal(&thread_id, update);
