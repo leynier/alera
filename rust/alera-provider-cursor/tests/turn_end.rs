@@ -107,6 +107,23 @@ async fn a_resume_that_made_no_progress_after_the_turn_ended_completes_it() {
 }
 
 #[tokio::test]
+async fn connection_retries_that_run_out_after_the_turn_ended_complete_it() {
+    let events = turn_events(
+        vec![
+            update("text-delta", Some("The answer.")),
+            update("turn-ended", None),
+            json!({"result": {"runId": "run-1", "status": "RUN_LIFECYCLE_STATUS_ERROR",
+                "errorMessage": "Connection failed repeatedly", "result": {}}}),
+        ],
+        vec![],
+    )
+    .await;
+    let terminal = terminal(&events);
+    assert_eq!(terminal.payload["state"], "completed");
+    assert!(terminal.payload.get("errorMessage").is_none());
+}
+
+#[tokio::test]
 async fn the_resume_error_still_fails_a_continuation_after_the_turn_ended() {
     let events = turn_events(
         vec![

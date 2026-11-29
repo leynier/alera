@@ -6,10 +6,13 @@ use cursor_agent_sdk::RunStreamMessage;
 use serde_json::Value;
 
 /// After a turn ends, a retryable stream error can make Cursor's SDK resume
-/// the run from an older checkpoint. When those resumes save nothing, it ends
-/// the run with this error although the answer was already delivered.
-const RESUME_NO_PROGRESS_MESSAGE: &str =
-    "Agent turn stopped after repeated resume attempts made no progress";
+/// the run from an older checkpoint. When those resumes save nothing, or its
+/// connection retries run out, it ends the run with one of these errors
+/// although the answer was already delivered.
+const POST_TURN_RETRY_ERRORS: [&str; 2] = [
+    "Agent turn stopped after repeated resume attempts made no progress",
+    "Connection failed repeatedly",
+];
 
 impl CursorProvider {
     /// Tracks whether the agent's latest turn ended with no new work since.
@@ -110,7 +113,9 @@ fn message_type(event: &ProviderEvent) -> Option<&str> {
 }
 
 fn is_late_resume(message: Option<&Value>) -> bool {
-    message.and_then(Value::as_str) == Some(RESUME_NO_PROGRESS_MESSAGE)
+    message
+        .and_then(Value::as_str)
+        .is_some_and(|message| POST_TURN_RETRY_ERRORS.contains(&message))
 }
 
 /// A turn-ended update's billed tokens.
