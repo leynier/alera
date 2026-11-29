@@ -74,7 +74,8 @@ impl ClaudeProvider {
             // Undeclared SDK field: the sub-agent whose own background work this is.
             "parentTaskId":canonical_payload::text_field(payload, &["parent_task_id", "parentTaskId"]),
             "description":canonical_payload::text_field(payload, &["description", "title", "command"]),
-            "summary":canonical_payload::text_field(payload, &["summary", "output", "message"]),
+            "summary":canonical_payload::text_field(payload, &["summary", "output", "message"])
+                .map(|summary| super::subagent_result::clean_subagent_result(&summary).unwrap_or(summary)),
             "taskType":task_type,
             "status":display_status,
             "nativeTask":task,

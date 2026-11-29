@@ -44,6 +44,8 @@ mod session_title;
 mod slash_commands;
 #[path = "startup_phase.rs"]
 mod startup_phase;
+#[path = "subagent_result.rs"]
+mod subagent_result;
 #[path = "system_notices.rs"]
 mod system_notices;
 #[path = "task_list.rs"]

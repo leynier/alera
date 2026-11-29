@@ -81,7 +81,10 @@ impl ClaudeProvider {
                         self.raw("assistant", raw.clone()),
                     ));
                 }
-                ContentBlock::ToolResult(block) => {
+                ContentBlock::ToolResult(mut block) => {
+                    if let Some(content) = block.content.as_mut() {
+                        super::subagent_result::clean_tool_result_content(content);
+                    }
                     events.extend(self.stop_command_output_of(&block.tool_use_id));
                     let item_type = self
                         .open_items

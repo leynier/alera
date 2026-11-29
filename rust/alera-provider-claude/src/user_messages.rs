@@ -10,6 +10,7 @@ pub(super) struct UserPromptCorrelation {
 impl ClaudeProvider {
     pub(super) fn map_user_message(&mut self, mut message: UserMessage) -> ProviderEvent {
         super::attachments::redact_media(&mut message.content);
+        clean_subagent_results(&mut message.content);
         if let Some(content) = message
             .raw
             .get_mut("message")
@@ -84,6 +85,18 @@ impl ClaudeProvider {
             }
         }
         event
+    }
+}
+
+/// The reports of the sub-agent results among a user message's tool results,
+/// without the notes Claude Code adds for the parent model.
+fn clean_subagent_results(content: &mut Value) {
+    for block in content.as_array_mut().into_iter().flatten() {
+        if block["type"] == "tool_result" {
+            if let Some(result) = block.get_mut("content") {
+                super::subagent_result::clean_tool_result_content(result);
+            }
+        }
     }
 }
 
