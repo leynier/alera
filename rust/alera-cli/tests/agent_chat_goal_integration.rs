@@ -79,7 +79,7 @@ fn a_goal_runs_through_the_turn_codex_starts_until_it_is_complete() {
     let start = host.inputs("turn/start").remove(0);
     assert_eq!(
         start["message"]["params"]["input"][0]["text"],
-        "Start working toward this goal: Ship the fixture"
+        "This thread's goal is already set. Do not call create_goal. Start working on it now: Ship the fixture"
     );
 
     desktop.ok(
