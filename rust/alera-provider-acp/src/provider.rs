@@ -8,14 +8,13 @@ use crate::transport::{raw, PendingRequest};
 use agent_client_protocol::{AcpClient, AcpProtocolGeneration, AcpRequestId, RpcError};
 use alera_agent_transport::JsonTransport;
 use alera_provider_protocol::{
-    EventKind, InteractionMode, InterruptInput, Provider, ProviderCapabilities, ProviderError,
-    ProviderEvent, ProviderKind, ProviderRefs, ProviderSession, RequestKind, RuntimeResponse,
-    SessionStartInput, SessionStatus, TurnInput, TurnStartResult,
+    EventKind, InterruptInput, Provider, ProviderCapabilities, ProviderError, ProviderEvent,
+    ProviderKind, ProviderSession, RequestKind, RuntimeResponse, SessionStartInput, SessionStatus,
+    TurnInput, TurnStartResult,
 };
 use async_trait::async_trait;
 use serde_json::json;
 use std::collections::{HashMap, VecDeque};
-use uuid::Uuid;
 pub struct AcpProvider<T> {
     pub(crate) client: AcpClient<T>,
     pub(crate) config: AcpProviderConfig,
@@ -32,6 +31,7 @@ pub struct AcpProvider<T> {
     pub(crate) tracked_tool_calls: crate::tracked_tool_calls::TrackedToolCalls,
     pub(crate) usage: crate::usage::AcpUsageState,
     pub(crate) plans: crate::plans::AcpPlans,
+    pub(crate) tool_call_states: crate::tool_call_merge::ToolCallStates,
     pub(crate) prompt_lifecycle: crate::prompt_lifecycle::PromptLifecycle,
     pub(crate) startup_phase: alera_provider_protocol::StartupPhaseReporter,
 }
@@ -242,6 +242,7 @@ impl<T: JsonTransport> Provider for AcpProvider<T> {
         self.tracked_tool_calls.reset();
         self.usage.reset();
         self.plans.reset();
+        self.tool_call_states.reset();
         let event = ProviderEvent::new(
             self.kind(),
             self.config.provider_instance_id.clone(),
@@ -254,104 +255,7 @@ impl<T: JsonTransport> Provider for AcpProvider<T> {
         Ok(session)
     }
     async fn send_turn(&mut self, input: TurnInput) -> Result<TurnStartResult, ProviderError> {
-        input.validate()?;
-        self.ensure_open()?;
-        let session = self
-            .session
-            .clone()
-            .ok_or_else(|| ProviderError::InvalidState("start an ACP session first".into()))?;
-        if session.thread_id != input.thread_id {
-            return Err(ProviderError::InvalidState(
-                "turn threadId does not match active ACP session".into(),
-            ));
-        }
-        if session.active_turn_id.is_some() {
-            return Err(ProviderError::InvalidState(
-                "cannot start an ACP turn while another turn is active".into(),
-            ));
-        }
-        if !input.attachments.is_empty() {
-            return Err(ProviderError::Unsupported(
-                "ACP attachment forwarding is not negotiated by this adapter".into(),
-            ));
-        }
-        if input.options.keys().any(|key| key != "reasoningEffort") {
-            return Err(ProviderError::Unsupported(
-                "ACP turn options require a provider flavor mapping".into(),
-            ));
-        }
-        if input.interaction_mode != InteractionMode::Default {
-            return Err(ProviderError::Unsupported(
-                "ACP per-turn interaction mode is not negotiated by this adapter".into(),
-            ));
-        }
-        self.apply_turn_model(&session.native_thread_id, input.model.as_deref())
-            .await?;
-        if let Some(effort) = alera_provider_protocol::reasoning_effort(&input.options)? {
-            self.apply_reasoning_effort(&session.native_thread_id, effort)
-                .await?;
-        }
-        let model = self
-            .session
-            .as_ref()
-            .and_then(|active| active.model.clone());
-        let turn_id = format!("turn:{}", Uuid::new_v4());
-        let prompt_text = input.input.clone();
-        let prompt_meta = (self.config.flavor == AcpFlavor::Grok)
-            .then(|| json!({"promptId": turn_id, "requestId": turn_id}));
-        let prompt_id = self
-            .client
-            .begin_prompt_with_meta(
-                &session.native_thread_id,
-                vec![json!({"type":"text","text":prompt_text.clone()})],
-                prompt_meta.clone(),
-            )
-            .await
-            .map_err(acp_error)?;
-        let mut prompt_params = json!({
-            "sessionId": session.native_thread_id,
-            "prompt": [{"type":"text","text":prompt_text}]
-        });
-        if let Some(meta) = prompt_meta {
-            prompt_params["_meta"] = meta;
-        }
-        let mut started = ProviderEvent::new(
-            self.kind(),
-            self.config.provider_instance_id.clone(),
-            input.thread_id.clone(),
-            EventKind::TurnStarted,
-            json!({ "model": model }),
-            Some(raw(
-                "session/prompt",
-                json!({
-                    "jsonrpc":"2.0",
-                    "id":prompt_id.as_value(),
-                    "method":"session/prompt",
-                    "params":prompt_params
-                }),
-            )),
-        );
-        started.turn_id = Some(turn_id.clone());
-        started.provider_refs = Some(ProviderRefs {
-            provider_turn_id: None,
-            provider_item_id: None,
-            provider_request_id: Some(prompt_id.to_string()),
-        });
-        self.queue_event(started)?;
-        self.prompt_id = Some(prompt_id);
-        self.children.reset_turn();
-        self.plans.turn_started();
-        self.prompt_lifecycle.prompt_sent();
-        self.prompt_meta_id = (self.config.flavor == AcpFlavor::Grok).then(|| turn_id.clone());
-        if let Some(active) = self.session.as_mut() {
-            active.status = SessionStatus::Running;
-            active.active_turn_id = Some(turn_id.clone());
-        }
-        Ok(TurnStartResult {
-            thread_id: input.thread_id,
-            turn_id,
-            native_turn_id: None,
-        })
+        self.start_prompt(input).await
     }
     async fn interrupt(&mut self, input: InterruptInput) -> Result<(), ProviderError> {
         let session = self
@@ -418,6 +322,7 @@ impl<T: JsonTransport> Provider for AcpProvider<T> {
                 return Ok(Some(event));
             }
         }
+        self.merge_tool_calls(&mut incoming, &session);
         self.track_tool_calls(&mut incoming, &session);
         let provider_kind = self.kind();
         if let agent_client_protocol::AcpIncoming::Notification { params, .. } = &incoming {

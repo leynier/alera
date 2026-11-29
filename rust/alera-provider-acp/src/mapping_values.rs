@@ -1,7 +1,7 @@
 use agent_client_protocol::AcpRequestId;
 use alera_provider_protocol::{
-    CanonicalItemType, EventKind, ItemStatus, ProviderSlashCommand, ProviderSlashCommandsUpdate,
-    RequestKind, TurnStatus,
+    EventKind, ItemStatus, ProviderSlashCommand, ProviderSlashCommandsUpdate, RequestKind,
+    TurnStatus,
 };
 use serde_json::{json, Value};
 
@@ -76,24 +76,12 @@ pub(crate) fn content_text(value: Option<&Value>) -> String {
 }
 
 pub(crate) fn tool_payload(update: &Value, is_mcp: bool) -> Value {
-    let item_type = if is_mcp {
-        CanonicalItemType::McpToolCall
-    } else {
-        match update.get("kind").and_then(Value::as_str) {
-            Some("execute") | Some("command") => CanonicalItemType::CommandExecution,
-            Some("edit") | Some("delete") | Some("move") => CanonicalItemType::FileChange,
-            _ => CanonicalItemType::DynamicToolCall,
-        }
-    };
     json!({
-        "itemType": item_type,
+        "itemType": crate::tool_call_fields::item_type(update, is_mcp),
         "status": tool_status(update),
         "title": update.get("title").and_then(Value::as_str),
-        "detail": update
-            .get("content")
-            .and_then(Value::as_str)
-            .or_else(|| update.get("detail").and_then(Value::as_str)),
-        "data": update,
+        "detail": crate::tool_call_fields::detail(update),
+        "data": crate::tool_call_fields::data(update),
     })
 }
 

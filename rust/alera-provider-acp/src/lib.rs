@@ -23,8 +23,11 @@ mod respond;
 mod runtime_response;
 mod session_notice;
 mod state;
+mod tool_call_fields;
+mod tool_call_merge;
 mod tracked_tool_calls;
 mod transport;
+mod turn_start;
 mod usage;
 
 pub use agent_client_protocol;
