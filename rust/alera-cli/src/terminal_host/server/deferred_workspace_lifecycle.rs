@@ -325,6 +325,7 @@ impl ServerActor {
                                 serde_json::json!({}),
                             )
                         })?;
+                        self.require_archivable_chat(chat_id).await?;
                         let result = runtime
                             .command(
                                 chat_id,

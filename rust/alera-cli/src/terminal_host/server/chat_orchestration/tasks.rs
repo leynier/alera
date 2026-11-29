@@ -8,7 +8,9 @@ use serde_json::{json, Value};
 
 use crate::terminal_host::host_error::{HostError, HostResult};
 
+use super::authorization::OrchestrationCaller;
 use super::models::{ListInput, WaitInput, WaitUntil};
+use super::task_not_found::require_task;
 
 /// The public task result is intentionally smaller than the durable store
 /// limit. The complete transcript remains in the child chat and `read` is the
@@ -140,28 +142,25 @@ pub(crate) async fn list_tasks(store: &RuntimeStore, input: &ListInput) -> HostR
     Ok(task_page_value(&page))
 }
 
-pub(crate) async fn task_value_for(store: &RuntimeStore, task_id: &str) -> HostResult<Value> {
-    let task = store
-        .chat_orchestration_task(task_id)
-        .await
-        .map_err(|error| HostError::state(error.to_string()))?
-        .ok_or_else(|| HostError::conflict("task_not_found", "Task not found.", json!({})))?;
+pub(crate) async fn task_value_for(
+    store: &RuntimeStore,
+    caller: &OrchestrationCaller,
+    task_id: &str,
+) -> HostResult<Value> {
+    let task = require_task(store, caller, task_id).await?;
     Ok(json!({"task": task_value(&task)}))
 }
 
-pub(crate) async fn wait_for_tasks(store: &RuntimeStore, input: &WaitInput) -> HostResult<Value> {
+pub(crate) async fn wait_for_tasks(
+    store: &RuntimeStore,
+    caller: &OrchestrationCaller,
+    input: &WaitInput,
+) -> HostResult<Value> {
     let deadline = tokio::time::Instant::now() + Duration::from_secs(input.wait_seconds);
     loop {
         let mut tasks = Vec::with_capacity(input.task_ids.len());
         for task_id in &input.task_ids {
-            let task = store
-                .chat_orchestration_task(task_id)
-                .await
-                .map_err(|error| HostError::state(error.to_string()))?
-                .ok_or_else(|| {
-                    HostError::conflict("task_not_found", "Task not found.", json!({}))
-                })?;
-            tasks.push(task);
+            tasks.push(require_task(store, caller, task_id).await?);
         }
         let settled = tasks
             .iter()

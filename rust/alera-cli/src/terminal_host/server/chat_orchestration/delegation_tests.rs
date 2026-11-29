@@ -99,9 +99,12 @@ async fn new_child_in_an_existing_workspace_receives_brief_without_parent_histor
     tokio::time::timeout(TEST_DEADLINE, control.wait_turns(1))
         .await
         .unwrap();
+    // The provider reads which agent sent the brief; the transcript keeps it as sent.
     assert_eq!(
         control.turns.lock().unwrap()[0].input,
-        "Inspect only the child brief."
+        format!(
+            "[Alera: the agent in Alera chat \"{parent}\" sent this message, not the user.]\n\nInspect only the child brief."
+        )
     );
     let snapshot = harness.service.runtime.snapshot(child).await.unwrap();
     let items = snapshot["items"].as_array().unwrap();

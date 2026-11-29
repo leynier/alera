@@ -7,6 +7,7 @@ use crate::terminal_host::host_error::{HostError, HostResult};
 
 use super::authorization::{require_lineage_for_task, OrchestrationCaller};
 use super::service::ChatOrchestrationService;
+use super::task_not_found::require_task;
 use super::tasks::{task_value, task_value_for};
 
 impl ChatOrchestrationService {
@@ -18,8 +19,9 @@ impl ChatOrchestrationService {
         caller: &OrchestrationCaller,
     ) -> HostResult<Value> {
         if !acknowledge {
-            return task_value_for(&self.store, task_id).await;
+            return task_value_for(&self.store, caller, task_id).await;
         }
+        require_task(&self.store, caller, task_id).await?;
         require_lineage_for_task(caller, &self.store, task_id).await?;
         let payload = json!({"taskId": task_id, "acknowledge": true});
         if let Some(request_id) = request_id {

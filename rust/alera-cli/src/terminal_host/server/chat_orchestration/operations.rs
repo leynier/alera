@@ -3,21 +3,24 @@ use serde_json::Map;
 use serde_json::{json, Value};
 
 use crate::terminal_host::host_error::{HostError, HostResult};
-use crate::terminal_host::server::agent_chat_runtime::commands::{ChatOp, ConfigureInput};
+use crate::terminal_host::server::agent_chat_runtime::commands::{
+    CallerCtx, ChatOp, ConfigureInput,
+};
 
 use super::authorization::{enforce_mode_ceiling, require_lineage_for_chat, OrchestrationCaller};
 use super::models::{DelegateInput, WaitInput};
 use super::queries::runtime_receipt_key;
 use super::service::ChatOrchestrationService;
+use super::task_not_found::require_task;
 use super::tasks::wait_for_tasks;
 
 impl ChatOrchestrationService {
     pub(super) async fn wait(
         &self,
         input: WaitInput,
-        _caller: &OrchestrationCaller,
+        caller: &OrchestrationCaller,
     ) -> HostResult<Value> {
-        wait_for_tasks(&self.store, &input).await
+        wait_for_tasks(&self.store, caller, &input).await
     }
 
     pub(super) async fn interrupt(
@@ -53,6 +56,29 @@ impl ChatOrchestrationService {
                 caller.bound.is_none(),
             )
             .await?;
+        if let Some(bound) = caller
+            .bound
+            .as_ref()
+            .filter(|_| response["interrupted"] == true)
+        {
+            // Providers tell the agent its user interrupted it; it was not.
+            let note = format!(
+                "Note: the agent in Alera chat {} stopped your last turn, not the user.",
+                json!(bound.chat_id)
+            );
+            if let Err(error) = self
+                .runtime
+                .command(
+                    &chat_id,
+                    ChatOp::AddTurnNote { note },
+                    CallerCtx::runtime(),
+                    None,
+                )
+                .await
+            {
+                tracing::debug!(%chat_id, error = %error, "the agent stop note was not kept");
+            }
+        }
         self.record_receipt(caller, "interrupt", &request_id, payload, response.clone())
             .await?;
         Ok(response)
@@ -112,19 +138,12 @@ impl ChatOrchestrationService {
         &self,
         task_id: Option<String>,
         chat_id: Option<String>,
-        _caller: &OrchestrationCaller,
+        caller: &OrchestrationCaller,
     ) -> HostResult<Value> {
         let (chat_id, task_id) = match (chat_id, task_id) {
             (Some(chat_id), task_id) => (chat_id, task_id),
             (None, Some(task_id)) => {
-                let task = self
-                    .store
-                    .chat_orchestration_task(&task_id)
-                    .await
-                    .map_err(|error| HostError::state(error.to_string()))?
-                    .ok_or_else(|| {
-                        HostError::conflict("task_not_found", "Task not found.", json!({}))
-                    })?;
+                let task = require_task(&self.store, caller, &task_id).await?;
                 (
                     task.child_chat_id
                         .ok_or_else(|| HostError::state("Task has no child chat yet."))?,

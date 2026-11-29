@@ -1,6 +1,7 @@
 //! Follow-ups: a child that runs another turn after its task settled, on
 //! its own or because a person wrote to it, reports that work to its parent
-//! as a `followup` task. Stateless: each turn start the pump sees is checked
+//! as a `followup` task, also after the parent's Stop stopped the task.
+//! `/compact`, `/goal` and Monitor lines are no new work and open none. Stateless: each turn start the pump sees is checked
 //! against the child's latest task, and the store dedupes on the turn.
 
 use alera_core::runtime::{
@@ -9,7 +10,7 @@ use alera_core::runtime::{
 };
 use serde_json::Value;
 
-use super::continuation::followup_origin;
+use super::continuation::{followup_origin, is_control_command, turn_prompt};
 use super::service::ChatOrchestrationService;
 
 impl ChatOrchestrationService {
@@ -30,14 +31,21 @@ impl ChatOrchestrationService {
         let Some(parent) = latest.parent_chat_id.as_deref() else {
             return;
         };
-        if !matches!(
-            latest.status,
-            ChatOrchestrationTaskStatus::Completed | ChatOrchestrationTaskStatus::Failed
-        ) || !matches!(
-            latest.kind,
-            ChatOrchestrationTaskKind::Delegate | ChatOrchestrationTaskKind::Followup
-        ) || latest.notify == ChatOrchestrationNotify::Never
-            || stopped
+        // A task its parent's Stop cancelled or interrupted is followed up
+        // too: work the child resumes afterwards wakes the parent again.
+        let followed = match latest.status {
+            ChatOrchestrationTaskStatus::Completed | ChatOrchestrationTaskStatus::Failed => true,
+            ChatOrchestrationTaskStatus::Cancelled | ChatOrchestrationTaskStatus::Interrupted => {
+                stopped
+            }
+            _ => false,
+        };
+        if !followed
+            || !matches!(
+                latest.kind,
+                ChatOrchestrationTaskKind::Delegate | ChatOrchestrationTaskKind::Followup
+            )
+            || latest.notify == ChatOrchestrationNotify::Never
             || latest.child_turn_id.as_deref() == Some(turn_id)
         {
             return;
@@ -48,6 +56,12 @@ impl ChatOrchestrationService {
         let Some(origin) = followup_origin(&turn, parent) else {
             return;
         };
+        if self
+            .starts_with_control_command(child_chat_id, turn_id)
+            .await
+        {
+            return;
+        }
         let input = ChatOrchestrationFollowup {
             task_id: new_chat_orchestration_task_id(),
             followup_of: latest.task_id.clone(),
@@ -68,5 +82,14 @@ impl ChatOrchestrationService {
             // A native operation freezes the chats; the next change retries.
             Err(error) => tracing::debug!(%child_chat_id, "follow-up not opened: {error}"),
         }
+    }
+
+    /// Whether a person or the parent started the turn with `/compact` or
+    /// `/goal`, which change how the child works but give it no new work.
+    async fn starts_with_control_command(&self, child_chat_id: &str, turn_id: &str) -> bool {
+        let Ok(snapshot) = self.runtime.snapshot(child_chat_id).await else {
+            return false;
+        };
+        turn_prompt(&snapshot, turn_id).is_some_and(is_control_command)
     }
 }

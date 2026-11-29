@@ -11,6 +11,13 @@ use super::models::ListInput;
 use super::service::ChatOrchestrationService;
 use super::tasks::list_tasks;
 
+/// The answer text a question's history item keeps.
+fn answer_text(item: &Value) -> Option<&str> {
+    item["normalized"]["approvalHistory"]["answerText"]
+        .as_str()
+        .filter(|text| !text.trim().is_empty())
+}
+
 pub(super) fn runtime_receipt_key(
     scope: &str,
     verb: &str,
@@ -90,13 +97,30 @@ impl ChatOrchestrationService {
             .unwrap_or_default();
         let visible = items
             .iter()
-            .filter(|item| item["type"] == "user_message" || item["type"] == "assistant_message")
+            .filter(|item| {
+                item["type"] == "user_message"
+                    || item["type"] == "assistant_message"
+                    || answer_text(item).is_some()
+            })
             .collect::<Vec<_>>();
         let mut messages = visible
             .iter()
             .rev()
             .take(limit)
             .map(|item| {
+                if let Some(text) = answer_text(item) {
+                    // The answer a person or parent gave to the agent's question.
+                    return json!({
+                        "itemId": item["itemId"],
+                        "role": "user",
+                        "text": text,
+                        "createdAt": item["updatedAt"],
+                        "origin": {
+                            "kind": "questionAnswer",
+                            "requestIds": [item["normalized"]["approvalHistory"]["requestId"]],
+                        },
+                    });
+                }
                 json!({
                     "itemId": item["itemId"],
                     "role": if item["type"] == "user_message" { "user" } else { "assistant" },

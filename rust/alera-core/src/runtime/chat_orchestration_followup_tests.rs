@@ -137,7 +137,7 @@ async fn a_followup_hangs_under_the_original_and_runs_on_its_turn() {
 }
 
 #[tokio::test]
-async fn a_followup_needs_a_settled_parented_task_its_person_did_not_stop() {
+async fn a_followup_needs_a_settled_parented_task_and_reopens_a_stopped_one() {
     let (_dir, store) = store_with_workspace("ws").await;
     settled_task(&store, "orphan", None).await;
     assert!(matches!(
@@ -155,13 +155,16 @@ async fn a_followup_needs_a_settled_parented_task_its_person_did_not_stop() {
     .execute(store.pool())
     .await
     .unwrap();
-    assert!(matches!(
-        store
-            .create_chat_orchestration_followup(&followup("g", "stopped", "turn-y"))
-            .await
-            .unwrap(),
-        ChatOrchestrationFollowupOutcome::Refused
-    ));
+    let ChatOrchestrationFollowupOutcome::Created(reopened) = store
+        .create_chat_orchestration_followup(&followup("g", "stopped", "turn-y"))
+        .await
+        .unwrap()
+    else {
+        panic!("work resumed after the parent's Stop opens a follow-up");
+    };
+    let options = reopened.launch_options.unwrap();
+    assert!(options.get("parentStopped").is_none(), "{options}");
+    assert_eq!(options["reopenedAfterStop"], true);
 }
 
 #[tokio::test]

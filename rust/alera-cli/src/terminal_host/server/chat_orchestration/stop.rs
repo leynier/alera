@@ -4,9 +4,13 @@
 //! descendants, and the chat's pending wakes are dropped, so stopped children
 //! cannot start it again. Each task gets [CHILD_STOP_DEADLINE] to stop; one
 //! that hangs is recorded as `stopTimedOut` and the next one still stops.
+//! The chat's next turn is told which tasks the Stop stopped.
 
 use std::time::Duration;
 
+use alera_core::runtime::{
+    label_with_id, stopped_delegated_tasks_note, ChatOrchestrationTaskStatus,
+};
 use serde_json::{json, Value};
 
 use crate::terminal_host::host_error::{HostError, HostResult};
@@ -84,7 +88,7 @@ impl ChatOrchestrationService {
         }
         let mut cancelled = Vec::new();
         let mut errors = Vec::new();
-        for task_id in stop.task_ids {
+        for task_id in stop.task_ids.clone() {
             let stopped = tokio::time::timeout(
                 self.child_stop_deadline,
                 self.cancel_lineage(&task_id, caller_scope, None),
@@ -111,7 +115,42 @@ impl ChatOrchestrationService {
                 }
             }
         }
+        self.note_stopped_tasks(chat_id, &stop.task_ids).await;
         Ok(json!({"cancelledTaskIds": cancelled, "errors": errors}))
+    }
+
+    /// Tells the chat's next turn which of its delegated tasks the Stop
+    /// stopped before they finished, as they never report back.
+    async fn note_stopped_tasks(&self, chat_id: &str, task_ids: &[String]) {
+        let mut labels = Vec::new();
+        for task_id in task_ids {
+            let Ok(Some(task)) = self.store.chat_orchestration_task(task_id).await else {
+                continue;
+            };
+            if matches!(
+                task.status,
+                ChatOrchestrationTaskStatus::Completed | ChatOrchestrationTaskStatus::Failed
+            ) {
+                continue;
+            }
+            let title = task.title.as_deref().unwrap_or(&task.brief);
+            labels.push(label_with_id(Some(title), Some(task_id), "delegated task"));
+        }
+        let Some(note) = stopped_delegated_tasks_note(&labels) else {
+            return;
+        };
+        if let Err(error) = self
+            .runtime
+            .command(
+                chat_id,
+                ChatOp::AddTurnNote { note },
+                CallerCtx::runtime(),
+                None,
+            )
+            .await
+        {
+            tracing::debug!(chat_id, error = %error, "the stop note was not kept");
+        }
     }
 }
 

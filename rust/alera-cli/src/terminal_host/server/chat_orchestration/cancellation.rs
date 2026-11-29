@@ -12,7 +12,8 @@ use crate::terminal_host::server::agent_chat_runtime::commands::{CallerCtx, Chat
 use super::authorization::{require_lineage_for_task, OrchestrationCaller};
 use super::continuation::moved_head;
 use super::queries::runtime_receipt_key;
-use super::service::ChatOrchestrationService;
+use super::service::{ChatOrchestrationService, TASK_ORIGIN};
+use super::task_not_found::require_task;
 use super::tasks::{task_value, transition_status};
 
 impl ChatOrchestrationService {
@@ -30,6 +31,7 @@ impl ChatOrchestrationService {
         {
             return Ok(response);
         }
+        require_task(&self.store, caller, &task_id).await?;
         require_lineage_for_task(caller, &self.store, &task_id).await?;
         let (cancelled, errors) = self
             .cancel_lineage(
@@ -96,9 +98,51 @@ impl ChatOrchestrationService {
             if let Err(error) = self.cancel_task_input(task).await {
                 errors.push(json!({"taskId":task.task_id, "error":error.wire_message()}));
             }
+            self.drop_parent_queued_messages(task).await;
             cancelled.push(task.task_id.clone());
         }
         Ok((cancelled, errors))
+    }
+
+    /// Removes the messages the task's parent chat queued into its child, so
+    /// a cancelled task does not run the follow-ups its parent lined up.
+    async fn drop_parent_queued_messages(&self, task: &ChatOrchestrationTask) {
+        let (Some(child), Some(parent)) = (&task.child_chat_id, &task.parent_chat_id) else {
+            return;
+        };
+        let Ok(snapshot) = self.runtime.snapshot(child).await else {
+            return;
+        };
+        let queued = snapshot["queue"].as_array().into_iter().flatten();
+        // A message another task tracks is that task's to cancel.
+        let other_task = |origin: &Value| {
+            origin["taskIds"]
+                .as_array()
+                .is_some_and(|ids| !ids.is_empty() && !ids.iter().any(|id| *id == *task.task_id))
+        };
+        let from_parent = queued.filter(|entry| {
+            let origin = &entry["origin"];
+            origin["kind"] == TASK_ORIGIN
+                && origin["senderChatId"] == **parent
+                && !other_task(origin)
+        });
+        let ids: Vec<String> = from_parent
+            .filter_map(|entry| entry["clientMessageId"].as_str().map(ToOwned::to_owned))
+            .collect();
+        for client_message_id in ids {
+            if let Err(error) = self
+                .runtime
+                .command(
+                    child,
+                    ChatOp::CancelMessage { client_message_id },
+                    CallerCtx::runtime(),
+                    None,
+                )
+                .await
+            {
+                tracing::debug!(chat_id = %child, error = %error, "dropping a queued parent message failed");
+            }
+        }
     }
 
     pub(super) async fn cancel_task_input(&self, task: &ChatOrchestrationTask) -> HostResult<()> {

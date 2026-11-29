@@ -5,6 +5,7 @@
 //! host server supplies the workspace resolver and event sink when it wires
 //! this service into its request actor.
 
+mod archive_guard;
 pub(super) mod authorization;
 mod cancellation;
 mod capability_models;
@@ -20,6 +21,7 @@ mod instructions;
 mod job_lifecycle;
 mod lineage;
 mod messages;
+mod model_refusal;
 mod models;
 mod monitor;
 mod monitor_hold;
@@ -44,6 +46,7 @@ mod stop;
 mod targets;
 mod task_acknowledgement;
 mod task_next;
+mod task_not_found;
 mod tasks;
 mod titles;
 mod transfers;
@@ -97,6 +100,8 @@ mod effort_configuration_tests;
 #[cfg(test)]
 mod effort_inheritance_tests;
 #[cfg(test)]
+mod followup_rules_tests;
+#[cfg(test)]
 mod frozen_receipt_replay_tests;
 #[cfg(test)]
 pub(crate) mod mock_provider;
@@ -138,6 +143,8 @@ mod stop_tests;
 mod subagent_projection_tests;
 #[cfg(test)]
 mod task_acknowledgement_tests;
+#[cfg(test)]
+mod task_hygiene_tests;
 #[cfg(test)]
 mod task_next_tests;
 #[cfg(test)]

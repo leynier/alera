@@ -283,6 +283,7 @@ pub(crate) async fn authorize_request(
             require_run_now_caller(&caller, runtime).await?;
         }
         OrchestrationRequest::Cancel { task_id, .. } => {
+            super::task_not_found::require_task(store, &caller, task_id).await?;
             require_lineage_for_task(&caller, store, task_id).await?;
             if caller.bound.is_some() {
                 let mut tasks = store

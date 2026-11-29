@@ -6,7 +6,7 @@
 
 use anyhow::Result;
 use chrono::Utc;
-use serde_json::{json, Value};
+use serde_json::json;
 
 use super::chat_orchestration_delivery::{
     ChatOrchestrationFollowup, ChatOrchestrationFollowupOutcome,
@@ -24,12 +24,9 @@ mod tests;
 
 const UNSETTLED: &str = "('preparing', 'running', 'needs_input', 'cancel_requested')";
 
-fn parent_stopped(task: &ChatOrchestrationTask) -> bool {
-    task.launch_options
-        .as_ref()
-        .and_then(|options| options.get("parentStopped"))
-        == Some(&Value::Bool(true))
-}
+const PARENT_STOPPED_KEY: &str = "parentStopped";
+/// Launch option of a follow-up opened after the parent's Stop.
+const REOPENED_AFTER_STOP_KEY: &str = "reopenedAfterStop";
 
 impl RuntimeStore {
     /// The child chat's newest task, settled or not.
@@ -112,7 +109,6 @@ impl RuntimeStore {
         if !original.status.is_terminal()
             || original.parent_chat_id.is_none()
             || original.child_chat_id.as_deref() != Some(input.child_chat_id.as_str())
-            || parent_stopped(&original)
             || busy.is_some()
         {
             tx.commit().await?;
@@ -131,6 +127,11 @@ impl RuntimeStore {
         if let Some(options) = options.as_object_mut() {
             options.remove("waitNotify");
             options.remove(CHAIN_START_TURN_KEY);
+            // Work the child resumed after its parent's Stop wakes the
+            // parent again.
+            if options.remove(PARENT_STOPPED_KEY).is_some() {
+                options.insert(REOPENED_AFTER_STOP_KEY.into(), json!(true));
+            }
             options.insert(FOLLOWUP_OF_KEY.into(), json!(original.task_id));
         }
         let task = NewChatOrchestrationTask {

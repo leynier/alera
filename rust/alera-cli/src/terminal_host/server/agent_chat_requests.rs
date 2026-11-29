@@ -71,6 +71,10 @@ impl ServerActor {
         } else {
             None
         };
+        if request_type == "agentChat.close" {
+            self.require_archivable_chat(&required_string(payload, "chatId")?)
+                .await?;
+        }
         let delegated_stop = super::chat_orchestration::DelegatedTasksStop::for_request(
             self.chat_orchestration.as_ref(),
             request_type,
@@ -94,6 +98,14 @@ impl ServerActor {
             response
         });
         Ok(true)
+    }
+
+    /// Refuses to archive a chat that still runs delegated tasks.
+    pub(super) async fn require_archivable_chat(&self, chat_id: &str) -> HostResult<()> {
+        match &self.chat_orchestration {
+            Some(service) => service.require_no_running_delegated_tasks(chat_id).await,
+            None => Ok(()),
+        }
     }
 
     pub(super) fn spawn_agent_chat_request<F>(&self, client_id: u64, request_id: i64, task: F)

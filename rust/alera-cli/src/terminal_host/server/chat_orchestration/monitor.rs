@@ -82,6 +82,13 @@ impl ChatOrchestrationService {
                 Some(error_code.to_owned()),
             )
         };
+        let error = match to {
+            ChatOrchestrationTaskStatus::Failed => self
+                .with_model_refusal_hint(&task, Some(error.clone()))
+                .await
+                .unwrap_or(error),
+            _ => error,
+        };
         let transition = transition_status(
             from,
             to,
@@ -352,6 +359,12 @@ impl ChatOrchestrationService {
                 .and_then(|turns| turns.iter().find(|turn| turn["turnId"] == turn_id))
                 .and_then(|turn| turn["errorMessage"].as_str())
                 .map(ToOwned::to_owned);
+            let error_message = match next {
+                ChatOrchestrationTaskStatus::Failed => {
+                    self.with_model_refusal_hint(&task, error_message).await
+                }
+                _ => error_message,
+            };
             let transition = transition_status(
                 task.status,
                 next,
