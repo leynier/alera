@@ -7,7 +7,8 @@
 //! an explicit resume or send. A question the agent asked (`tool_user_input`
 //! with question texts) stays pending as `answerBy: "message"`: its answer
 //! reaches the agent as a new user message, so such questions alone never
-//! need recovery.
+//! need recovery. Sub-agents that still ran settle as failed, and the
+//! agent's next turn is told which background work the restart cut off.
 
 #[cfg(test)]
 #[path = "agent_chat_recovery_tests.rs"]
@@ -26,6 +27,7 @@ use super::agent_chat_validation::parse_header;
 use super::{format_timestamp, RuntimeStore};
 
 const USER_MESSAGE: &str = "user_message";
+const COMMAND_ITEM: &str = "command_execution";
 const QUESTION_KIND: &str = "tool_user_input";
 /// `answerBy` of a question answered by a new user message.
 pub const AGENT_CHAT_ANSWER_BY_MESSAGE: &str = "message";
@@ -75,7 +77,8 @@ impl RuntimeStore {
                  WHERE t.chatId = s.chatId AND t.status = 'running') \
              OR EXISTS (SELECT 1 FROM agentChatItems i WHERE i.chatId = s.chatId \
                  AND (json_extract(i.itemJson, '$.streaming') = 1 \
-                 OR json_extract(i.itemJson, '$.status') = 'inProgress')) \
+                 OR json_extract(i.itemJson, '$.status') = 'inProgress' \
+                 OR json_extract(i.itemJson, '$.normalized.subagent.status') = 'running')) \
              ORDER BY s.chatId",
         )
         .fetch_all(self.pool())
@@ -105,13 +108,15 @@ impl RuntimeStore {
 
         let item_rows = sqlx::query(
             "SELECT itemJson FROM agentChatItems WHERE chatId = ? \
-             AND (json_extract(itemJson, '$.streaming') = 1 OR json_extract(itemJson, '$.status') = 'inProgress') \
+             AND (json_extract(itemJson, '$.streaming') = 1 OR json_extract(itemJson, '$.status') = 'inProgress' \
+             OR json_extract(itemJson, '$.normalized.subagent.status') = 'running') \
              ORDER BY seq",
         )
         .bind(chat_id)
         .fetch_all(&mut *tx)
         .await?;
         let mut items = Vec::new();
+        let mut lost = Vec::new();
         for item_row in item_rows {
             let mut item: AgentChatItem =
                 serde_json::from_str(item_row.try_get::<&str, _>("itemJson")?)?;
@@ -119,6 +124,22 @@ impl RuntimeStore {
             item.streaming = false;
             if item.status == "inProgress" && item.item_type != USER_MESSAGE {
                 item.status = "failed".into();
+                if item.item_type == COMMAND_ITEM {
+                    lost.push(AgentChatLostWork::command(item.title.as_deref(), None));
+                }
+            }
+            // A sub-agent died with its provider process; it no longer runs.
+            if let Some(subagent) = item
+                .normalized
+                .get_mut("subagent")
+                .filter(|subagent| subagent["status"] == "running")
+            {
+                subagent["status"] = json!("failed");
+                subagent["completedAt"] = json!(now);
+                lost.push(AgentChatLostWork::subagent(
+                    subagent["description"].as_str().or(item.title.as_deref()),
+                    subagent["taskId"].as_str(),
+                ));
             }
             if item != before {
                 item.updated_at = now.clone();
@@ -203,15 +224,26 @@ impl RuntimeStore {
             "expiredRequestIds": expired,
         });
         snapshot.recovery = Some(recovery.clone());
+        if let Some(note) = lost_background_work_note(AgentChatLostWorkCause::RuntimeRestart, &lost)
+        {
+            push_turn_note(&mut snapshot.extra, note);
+        }
         snapshot.cursor = row.cursor + 1;
         snapshot.items.clear();
 
+        let mut extra = serde_json::Map::new();
+        if let Some(notes) = snapshot.extra.get(AGENT_CHAT_TURN_NOTES_KEY) {
+            if stored.extra.get(AGENT_CHAT_TURN_NOTES_KEY) != Some(notes) {
+                extra.insert(AGENT_CHAT_TURN_NOTES_KEY.into(), notes.clone());
+            }
+        }
         let delta = AgentChatDelta {
             items: (!items.is_empty()).then_some(items),
             requests: requests_changed.then(|| snapshot.pending_requests.clone()),
             session: (snapshot.session != stored.session).then(|| snapshot.session.clone()),
             turns: (!turns.is_empty()).then_some(turns),
             recovery: Some(Some(recovery)),
+            extra,
             ..AgentChatDelta::default()
         };
         let event = commit_in(&mut tx, &row, snapshot, delta, None).await?;

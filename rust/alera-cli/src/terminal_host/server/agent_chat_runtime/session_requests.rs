@@ -151,6 +151,7 @@ impl ChatSession {
         super::session_stop::within(deadline, provider.respond(native)).await?;
         self.events_armed = true;
         self.record_request_history(&row, "resolved", Some(&response), Some(&ctx.actor));
+        self.record_answer_text(&row, &response);
         self.header.pending_requests.remove(index);
         self.open_requests
             .retain(|request| request.request_id != runtime_request_id);

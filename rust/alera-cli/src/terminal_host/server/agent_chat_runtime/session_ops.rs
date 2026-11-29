@@ -300,6 +300,7 @@ impl ChatSession {
             ChatOp::MergeBackSource => self.merge_back_source().await,
             ChatOp::ReceiveMergeBack(input) => self.receive_merge_back(input).await,
             ChatOp::RecordTransfer(transfer) => self.receive_transfer(transfer).await,
+            ChatOp::AddTurnNote { note } => self.receive_turn_note(note).await,
             ChatOp::Respond {
                 runtime_request_id,
                 response,

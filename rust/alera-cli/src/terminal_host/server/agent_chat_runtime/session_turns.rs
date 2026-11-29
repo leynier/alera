@@ -13,6 +13,7 @@ use super::session::{ChatSession, DeferredTurn, FLUSH_TEXT_BYTES};
 use super::session_turn_admission::{
     is_bare_compact, provider_attachments, NOTHING_TO_COMPACT_MESSAGE,
 };
+use super::session_turn_notes::with_sender_line;
 use super::wire::{ChatItem, ChatTurn, STREAM_TEXT};
 
 #[cfg(test)]
@@ -156,9 +157,10 @@ impl ChatSession {
                 .insert("segmentCount".into(), Value::from(segment_count as u64));
         }
         let segmented = segment_count > 1;
+        let sent = with_sender_line(input.origin.as_ref(), &input.text);
         let (text, handed_off) = self
             .turn_text(
-                &input.text,
+                &sent,
                 !input.attachments.is_empty(),
                 &item_id,
                 &turn.turn_id,
@@ -233,6 +235,11 @@ impl ChatSession {
         let text = match self.take_merge_back_context(turn_id).await {
             Some(merged) => format!("{merged}{text}"),
             None => text.to_string(),
+        };
+        // So do notes about work that ended without telling the agent.
+        let text = match self.take_turn_notes() {
+            Some(notes) => format!("{notes}{text}"),
+            None => text,
         };
         if !self.handoff_pending {
             return Ok((text, false));

@@ -239,3 +239,44 @@ async fn restart_recovery_keeps_questions_answerable_by_message() {
     // A kept question alone never needs recovery again.
     assert!(store.recover_agent_chats().await.unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn restart_recovery_settles_running_subagents_and_notes_them_for_the_next_turn() {
+    let (_dir, store) = store_with_workspace("ws").await;
+    let chat_id = create_chat(&store, "ws", "tab").await;
+    let (cursor, mut next) = next_snapshot(&store, &chat_id).await;
+    next["session"] = session("ready");
+    next["turns"] = json!([{"turnId": "t1", "status": "completed"}]);
+    let mut call = item("call-1", "dynamic_tool_call", "");
+    call["turnId"] = json!("t1");
+    call["status"] = json!("completed");
+    call["normalized"]["subagent"] =
+        json!({"status": "running", "taskId": "agent-1", "description": "Review the parser"});
+    let delta = json!({"session": next["session"], "turns": next["turns"], "items": [call]});
+    store
+        .commit_agent_chat(&chat_id, cursor, &next, &delta, None)
+        .await
+        .unwrap();
+
+    store.recover_agent_chats().await.unwrap();
+    let chat = store.agent_chat(&chat_id).await.unwrap().unwrap();
+    let call = chat.snapshot["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["itemId"] == "call-1")
+        .unwrap()
+        .clone();
+    assert_eq!(call["normalized"]["subagent"]["status"], "failed");
+    let notes = &chat.snapshot[AGENT_CHAT_TURN_NOTES_KEY];
+    assert_eq!(notes.as_array().map(Vec::len), Some(1));
+    let note = notes[0].as_str().unwrap();
+    assert!(
+        note.starts_with("Note: the Alera runtime restarted"),
+        "{note}"
+    );
+    assert!(
+        note.contains("- subagent: Review the parser (id agent-1)"),
+        "{note}"
+    );
+}

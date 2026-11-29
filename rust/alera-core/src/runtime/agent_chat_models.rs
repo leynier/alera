@@ -10,6 +10,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use thiserror::Error;
 
+#[path = "agent_chat_turn_notes.rs"]
+mod turn_notes;
+pub use turn_notes::*;
+
 /// Tab kind whose payload is `{chatId, provider, providerInstanceId, model?}`.
 pub const AGENT_CHAT_TAB_KIND: &str = "agentChat";
 /// Snapshot window, history page, and event page budget.

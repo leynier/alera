@@ -339,8 +339,10 @@ impl ChatSession {
         let Some(mut provider) = self.provider.take() else {
             return;
         };
+        let lost = self.lost_work_of_process().await;
         self.end_subagents_of_process("failed").await;
         self.awaited_tasks.clear();
+        self.note_lost_work(&lost);
         let _ = tokio::time::timeout(CLOSE_TIMEOUT, provider.close()).await;
         self.revoke_launch_credentials("providerExited").await;
         self.live_caps = None;

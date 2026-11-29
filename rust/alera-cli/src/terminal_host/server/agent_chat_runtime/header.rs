@@ -180,6 +180,21 @@ pub(crate) fn header_delta(old: &Header, new: &Header) -> Map<String, Value> {
                 .unwrap_or(Value::Null),
         );
     }
+    if old
+        .extra
+        .get(alera_core::runtime::AGENT_CHAT_TURN_NOTES_KEY)
+        != new
+            .extra
+            .get(alera_core::runtime::AGENT_CHAT_TURN_NOTES_KEY)
+    {
+        delta.insert(
+            alera_core::runtime::AGENT_CHAT_TURN_NOTES_KEY.into(),
+            new.extra
+                .get(alera_core::runtime::AGENT_CHAT_TURN_NOTES_KEY)
+                .cloned()
+                .unwrap_or(Value::Null),
+        );
+    }
     if old.extra.get("contextTransfers") != new.extra.get("contextTransfers") {
         delta.insert(
             "contextTransfers".into(),

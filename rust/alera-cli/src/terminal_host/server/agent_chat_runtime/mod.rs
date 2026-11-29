@@ -67,6 +67,7 @@ mod session_subagents;
 mod session_titles;
 pub(crate) mod session_transfers;
 mod session_turn_admission;
+mod session_turn_notes;
 mod session_turns;
 mod session_workflows;
 pub(crate) mod tab_directory;

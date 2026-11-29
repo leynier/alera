@@ -29,6 +29,13 @@ fn bounded_label(text: &str) -> String {
     text.chars().take(HISTORY_LABEL_MAX_CHARS).collect()
 }
 
+/// The most of an answer's text its history item keeps.
+const HISTORY_ANSWER_MAX_CHARS: usize = 8 * 1024;
+
+fn bounded_answer(text: &str) -> String {
+    text.chars().take(HISTORY_ANSWER_MAX_CHARS).collect()
+}
+
 fn request_projection(
     request: &ChatRequest,
     status: &str,
@@ -219,6 +226,31 @@ impl ChatSession {
         self.pending.item(&item.item_id);
         self.items.insert(item.item_id.clone(), item);
         self.has_items = true;
+    }
+
+    /// Keeps the text of a question's answer on its history item, so a
+    /// thread read shows what the agent was told (`chatOrchestration.read`).
+    pub(super) fn record_answer_text(&mut self, request: &ChatRequest, response: &Value) {
+        let Some(answers) = response
+            .get("answers")
+            .and_then(Value::as_object)
+            .filter(|answers| response["type"] == "userInput" && !answers.is_empty())
+        else {
+            return;
+        };
+        let Ok(text) = super::request_answers::message_answer_text(&request.questions, answers)
+        else {
+            return;
+        };
+        let item_id = format!("approvalHistory:{}", request.request_id);
+        if let Some(history) = self
+            .items
+            .get_mut(&item_id)
+            .and_then(|item| item.normalized.get_mut("approvalHistory"))
+        {
+            history["answerText"] = json!(bounded_answer(&text));
+            self.pending.item(&item_id);
+        }
     }
 
     pub(super) async fn approval_history(
