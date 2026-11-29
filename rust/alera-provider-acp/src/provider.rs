@@ -391,8 +391,13 @@ impl<T: JsonTransport> Provider for AcpProvider<T> {
         }
         let incoming = self.client.next_incoming().await.map_err(acp_error)?;
         let Some(mut incoming) = incoming else {
+            // The runtime ends the turn's open items and requests on exit.
             self.closed = true;
+            self.pending_requests.clear();
+            self.tracked_tool_calls.reset();
+            self.children.clear();
             self.prompt_id = None;
+            self.prompt_meta_id = None;
             if let Some(session) = self.session.as_mut() {
                 session.active_turn_id = None;
                 session.status = SessionStatus::Error;
