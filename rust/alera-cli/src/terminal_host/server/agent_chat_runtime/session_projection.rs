@@ -191,13 +191,17 @@ impl ChatSession {
                     .as_str()
                     .map(str::to_string)
                     .unwrap_or_else(|| event.kind.as_str().to_string());
-                let sign_in = (event.kind == EventKind::RuntimeWarning
+                let server = (event.kind == EventKind::RuntimeWarning
                     && super::session_mcp_sign_in::signs_in_mcp_servers(&self.header.provider))
                 .then(|| alera_provider_protocol::mcp_sign_in_server(&event.payload))
                 .flatten()
-                .map(super::session_mcp_sign_in::notice_data);
+                .map(str::to_owned);
+                let sign_in = server
+                    .as_deref()
+                    .map(super::session_mcp_sign_in::notice_data);
                 let data = with_notice_level(sign_in, &event.payload);
-                self.add_notice("notice", &message, data.as_ref());
+                let item_id = self.add_notice("notice", &message, data.as_ref());
+                self.track_mcp_sign_in_notice(server, item_id);
             }
             EventKind::McpOauthCompleted => self.apply_mcp_sign_in_completed(&event.payload).await,
             _ => {}
@@ -451,13 +455,15 @@ impl ChatSession {
         Ok(())
     }
 
-    fn add_notice(&mut self, item_type: &str, message: &str, detail: Option<&Value>) {
+    fn add_notice(&mut self, item_type: &str, message: &str, detail: Option<&Value>) -> String {
         let mut item = ChatItem::new(new_id("item"), item_type, &now(), self.generation);
         item.turn_id = self.header.session.active_turn_id.clone();
         item.status = "completed".into();
         item.title = Some(message.chars().take(2000).collect());
         item.data = bounded_data(detail);
+        let item_id = item.item_id.clone();
         self.insert_item(item);
+        item_id
     }
 
     fn record_projection_error(&mut self, error: &str) {

@@ -315,6 +315,10 @@ impl ChatSession {
             }
             ChatOp::Feedback { reason } => self.upload_feedback(reason).await,
             ChatOp::McpSignIn { server } => self.start_mcp_sign_in(server).await,
+            ChatOp::McpSignInComplete {
+                server,
+                callback_url,
+            } => self.complete_mcp_sign_in(server, callback_url.0).await,
             ChatOp::Configure(input) => self.configure(input).await,
             ChatOp::Rename { title } => self.rename(title).await,
             ChatOp::RenameByAgent { title } => self.rename_by_agent(title).await,

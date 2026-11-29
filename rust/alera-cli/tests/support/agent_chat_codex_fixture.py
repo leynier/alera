@@ -126,6 +126,12 @@ try:
                                  "itemId": "fixture-command", "command": "printf fixture",
                                  "reason": "Fixture approval boundary"}})
             else:
+                if text == "mcp":
+                    notice("mcpServer/startupStatus/updated", {
+                        "threadId": thread, "name": "docs", "status": "failed",
+                        "failureReason": "reauthenticationRequired",
+                        "error": "docs needs a sign-in.",
+                    })
                 complete(thread, turn, item)
         elif method == "thread/goal/get":
             emit({"id": request_id, "result": {"goal": goal}})

@@ -80,6 +80,7 @@ pub(super) const MOBILE_HELLO_CAPABILITIES: &[&str] = &[
     "agentChatApprovalRedirectV1",
     "agentChatFeedbackV1",
     "agentChatMcpSignInV1",
+    "agentChatMcpSignInCompleteV1",
     "agentChatSubagentThreadsV1",
     "agentChatMergeBackV1",
     "agentChatGoalV1",
@@ -206,6 +207,7 @@ pub(super) fn mobile_request_allowed(request_type: &str) -> bool {
             | "agentChat.forceStop"
             | "agentChat.feedback"
             | "agentChat.mcpSignIn"
+            | super::agent_chat_provider_requests::MCP_SIGN_IN_COMPLETE_VERB
             | "agentChat.respond"
             | "agentChat.configure"
             | "agentChat.rename"
@@ -445,30 +447,6 @@ pub(super) fn mobile_request_allowed(request_type: &str) -> bool {
             | "setOutputPaused"
             | "detach"
             | "terminate"
-            | "automation.create"
-            | "automation.patch"
-            | "automation.previewSchedule"
-            | "automation.readiness"
-            | "automation.takeOver"
-            | "automation.list"
-            | "automation.show"
-            | "automation.upsert"
-            | "automation.approve"
-            | "automation.pause"
-            | "automation.unbind"
-            | "automation.resume"
-            | "automation.trash"
-            | "automation.restore"
-            | "automation.purge"
-            | "automation.runNow"
-            | "automation.runs"
-            | "automation.runShow"
-            | "automation.context"
-            | "automation.heartbeat"
-            | "automation.wait"
-            | "automation.extend"
-            | "automation.complete"
-            | "automation.cancel"
             | "inbox.summary"
             | "inbox.threads"
             | "inbox.thread"
@@ -478,11 +456,15 @@ pub(super) fn mobile_request_allowed(request_type: &str) -> bool {
             | "inbox.markRead"
             | "inbox.purge"
     ) || MOBILE_RUN_VERBS.contains(&request_type)
+        || MOBILE_AUTOMATION_VERBS.contains(&request_type)
 }
 
 #[path = "mobile_gateway_run_verbs.rs"]
 mod run_verbs;
 pub(super) use run_verbs::MOBILE_RUN_VERBS;
+#[path = "mobile_gateway_automation_verbs.rs"]
+mod automation_verbs;
+use automation_verbs::MOBILE_AUTOMATION_VERBS;
 
 #[cfg(test)]
 #[path = "mobile_gateway_surface_tests.rs"]

@@ -51,6 +51,10 @@ pub(super) struct Recorded {
     pub(super) mcp_sign_ins: Mutex<Vec<String>>,
     /// What the next MCP sign-in answers; `None` signs in without a page.
     pub(super) mcp_sign_in_url: Mutex<Option<String>>,
+    /// `(server, callback)` of each pasted sign-in address.
+    pub(super) mcp_sign_in_callbacks: Mutex<Vec<(String, String)>>,
+    /// What the next pasted address finishes with; `None` signs in.
+    pub(super) mcp_sign_in_failure: Mutex<Option<McpSignInFailure>>,
     /// `(provider, cwd, refresh)` of each skill discovery.
     pub(super) skill_discoveries: Mutex<Vec<(String, Option<PathBuf>, bool)>>,
 }
@@ -248,6 +252,23 @@ impl Provider for RecordingProvider {
         Ok(McpSignInStart {
             authorization_url: self.recorded.mcp_sign_in_url.lock().unwrap().clone(),
         })
+    }
+    async fn complete_mcp_sign_in(
+        &mut self,
+        server: &str,
+        callback_url: &str,
+    ) -> Result<McpSignInFinish, ProviderError> {
+        self.recorded
+            .mcp_sign_in_callbacks
+            .lock()
+            .unwrap()
+            .push((server.into(), callback_url.into()));
+        Ok(
+            match self.recorded.mcp_sign_in_failure.lock().unwrap().take() {
+                Some(failure) => McpSignInFinish::Failed(failure),
+                None => McpSignInFinish::SignedIn,
+            },
+        )
     }
     async fn interrupt(&mut self, input: InterruptInput) -> Result<(), ProviderError> {
         if self.recorded.hang_interrupt.load(Ordering::SeqCst) {

@@ -27,6 +27,7 @@ pub(crate) const AGENT_CHAT_EXPERIENCE_CAPABILITIES: &[&str] = &[
     "agentChatApprovalRedirectV1",
     "agentChatFeedbackV1",
     "agentChatMcpSignInV1",
+    "agentChatMcpSignInCompleteV1",
     "agentChatSubagentThreadsV1",
     "agentChatMergeBackV1",
     "agentChatGoalV1",

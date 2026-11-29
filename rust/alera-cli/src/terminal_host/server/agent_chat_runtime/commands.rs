@@ -256,6 +256,12 @@ pub(crate) enum ChatOp {
     McpSignIn {
         server: String,
     },
+    /// Finish a pending sign-in with the address the browser landed on after
+    /// approval (`agentChat.mcpSignIn.complete`).
+    McpSignInComplete {
+        server: String,
+        callback_url: PastedCallback,
+    },
     Configure(ConfigureInput),
     Rename {
         title: String,
@@ -387,4 +393,16 @@ pub(crate) fn decline_request_ids(payload: &Value) -> HostResult<Option<Vec<Stri
 
 pub(crate) fn required_string(payload: &Value, key: &str) -> HostResult<String> {
     optional_string(payload, key)?.ok_or_else(|| HostError::format(format!("{key} is required")))
+}
+
+/// A pasted OAuth callback address. It carries a one-time code, so it is
+/// never printed.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(transparent)]
+pub(crate) struct PastedCallback(pub(crate) String);
+
+impl std::fmt::Debug for PastedCallback {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("PastedCallback(..)")
+    }
 }

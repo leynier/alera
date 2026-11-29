@@ -197,6 +197,13 @@ impl Provider for InstructedProvider {
     ) -> Result<alera_provider_protocol::McpSignInStart, ProviderError> {
         self.inner.start_mcp_sign_in(server).await
     }
+    async fn complete_mcp_sign_in(
+        &mut self,
+        server: &str,
+        callback_url: &str,
+    ) -> Result<alera_provider_protocol::McpSignInFinish, ProviderError> {
+        self.inner.complete_mcp_sign_in(server, callback_url).await
+    }
     async fn rename_session(&mut self, title: &str) -> Result<(), ProviderError> {
         self.inner.rename_session(title).await
     }

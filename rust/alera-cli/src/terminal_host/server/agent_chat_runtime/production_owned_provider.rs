@@ -2,11 +2,11 @@
 
 use alera_agent_http::{HttpClientConfig, ReqwestTransport};
 use alera_provider_protocol::{
-    FeedbackUploadInput, FeedbackUploadResult, InterruptInput, McpSignInStart, NativeForkInput,
-    NativeForkResult, NativeHistoryCapabilities, NativeRewindFilesInput, NativeRewindFilesResult,
-    NativeRollbackInput, NativeRollbackResult, Provider, ProviderCapabilities, ProviderError,
-    ProviderEvent, ProviderKind, ProviderSession, ReasoningEffortCapabilities, RuntimeResponse,
-    SessionStartInput, TurnInput, TurnStartResult,
+    FeedbackUploadInput, FeedbackUploadResult, InterruptInput, McpSignInFinish, McpSignInStart,
+    NativeForkInput, NativeForkResult, NativeHistoryCapabilities, NativeRewindFilesInput,
+    NativeRewindFilesResult, NativeRollbackInput, NativeRollbackResult, Provider,
+    ProviderCapabilities, ProviderError, ProviderEvent, ProviderKind, ProviderSession,
+    ReasoningEffortCapabilities, RuntimeResponse, SessionStartInput, TurnInput, TurnStartResult,
 };
 use async_trait::async_trait;
 
@@ -157,6 +157,15 @@ impl Provider for OwnedProvider {
     }
     async fn start_mcp_sign_in(&mut self, server: &str) -> Result<McpSignInStart, ProviderError> {
         self.provider.start_mcp_sign_in(server).await
+    }
+    async fn complete_mcp_sign_in(
+        &mut self,
+        server: &str,
+        callback_url: &str,
+    ) -> Result<McpSignInFinish, ProviderError> {
+        self.provider
+            .complete_mcp_sign_in(server, callback_url)
+            .await
     }
     async fn interrupt(&mut self, input: InterruptInput) -> Result<(), ProviderError> {
         self.provider.interrupt(input).await

@@ -1,0 +1,28 @@
+//! The automation verbs a phone may send through the mobile gateway.
+
+pub(in crate::terminal_host::server) const MOBILE_AUTOMATION_VERBS: &[&str] = &[
+    "automation.create",
+    "automation.patch",
+    "automation.previewSchedule",
+    "automation.readiness",
+    "automation.takeOver",
+    "automation.list",
+    "automation.show",
+    "automation.upsert",
+    "automation.approve",
+    "automation.pause",
+    "automation.unbind",
+    "automation.resume",
+    "automation.trash",
+    "automation.restore",
+    "automation.purge",
+    "automation.runNow",
+    "automation.runs",
+    "automation.runShow",
+    "automation.context",
+    "automation.heartbeat",
+    "automation.wait",
+    "automation.extend",
+    "automation.complete",
+    "automation.cancel",
+];

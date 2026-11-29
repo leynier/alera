@@ -100,6 +100,7 @@ pub(crate) struct ChatSession {
     /// Polled for events only while armed; an adapter with nothing to report
     /// answers `None`, and is re-armed by the next send, answer or interrupt.
     pub(super) events_armed: bool,
+    pub(super) mcp_sign_in_notices: super::session_mcp_sign_in::McpSignInNotices,
     pub(super) startup: Option<oneshot::Receiver<StartupResult>>,
     /// The task owns hook preparation and the provider while it starts. It is
     /// cancelled and joined before launch credentials are revoked, so a late
@@ -244,6 +245,7 @@ impl ChatSession {
             provider_skills: None,
             process_epoch: super::ids::process_epoch(),
             events_armed: false,
+            mcp_sign_in_notices: Default::default(),
             startup: None,
             startup_task: None,
             startup_resume: false,
