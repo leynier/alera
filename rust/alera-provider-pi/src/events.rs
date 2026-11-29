@@ -37,7 +37,15 @@ pub(crate) fn map_message<T: JsonTransport>(
             }
             Ok(Some(unknown(provider, message, &event_type)))
         }
-        "tool_execution_start" => Ok(Some(tool_event(provider, message, EventKind::ItemStarted)?)),
+        "tool_execution_start" => {
+            if let (Some(id), Some(args)) = (
+                message.get("toolCallId").and_then(Value::as_str),
+                message.get("args"),
+            ) {
+                provider.tool_args.insert(id.to_owned(), args.clone());
+            }
+            Ok(Some(tool_event(provider, message, EventKind::ItemStarted)?))
+        }
         "tool_execution_update" => Ok(Some(tool_event(provider, message, EventKind::ItemUpdated)?)),
         "tool_execution_end" => Ok(Some(tool_event(
             provider,

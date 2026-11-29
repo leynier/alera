@@ -31,6 +31,8 @@ impl<T> PiProvider<T> {
             compact_pending: false,
             compaction_cancelled: false,
             startup_phase: Default::default(),
+            tool_args: std::collections::HashMap::new(),
+            follow_ups: Default::default(),
         }
     }
 

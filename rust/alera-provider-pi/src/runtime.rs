@@ -252,6 +252,8 @@ impl<T: JsonTransport> PiProvider<T> {
         }
         self.interrupt_requested = false;
         self.assistant_failure = None;
+        self.tool_args.clear();
+        self.follow_ups.clear();
     }
 
     pub(crate) async fn expire_ui_requests(

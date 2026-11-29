@@ -5,6 +5,7 @@
 //! injected transport.
 
 mod api;
+mod ask_user;
 mod attachments;
 mod commands;
 mod config;

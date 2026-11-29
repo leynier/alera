@@ -48,10 +48,21 @@ pub(crate) fn map_extension_request<T: JsonTransport>(
     } else {
         RequestKind::ToolUserInput
     };
-    let questions = if request_kind == RequestKind::ToolUserInput {
-        vec![question(&native_id, method, &message)]
-    } else {
-        Vec::new()
+    let structured = (method == "select")
+        .then(|| {
+            crate::ask_user::single_select_question(
+                &native_id.to_string(),
+                &message,
+                provider.tool_args.values(),
+            )
+        })
+        .flatten();
+    let (questions, custom_answer_route) = match structured {
+        Some((question, route)) => (vec![question], Some(route)),
+        None if request_kind == RequestKind::ToolUserInput => {
+            (vec![question(&native_id, method, &message)], None)
+        }
+        None => (Vec::new(), None),
     };
     let thread_id = provider
         .session()
@@ -91,6 +102,7 @@ pub(crate) fn map_extension_request<T: JsonTransport>(
                         )
                     }
                 }),
+            custom_answer_route,
         },
     )?;
     let payload = if request_kind == RequestKind::ToolUserInput {
@@ -155,13 +167,16 @@ fn question(native_id: &RequestId, method: &str, message: &Value) -> UserInputQu
         .get("title")
         .and_then(Value::as_str)
         .filter(|value| !value.trim().is_empty())
-        .unwrap_or(method);
+        .unwrap_or("Question");
     // Extensions may send a blank placeholder, which is not a valid question.
-    let question_text = ["message", "placeholder"]
+    let detail = ["message", "placeholder"]
         .into_iter()
         .filter_map(|key| message.get(key).and_then(Value::as_str))
-        .find(|text| !text.trim().is_empty())
-        .unwrap_or(title);
+        .find(|text| !text.trim().is_empty());
+    // Select and editor dialogs carry only a title; it shows once, as the
+    // question.
+    let header = if detail.is_some() { title } else { "Question" };
+    let question_text = detail.unwrap_or(title);
     let options = if method == "select" {
         message
             .get("options")
@@ -188,7 +203,7 @@ fn question(native_id: &RequestId, method: &str, message: &Value) -> UserInputQu
     };
     UserInputQuestion {
         id: native_id.to_string(),
-        header: title.into(),
+        header: header.into(),
         question: question_text.into(),
         options,
         allow_custom_answer: Some(method != "select"),

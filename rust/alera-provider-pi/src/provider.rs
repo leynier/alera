@@ -27,6 +27,8 @@ pub(crate) struct PendingUiRequest {
     pub method: String,
     pub request: alera_provider_protocol::RuntimeRequest,
     pub expires_at: Option<std::time::Instant>,
+    /// How a custom answer reaches an ask_user_question select.
+    pub custom_answer_route: Option<crate::ask_user::CustomAnswerRoute>,
 }
 
 /// Pi's RPC adapter. The generic transport makes the provider deterministic in
@@ -57,6 +59,9 @@ pub struct PiProvider<T> {
     pub(crate) compact_pending: bool,
     pub(crate) compaction_cancelled: bool,
     pub(crate) startup_phase: alera_provider_protocol::StartupPhaseReporter,
+    /// The arguments of the turn's tool calls, by call id.
+    pub(crate) tool_args: HashMap<String, Value>,
+    pub(crate) follow_ups: crate::ask_user::FollowUps,
 }
 
 impl PiProvider<JsonLineProcess> {
@@ -355,7 +360,8 @@ impl<T: JsonTransport> Provider for PiProvider<T> {
                         "Pi user input response does not match an approval request".into(),
                     ));
                 }
-                user_input_payload(&answers, &pending.request.questions)?
+                let payload = user_input_payload(&answers, &pending.request.questions)?;
+                self.route_custom_answer(&pending, payload)
             }
             RuntimeResponse::Elicitation { .. } | RuntimeResponse::Native { .. } => {
                 return Err(ProviderError::Unsupported(
@@ -453,6 +459,9 @@ impl<T: JsonTransport> Provider for PiProvider<T> {
                 continue;
             }
             self.observe_compaction(&message);
+            if self.answer_follow_up(&message).await? {
+                continue;
+            }
             let event = events::map_message(self, message)?;
             if let Some(event) = event {
                 event.validate()?;
