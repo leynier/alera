@@ -1,10 +1,8 @@
-import 'package:alera/src/features/workbench/application/workspace_details_toggle_signal.dart';
-
 import 'dart:async';
 
+import 'package:alera/src/features/workbench/application/workspace_details_toggle_signal.dart';
 import 'package:alera/src/features/app_menu/presentation/app_menu_actions.dart';
 import 'package:alera/src/features/activity/application/activity_navigation.dart';
-
 import 'package:alera/src/app/providers.dart';
 import 'package:alera/src/design_system/feedback/alera_toast.dart';
 import 'package:alera/src/design_system/layout/alera_confirm_dialog.dart';

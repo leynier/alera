@@ -264,7 +264,7 @@ enum AgentChatUsagePace {
   on('On pace'),
   under('Under pace');
 
-  const AgentChatUsagePace(this.label);
+  AgentChatUsagePace(this.label);
 
   final String label;
 }

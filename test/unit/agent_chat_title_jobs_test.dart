@@ -14,10 +14,7 @@ AgentChatChange _change({
   'chatId': chatId,
   'workspaceId': 'ws-1',
   'cursor': 1,
-  'delta': <String, Object?>{
-    'title': ?title,
-    if (generation != null) 'titleGeneration': generation,
-  },
+  'delta': <String, Object?>{'title': ?title, 'titleGeneration': ?generation},
 });
 
 const Map<String, Object?> _running = <String, Object?>{
