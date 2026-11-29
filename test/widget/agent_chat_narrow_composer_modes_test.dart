@@ -19,6 +19,8 @@ AgentChatComposerSettings _settings({
   String? model,
   AgentChatRuntimeMode runtimeMode = AgentChatRuntimeMode.approvalRequired,
   AgentChatInteractionMode interactionMode = AgentChatInteractionMode.standard,
+  Map<AgentChatRuntimeMode, String> runtimeModeLimits =
+      const <AgentChatRuntimeMode, String>{},
 }) => AgentChatComposerSettings(
   provider: 'codex',
   providerInstanceId: 'codex',
@@ -29,20 +31,22 @@ AgentChatComposerSettings _settings({
     interactionMode: interactionMode,
     capabilities: const AgentChatCapabilities(plan: true),
   ),
-  providers: const <AgentChatProviderInstance>[
+  providers: <AgentChatProviderInstance>[
     AgentChatProviderInstance(
       id: 'codex',
       provider: 'codex',
       label: 'Codex',
-      runtimeModes: <AgentChatRuntimeMode>[
+      runtimeModes: const <AgentChatRuntimeMode>[
         AgentChatRuntimeMode.approvalRequired,
+        AgentChatRuntimeMode.auto,
         AgentChatRuntimeMode.fullAccess,
       ],
-      interactionModes: <AgentChatInteractionMode>[
+      runtimeModeLimits: runtimeModeLimits,
+      interactionModes: const <AgentChatInteractionMode>[
         AgentChatInteractionMode.standard,
         AgentChatInteractionMode.plan,
       ],
-      models: <AgentChatModelOption>[
+      models: const <AgentChatModelOption>[
         AgentChatModelOption(id: 'gpt-6-sol', label: 'GPT-6-Sol'),
       ],
     ),
@@ -228,5 +232,30 @@ void main() {
     );
     expect(_chipLabel(tester), 'gpt-6-sol-extended-context-preview');
     _expectVisible(tester, <Finder>[_picker, _more, _fullAccess]);
+  });
+
+  testWidgets('a mode the workspace rules out shows why and cannot be picked', (
+    tester,
+  ) async {
+    final configured = await _pump(
+      tester,
+      _settings(
+        runtimeModeLimits: const <AgentChatRuntimeMode, String>{
+          AgentChatRuntimeMode.auto: 'project-settings',
+        },
+      ),
+    );
+    await tester.tap(_more);
+    await tester.pumpAndSettle();
+    expect(
+      find.text(agentChatRuntimeModeLimitDescription('project-settings')),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.text(agentChatRuntimeModeLabel(.auto)),
+      warnIfMissed: false,
+    );
+    await tester.pumpAndSettle();
+    expect(configured, isEmpty);
   });
 }
