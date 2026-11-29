@@ -3,10 +3,11 @@ import 'package:alera/src/design_system/icons/alera_icons.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// A masked secret the agent asked for with `request_secret`
-/// (`agentChatSecretRequestsV1`). The value goes to the host's secret
+/// A secret the agent asked for with `request_secret`
+/// (`agentChatSecretRequestsV1`): one masked value, or up to 8 named values
+/// (`fields`), each masked or plain. The values go to the host's secret
 /// broker through `agentChat.secret.provide` and never into the chat; the
-/// field is cleared once the card leaves, and nothing keeps a draft of it.
+/// fields are cleared once the card leaves, and nothing keeps a draft.
 class AgentChatSecretCard extends StatefulWidget {
   const AgentChatSecretCard({
     super.key,
@@ -14,6 +15,7 @@ class AgentChatSecretCard extends StatefulWidget {
     required this.responding,
     required this.enabled,
     required this.onProvide,
+    this.onOpenUrl,
     this.takeFocus = false,
   });
 
@@ -21,60 +23,147 @@ class AgentChatSecretCard extends StatefulWidget {
   final bool responding;
   final bool enabled;
 
-  /// Saves the value, or declines with null.
-  final ValueChanged<String?> onProvide;
+  /// Saves the values, or declines with a response that has none.
+  final ValueChanged<AgentChatSecretResponse> onProvide;
+
+  /// Opens the card's sign-in or setup page.
+  final ValueChanged<String>? onOpenUrl;
   final bool takeFocus;
 
   @override
   State<AgentChatSecretCard> createState() => _AgentChatSecretCardState();
 }
 
+/// One field of the card: the single `value`, or a named one.
+class const _Field({
+  required final String? name,
+  required final String label,
+  required final String? placeholder,
+  required final bool masked,
+});
+
 class _AgentChatSecretCardState extends State<AgentChatSecretCard> {
-  final TextEditingController _value = TextEditingController();
-  bool _hasValue = false;
+  late final List<_Field> _fields = _fieldsOf(widget.request);
+  late final List<TextEditingController> _values = <TextEditingController>[
+    for (final _ in _fields) TextEditingController(),
+  ];
 
   // Off again for every new card: the person reveals a value on purpose.
-  bool _revealed = false;
+  late final List<bool> _revealed = List<bool>.filled(_fields.length, false);
+
+  static List<_Field> _fieldsOf(AgentChatRequest request) {
+    final fields = request.secretFields;
+    if (fields.isEmpty) {
+      return <_Field>[
+        _Field(
+          name: null,
+          label: '',
+          placeholder: request.placeholder,
+          masked: true,
+        ),
+      ];
+    }
+    return <_Field>[
+      for (final field in fields)
+        _Field(
+          name: field.id,
+          label: field.header.isEmpty ? field.question : field.header,
+          placeholder: field.placeholder,
+          masked: field.masked,
+        ),
+    ];
+  }
 
   @override
   void initState() {
     super.initState();
-    _value.addListener(() {
-      final hasValue = _value.text.isNotEmpty;
-      if (hasValue != _hasValue) setState(() => _hasValue = hasValue);
-    });
+    for (final value in _values) {
+      value.addListener(_changed);
+    }
   }
+
+  void _changed() => setState(() {});
 
   @override
   void dispose() {
-    _value
-      ..clear()
-      ..dispose();
+    for (final value in _values) {
+      value
+        ..removeListener(_changed)
+        ..clear()
+        ..dispose();
+    }
     super.dispose();
   }
 
+  bool get _complete => _values.every((value) => value.text.isNotEmpty);
+
   void _save() {
-    if (!_hasValue || !_active) return;
-    final value = _value.text;
-    _revealed = false;
-    _value.clear();
-    widget.onProvide(value);
+    if (!_complete || !_active) return;
+    final response = _fields.length == 1 && _fields.first.name == null
+        ? AgentChatSecretResponse(_values.single.text)
+        : AgentChatSecretResponse(
+            null,
+            values: <String, String>{
+              for (var index = 0; index < _fields.length; index += 1)
+                _fields[index].name!: _values[index].text,
+            },
+          );
+    _revealed.fillRange(0, _revealed.length, false);
+    for (final value in _values) {
+      value.clear();
+    }
+    widget.onProvide(response);
   }
 
   bool get _active => widget.enabled && !widget.responding;
 
-  Widget _visibilityToggle() => IconButton(
-    key: const ValueKey<String>('agent-chat-secret-visibility'),
-    tooltip: _revealed ? 'Hide Secret' : 'Show Secret',
-    onPressed: _active ? () => setState(() => _revealed = !_revealed) : null,
-    icon: Icon(_revealed ? AleraIcons.hidden : AleraIcons.visible),
+  Widget _visibilityToggle(int index) => IconButton(
+    key: ValueKey<String>(
+      index == 0
+          ? 'agent-chat-secret-visibility'
+          : 'agent-chat-secret-visibility-$index',
+    ),
+    tooltip: _revealed[index] ? 'Hide Secret' : 'Show Secret',
+    onPressed: _active
+        ? () => setState(() => _revealed[index] = !_revealed[index])
+        : null,
+    icon: Icon(_revealed[index] ? AleraIcons.hidden : AleraIcons.visible),
   );
+
+  Widget _field(int index) {
+    final field = _fields[index];
+    return TextField(
+      key: ValueKey<String>(
+        index == 0
+            ? 'agent-chat-secret-field'
+            : 'agent-chat-secret-field-$index',
+      ),
+      controller: _values[index],
+      autofocus: widget.takeFocus && index == 0,
+      enabled: _active,
+      obscureText: field.masked && !_revealed[index],
+      autocorrect: false,
+      enableSuggestions: false,
+      enableIMEPersonalizedLearning: false,
+      maxLines: 1,
+      textInputAction: index == _fields.length - 1 ? .done : .next,
+      decoration: InputDecoration(
+        isDense: true,
+        labelText: field.label.isEmpty ? null : field.label,
+        hintText: field.placeholder ?? (field.masked ? 'Secret value' : null),
+        suffixIcon: field.masked ? _visibilityToggle(index) : null,
+      ),
+      onSubmitted: (_) => _save(),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final request = widget.request;
     final detail = agentChatJsonString(request.detail);
+    final url = request.url;
+    final open = widget.onOpenUrl;
     return Material(
       color: AleraTokens.surfaceElevated,
       shape: RoundedRectangleBorder(
@@ -94,26 +183,21 @@ class _AgentChatSecretCardState extends State<AgentChatSecretCard> {
             ),
             if (detail != null)
               SelectableText(detail, style: theme.textTheme.bodyMedium),
-            TextField(
-              key: const ValueKey<String>('agent-chat-secret-field'),
-              controller: _value,
-              autofocus: widget.takeFocus,
-              enabled: _active,
-              obscureText: !_revealed,
-              autocorrect: false,
-              enableSuggestions: false,
-              enableIMEPersonalizedLearning: false,
-              maxLines: 1,
-              decoration: InputDecoration(
-                isDense: true,
-                hintText: request.placeholder ?? 'Secret value',
-                suffixIcon: _visibilityToggle(),
+            if (url != null && open != null)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: OutlinedButton.icon(
+                  key: const ValueKey<String>('agent-chat-secret-url'),
+                  onPressed: () => open(url),
+                  icon: const Icon(AleraIcons.external),
+                  label: const Text('Open Sign-in Page'),
+                ),
               ),
-              onSubmitted: (_) => _save(),
-            ),
+            for (var index = 0; index < _fields.length; index += 1)
+              _field(index),
             Text(
-              'Only the host stores this value. The agent gets a private '
-              'file or a one-use reference, never the text.',
+              'Only the host stores these values. The agent gets private '
+              'files or a one-use reference, never the text.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: AleraTokens.foregroundMuted,
               ),
@@ -123,11 +207,15 @@ class _AgentChatSecretCardState extends State<AgentChatSecretCard> {
               runSpacing: AleraTokens.space8,
               children: <Widget>[
                 FilledButton(
-                  onPressed: _active && _hasValue ? _save : null,
+                  onPressed: _active && _complete ? _save : null,
                   child: const Text('Save Secret'),
                 ),
                 TextButton(
-                  onPressed: _active ? () => widget.onProvide(null) : null,
+                  onPressed: _active
+                      ? () => widget.onProvide(
+                          const AgentChatSecretResponse(null),
+                        )
+                      : null,
                   child: const Text('Decline'),
                 ),
               ],

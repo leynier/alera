@@ -297,8 +297,8 @@ class _AgentChatRequestDockState extends ConsumerState<AgentChatRequestDock> {
           responding: responding,
           enabled: widget.enabled,
           takeFocus: _carryFocus,
-          onProvide: (value) =>
-              widget.onRespond(request, AgentChatSecretResponse(value)),
+          onProvide: (response) => widget.onRespond(request, response),
+          onOpenUrl: widget.onOpenLink,
         ),
       );
     }

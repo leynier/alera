@@ -168,19 +168,23 @@ final class AgentChatElicitationResponse extends AgentChatResponse {
   };
 }
 
-/// A person's answer to a masked secret card (`agentChatSecretRequestsV1`):
-/// [value] saves it, null declines. The repository sends it with
-/// `agentChat.secret.provide`, never `agentChat.respond`, and [toJson]
-/// leaves the value out so it can never reach a log or a receipt.
+/// A person's answer to a secret card (`agentChatSecretRequestsV1`):
+/// [value] saves it, [values] by field name answers a multi-value card, and
+/// neither declines. The repository sends it with `agentChat.secret.provide`,
+/// never `agentChat.respond`, and [toJson] leaves the values out so they can
+/// never reach a log or a receipt.
 final class AgentChatSecretResponse extends AgentChatResponse {
-  const AgentChatSecretResponse(this.value);
+  const AgentChatSecretResponse(this.value, {this.values});
 
   final String? value;
+  final Map<String, String>? values;
+
+  bool get declines => value == null && values == null;
 
   @override
   AgentChatJson toJson() => <String, Object?>{
     'type': 'secret',
-    'action': value == null ? 'decline' : 'save',
+    'action': declines ? 'decline' : 'save',
   };
 
   @override

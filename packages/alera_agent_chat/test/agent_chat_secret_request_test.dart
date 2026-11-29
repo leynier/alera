@@ -74,6 +74,73 @@ void main() {
     expect(response.toJson().containsKey('value'), isFalse);
     expect(response.toString().contains('synthetic'), isFalse);
   });
+  test('a multi-value card names its fields and its sign-in link', () {
+    final request = AgentChatRequest.fromJson(<String, Object?>{
+      'requestId': 'request-2',
+      'kind': 'secret_input',
+      'masked': true,
+      'questions': <Object?>[
+        <String, Object?>{
+          'id': 'user',
+          'header': 'User',
+          'masked': false,
+          'url': 'https://example.com/login',
+        },
+        <String, Object?>{
+          'id': 'pass',
+          'header': 'Password',
+          'masked': true,
+          'placeholder': 'hunter2',
+        },
+      ],
+    });
+    expect(request.url, 'https://example.com/login');
+    expect(request.secretFields.map((field) => field.id), <String>[
+      'user',
+      'pass',
+    ]);
+    expect(request.secretFields.first.masked, isFalse);
+    expect(request.secretFields.last.placeholder, 'hunter2');
+    final single = AgentChatRequest.fromJson(<String, Object?>{
+      'requestId': 'request-3',
+      'kind': 'secret_input',
+      'questions': <Object?>[
+        <String, Object?>{'id': 'value', 'url': 'javascript:alert(1)'},
+      ],
+    });
+    expect(single.secretFields, isEmpty);
+    expect(single.url, isNull);
+  });
+
+  test('multi-value answers go by name and stay out of toJson', () async {
+    final transport = AgentChatContractTransport()
+      ..capabilities.add(AgentChatWire.secretRequestsCapability);
+    addTearDown(transport.controller.close);
+    final repository = RuntimeAgentChatRepository(transport);
+    const response = AgentChatSecretResponse(
+      null,
+      values: <String, String>{
+        'user': 'synthetic-user',
+        'pass': 'synthetic-pass',
+      },
+    );
+    await repository.respond(
+      _chat,
+      requestId: 'r',
+      runtimeRequestId: 'request-2',
+      response: response,
+    );
+    final (_, payload) = transport.requests.single;
+    expect(payload['action'], 'save');
+    expect(payload['values'], <String, String>{
+      'user': 'synthetic-user',
+      'pass': 'synthetic-pass',
+    });
+    expect(payload.containsKey('value'), isFalse);
+    expect(response.toJson().containsKey('values'), isFalse);
+    expect(response.toString().contains('synthetic'), isFalse);
+  });
+
   test('a pull request watch notice is an automated origin', () {
     final origin = AgentChatItemOrigin.fromJson(<String, Object?>{
       'kind': 'pullRequestWatch',

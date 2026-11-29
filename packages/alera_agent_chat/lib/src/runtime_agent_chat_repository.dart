@@ -242,6 +242,7 @@ final class RuntimeAgentChatRepository
           chat,
           runtimeRequestId: runtimeRequestId,
           value: response.value,
+          values: response.values,
         )
       : _request(
           AgentChatWire.respond,

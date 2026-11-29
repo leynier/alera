@@ -37,6 +37,13 @@ class const AgentChatQuestion({
   final bool multiSelect = false,
   final bool secret = false,
 
+  /// A secret card's field hides what is typed (`secret_input`); false
+  /// shows it, such as an email.
+  final bool masked = false,
+
+  /// A secret card field's hint, when the agent gave one.
+  final String? placeholder,
+
   /// The provider needs a choice; a multi-select question that is not
   /// required can be answered with nothing checked.
   final bool required = false,
@@ -61,6 +68,8 @@ class const AgentChatQuestion({
       initialAnswer: agentChatJsonString(json['initialAnswer']),
       multiSelect: agentChatJsonBool(json['multiSelect']),
       secret: agentChatJsonBool(json['secret']),
+      masked: agentChatJsonBool(json['masked']),
+      placeholder: agentChatJsonString(json['placeholder']),
       required: agentChatJsonBool(json['required']),
     );
   }
@@ -180,6 +189,10 @@ class const AgentChatRequest({
 
   /// The secret card's field hint, when the agent gave one.
   final String? placeholder,
+
+  /// A secret card's sign-in or setup page (http or https), shown as a
+  /// button.
+  final String? url,
 }) {
   factory fromJson(Object? value) {
     final json = agentChatJsonMap(value);
@@ -226,6 +239,11 @@ class const AgentChatRequest({
           : agentChatJsonString(
               agentChatJsonMap(questions.first)['placeholder'],
             ),
+      url: questions.isEmpty
+          ? null
+          : _webUrl(
+              agentChatJsonString(agentChatJsonMap(questions.first)['url']),
+            ),
     );
   }
 
@@ -238,6 +256,15 @@ class const AgentChatRequest({
   /// A secret card, answered through `agentChat.secret.provide`.
   bool get isSecret => kind.isSecretInput;
 
+  /// The named values of a multi-value secret card, answered by name; empty
+  /// for a card that asks one value.
+  List<AgentChatQuestion> get secretFields =>
+      !isSecret ||
+          questions.isEmpty ||
+          (questions.length == 1 && questions.first.id == 'value')
+      ? const <AgentChatQuestion>[]
+      : questions;
+
   /// Decisions offered by the runtime. An approval that names none still lets
   /// the user allow or decline, which every approval-capable provider honors.
   List<AgentChatApprovalDecision> get offeredDecisions => decisions.isNotEmpty
@@ -246,4 +273,9 @@ class const AgentChatRequest({
           AgentChatApprovalDecision.accept,
           AgentChatApprovalDecision.decline,
         ];
+}
+
+String? _webUrl(String? url) {
+  final scheme = Uri.tryParse(url ?? '')?.scheme.toLowerCase();
+  return scheme == 'https' || scheme == 'http' ? url : null;
 }

@@ -263,13 +263,15 @@ final class RuntimeAgentChatLifecycleRepository
     AgentChatRef chat, {
     required String runtimeRequestId,
     String? value,
+    Map<String, String>? values,
   }) => _request(
     AgentChatWire.secretRequestsCapability,
     AgentChatWire.provideSecret,
     _scoped(chat, <String, Object?>{
       'runtimeRequestId': runtimeRequestId,
-      'action': value == null ? 'decline' : 'save',
+      'action': value == null && values == null ? 'decline' : 'save',
       'value': ?value,
+      'values': ?values,
     }),
   );
 

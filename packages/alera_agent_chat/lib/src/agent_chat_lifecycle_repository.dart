@@ -115,12 +115,14 @@ abstract class AgentChatLifecycleRepository {
     bool replaceUserTitle = false,
   }) => Future.error(UnsupportedError('Title generation is unavailable.'));
 
-  /// Answers a masked secret card (`agentChatSecretRequestsV1`): saves
-  /// [value], or declines when [value] is null. Only a person calls this.
+  /// Answers a secret card (`agentChatSecretRequestsV1`): saves [value], or
+  /// [values] by field name for a multi-value card, or declines when both
+  /// are null. Only a person calls this.
   Future<void> provideSecret(
     AgentChatRef chat, {
     required String runtimeRequestId,
     String? value,
+    Map<String, String>? values,
   }) => Future.error(UnsupportedError('Secret requests are unavailable.'));
 
   /// Stops the running sub-agent the call [itemId] started.

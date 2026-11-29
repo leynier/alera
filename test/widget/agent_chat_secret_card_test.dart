@@ -17,22 +17,43 @@ final _request = AgentChatRequest.fromJson(<String, Object?>{
   ],
 });
 
-Widget _host(ValueChanged<String?> onProvide, {bool enabled = true}) =>
-    MaterialApp(
-      theme: buildAleraDarkTheme(),
-      home: Scaffold(
-        body: AgentChatSecretCard(
-          request: _request,
-          responding: false,
-          enabled: enabled,
-          onProvide: onProvide,
-        ),
-      ),
-    );
+final _fieldsRequest = AgentChatRequest.fromJson(<String, Object?>{
+  'requestId': 'request-2',
+  'kind': 'secret_input',
+  'title': 'Staging login',
+  'masked': true,
+  'questions': <Object?>[
+    <String, Object?>{
+      'id': 'user',
+      'header': 'User',
+      'masked': false,
+      'url': 'https://staging.example.com/login',
+    },
+    <String, Object?>{'id': 'pass', 'header': 'Password', 'masked': true},
+  ],
+});
+
+Widget _host(
+  ValueChanged<AgentChatSecretResponse> onProvide, {
+  bool enabled = true,
+  AgentChatRequest? request,
+  ValueChanged<String>? onOpenUrl,
+}) => MaterialApp(
+  theme: buildAleraDarkTheme(),
+  home: Scaffold(
+    body: AgentChatSecretCard(
+      request: request ?? _request,
+      responding: false,
+      enabled: enabled,
+      onProvide: onProvide,
+      onOpenUrl: onOpenUrl,
+    ),
+  ),
+);
 
 void main() {
   testWidgets('saves a masked value once and clears the field', (tester) async {
-    final provided = <String?>[];
+    final provided = <AgentChatSecretResponse>[];
     await tester.pumpWidget(_host(provided.add));
     expect(find.text('Deploy token'), findsOneWidget);
     expect(find.text('To deploy the preview.'), findsOneWidget);
@@ -47,7 +68,8 @@ void main() {
     await tester.tap(save);
     await tester.pump();
     expect(provided.length, 1);
-    expect(provided.single == _value, isTrue);
+    expect(provided.single.value == _value, isTrue);
+    expect(provided.single.values, isNull);
     expect(
       tester.widget<TextField>(find.byType(TextField)).controller?.text,
       isEmpty,
@@ -55,11 +77,11 @@ void main() {
   });
 
   testWidgets('declines without a value', (tester) async {
-    final provided = <String?>[];
+    final provided = <AgentChatSecretResponse>[];
     await tester.pumpWidget(_host(provided.add));
     await tester.tap(find.widgetWithText(TextButton, 'Decline'));
     await tester.pump();
-    expect(provided, <String?>[null]);
+    expect(provided.single.declines, isTrue);
   });
 
   testWidgets('offers nothing while the chat is offline', (tester) async {
@@ -85,5 +107,40 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Save Secret'));
     await tester.pump();
     expect(field().obscureText, isTrue);
+  });
+
+  testWidgets('a multi-value card asks every field and answers by name', (
+    tester,
+  ) async {
+    final provided = <AgentChatSecretResponse>[];
+    final opened = <String>[];
+    await tester.pumpWidget(
+      _host(provided.add, request: _fieldsRequest, onOpenUrl: opened.add),
+    );
+    final fields = find.byType(TextField);
+    expect(fields, findsNWidgets(2));
+    expect(tester.widget<TextField>(fields.first).obscureText, isFalse);
+    expect(tester.widget<TextField>(fields.last).obscureText, isTrue);
+    expect(find.text('User'), findsOneWidget);
+
+    await tester.tap(
+      find.byKey(const ValueKey<String>('agent-chat-secret-url')),
+    );
+    expect(opened, <String>['https://staging.example.com/login']);
+
+    final save = find.widgetWithText(FilledButton, 'Save Secret');
+    await tester.enterText(fields.first, 'synthetic-user');
+    await tester.pump();
+    expect(tester.widget<FilledButton>(save).onPressed, isNull);
+    await tester.enterText(fields.last, _value);
+    await tester.pump();
+    await tester.tap(save);
+    await tester.pump();
+    expect(provided.single.value, isNull);
+    expect(provided.single.values?.keys, <String>['user', 'pass']);
+    expect(provided.single.values?['pass'] == _value, isTrue);
+    for (final field in tester.widgetList<TextField>(fields)) {
+      expect(field.controller?.text, isEmpty);
+    }
   });
 }
