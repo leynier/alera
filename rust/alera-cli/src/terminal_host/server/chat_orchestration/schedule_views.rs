@@ -30,7 +30,7 @@ pub(crate) fn schedule_view(schedule: &AutomationSchedule) -> Value {
         AutomationSchedule::Recurring { cron, timezone, .. } => fixed_time_view(cron, timezone)
             .unwrap_or_else(|| json!({"type": "cron", "cron": cron, "timezone": timezone})),
         AutomationSchedule::OneTime { at, timezone } => {
-            json!({"type": "once", "at": at, "timezone": timezone})
+            json!({"type": "once", "runAt": at, "timezone": timezone})
         }
     }
 }
@@ -196,6 +196,13 @@ mod tests {
             json!({"type": "fixed_time", "timeOfDay": "21:00", "timezone": "UTC"})
         );
         assert_eq!(schedule_view(&recurring("*/5 * * * *"))["type"], "cron");
+        assert_eq!(
+            schedule_view(&AutomationSchedule::OneTime {
+                at: "2026-12-01T14:00:00Z".parse().unwrap(),
+                timezone: "UTC".into(),
+            }),
+            json!({"type": "once", "runAt": "2026-12-01T14:00:00Z", "timezone": "UTC"})
+        );
         assert_eq!(last_run_status(None), "never");
         assert_eq!(
             last_run_status(Some(AutomationRunStatus::Dispatched)),

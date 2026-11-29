@@ -1,6 +1,6 @@
 //! Parses the scheduled task verbs (`chatOrchestrationSchedulesV1`), ported
-//! from T3 Code's `schedule_task` family, and turns their `interval` and
-//! `fixed_time` schedules into automation schedules.
+//! from T3 Code's `schedule_task` family, and turns their `interval`,
+//! `fixed_time` and `once` schedules into automation schedules.
 
 use alera_core::runtime::{fixed_time_cron, AutomationSchedule, AUTOMATION_MIN_INTERVAL_SECONDS};
 use chrono::{DateTime, Utc};
@@ -22,6 +22,10 @@ pub(crate) enum ScheduleSpec {
         time_of_day: String,
         weekdays: Vec<u32>,
         timezone: Option<String>,
+    },
+    /// One run at `run_at`; the automation is archived after that run.
+    Once {
+        run_at: DateTime<Utc>,
     },
 }
 
@@ -99,8 +103,9 @@ pub(crate) fn parse_schedule_task(payload: &Value) -> HostResult<ScheduleTaskInp
     Ok(input)
 }
 
-/// `{type: interval, everyMs | everySeconds}` or `{type: fixed_time,
-/// timeOfDay, weekdays?, timezone?}`; a JSON string holding one is read too.
+/// `{type: interval, everyMs | everySeconds}`, `{type: fixed_time,
+/// timeOfDay, weekdays?, timezone?}` or `{type: once, runAt}` (an ISO date
+/// and time with an offset); a JSON string holding one is read too.
 pub(crate) fn parse_schedule(value: &Value) -> HostResult<ScheduleSpec> {
     if let Some(raw) = value.as_str() {
         let parsed: Value = serde_json::from_str(raw)
@@ -151,11 +156,23 @@ pub(crate) fn parse_schedule(value: &Value) -> HostResult<ScheduleSpec> {
                 timezone: text(value, "timezone")?,
             })
         }
+        Some("once") => {
+            let raw = text(value, "runAt")?
+                .ok_or_else(|| HostError::format("a once schedule needs runAt"))?;
+            let run_at = DateTime::parse_from_rfc3339(&raw)
+                .map_err(|_| {
+                    HostError::format(
+                        "runAt must be an ISO date and time with an offset, such as 2026-12-01T09:00:00-05:00",
+                    )
+                })?
+                .with_timezone(&Utc);
+            Ok(ScheduleSpec::Once { run_at })
+        }
         Some("webhook") => Err(HostError::format(
-            "Alera has no inbound webhook path, so a webhook schedule is not available; use interval or fixed_time",
+            "Alera has no inbound webhook path, so a webhook schedule is not available; use interval, fixed_time or once",
         )),
         _ => Err(HostError::format(
-            "schedule.type must be interval or fixed_time",
+            "schedule.type must be interval, fixed_time or once",
         )),
     }
 }
@@ -181,6 +198,15 @@ pub(crate) fn automation_schedule(
             end_at: None,
             max_scheduled_runs: None,
         }),
+        ScheduleSpec::Once { run_at } => {
+            if *run_at <= now {
+                return Err(HostError::format("runAt must be in the future"));
+            }
+            Ok(AutomationSchedule::OneTime {
+                at: *run_at,
+                timezone: local_timezone(),
+            })
+        }
     }
 }
 
@@ -249,6 +275,14 @@ mod tests {
             &json!({"type": "fixed_time", "timeOfDay": "9:00", "weekdays": [7]})
         )
         .is_err());
+        assert_eq!(
+            parse_schedule(&json!({"type": "once", "runAt": "2026-12-01T09:00:00-05:00"})).unwrap(),
+            ScheduleSpec::Once {
+                run_at: "2026-12-01T14:00:00Z".parse().unwrap()
+            }
+        );
+        assert!(parse_schedule(&json!({"type": "once", "runAt": "2026-12-01 09:00"})).is_err());
+        assert!(parse_schedule(&json!({"type": "once"})).is_err());
         let webhook = parse_schedule(&json!({"type": "webhook"})).unwrap_err();
         assert!(webhook.wire_message().contains("no inbound webhook"));
     }
@@ -295,6 +329,13 @@ mod tests {
                 anchor: now,
             }
         );
+        let soon = now + chrono::Duration::hours(2);
+        assert!(matches!(
+            automation_schedule(&ScheduleSpec::Once { run_at: soon }, now).unwrap(),
+            AutomationSchedule::OneTime { at, .. } if at == soon
+        ));
+        let past = now - chrono::Duration::minutes(1);
+        assert!(automation_schedule(&ScheduleSpec::Once { run_at: past }, now).is_err());
         assert!(is_timezone(&local_timezone()));
         assert!(!is_timezone("Mars/Olympus"));
     }

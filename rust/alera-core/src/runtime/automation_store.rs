@@ -370,21 +370,26 @@ impl RuntimeStore {
         Ok(result.rows_affected())
     }
 
+    /// Archives a one-time automation once `run` ended. A manual run before
+    /// the scheduled time leaves it, so a paused or early task run by hand
+    /// still runs at its time.
     pub async fn archive_one_time_automation_if_final(
         &self,
-        automation_id: &str,
+        run: &super::AutomationRun,
         actor: AutomationActor,
     ) -> Result<bool> {
+        let automation_id = run.automation_id.as_str();
         let Some(mut definition) = self.find_automation(automation_id).await? else {
             return Ok(false);
         };
-        if !matches!(
-            definition.schedule,
-            super::AutomationSchedule::OneTime { .. }
-        ) || matches!(
+        let super::AutomationSchedule::OneTime { at, .. } = definition.schedule else {
+            return Ok(false);
+        };
+        if matches!(
             definition.state,
             AutomationState::Archived | AutomationState::Trashed
-        ) {
+        ) || (run.trigger == super::AutomationRunTrigger::Manual && run.scheduled_at < at)
+        {
             return Ok(false);
         }
         definition.state = AutomationState::Archived;

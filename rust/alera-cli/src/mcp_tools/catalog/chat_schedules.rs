@@ -13,9 +13,9 @@ use crate::mcp_tools::{Invocation, ToolSpec};
 fn schedule() -> Value {
     json!({
         "type": "object",
-        "description": "Trigger, as an object: {type:'interval', everyMs} (at least 60000) or {type:'fixed_time', timeOfDay:'HH:MM', weekdays?, timezone?}. Webhook triggers are not available in Alera.",
+        "description": "Trigger, as an object: {type:'interval', everyMs} (at least 60000), {type:'fixed_time', timeOfDay:'HH:MM', weekdays?, timezone?} or {type:'once', runAt} for one run at a date and time. Webhook triggers are not available in Alera.",
         "properties": {
-            "type": {"type": "string", "enum": ["interval", "fixed_time"]},
+            "type": {"type": "string", "enum": ["interval", "fixed_time", "once"]},
             "everyMs": {"type": "integer", "minimum": 60_000, "description": "Milliseconds between runs; min 60000."},
             "timeOfDay": {"type": "string", "description": "Local time as HH:MM, such as 09:30."},
             "weekdays": {
@@ -23,7 +23,8 @@ fn schedule() -> Value {
                 "items": {"type": "integer", "minimum": 0, "maximum": 6},
                 "description": "0 is Sunday, 6 is Saturday. Default: every day."
             },
-            "timezone": {"type": "string", "description": "IANA time zone; this computer's when omitted."}
+            "timezone": {"type": "string", "description": "IANA time zone; this computer's when omitted."},
+            "runAt": {"type": "string", "description": "For once: an ISO date and time with an offset, such as 2026-12-01T09:00:00-05:00."}
         },
         "required": ["type"],
         "additionalProperties": false
@@ -44,7 +45,7 @@ pub(super) fn tools() -> Vec<ToolSpec> {
     let mut save = execute(
         "schedule_task",
         "Schedule a Task",
-        "Create scheduled work that runs later with no turn active; it needs `prompt` and `schedule`. With `scheduledTaskId`, update that task: only given fields change, `enabled=false` pauses it. `schedule` is an object, not text. By default each run posts the prompt into this chat as a new message, at most at this chat's runtime mode. Report the returned `nextRunAt`. When asked only to schedule, do not run the prompt now. Alera has no webhook triggers. Delegated children cannot schedule.",
+        "Create scheduled work that runs later with no turn active; it needs `prompt` and `schedule`. With `scheduledTaskId`, update that task: only given fields change, `enabled=false` pauses it. `schedule` is an object, not text. A once task ends after its run. By default each run posts the prompt into this chat as a new message, at most at this chat's runtime mode. Report the returned `nextRunAt`. When asked only to schedule, do not run the prompt now. Alera has no webhook triggers. Delegated children cannot schedule.",
         || {
             object(
                 &[
