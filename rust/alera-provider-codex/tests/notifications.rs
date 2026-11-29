@@ -221,3 +221,51 @@ async fn malformed_core_runtime_messages_with_null_errors_are_still_rejected() {
         ));
     }
 }
+
+async fn interrupted_turn(frames: Vec<Value>) -> Value {
+    let mut incoming = vec![
+        initialize_response(),
+        thread_response(),
+        json!({ "id": 3, "result": { "turn": { "id": "t1" } } }),
+        json!({"method": "turn/started", "params": {"threadId": "native", "turn": {"id": "t1"}}}),
+    ];
+    incoming.extend(frames);
+    let mut provider = CodexProvider::new(MockTransport::new(incoming), config());
+    provider
+        .start_session(SessionStartInput::new("app"))
+        .await
+        .unwrap();
+    provider
+        .send_turn(TurnInput::text("app", "hello"))
+        .await
+        .unwrap();
+    loop {
+        let event = support::next_event(&mut provider).await.unwrap().unwrap();
+        if event.kind == EventKind::TurnCompleted {
+            event.validate().unwrap();
+            return event.payload;
+        }
+    }
+}
+
+#[tokio::test]
+async fn an_interrupted_turn_that_never_recorded_its_prompt_says_so() {
+    let interrupted = |items: Value| {
+        json!({"method": "turn/completed", "params": {"threadId": "native",
+            "turn": {"id": "t1", "status": "interrupted", "items": items}}})
+    };
+    let dropped = interrupted_turn(vec![interrupted(json!([]))]).await;
+    assert_eq!(dropped["promptDropped"], true);
+    let recorded = interrupted_turn(vec![interrupted(
+        json!([{"type": "userMessage", "id": "u1", "content": []}]),
+    )])
+    .await;
+    assert!(recorded.get("promptDropped").is_none());
+    let seen = interrupted_turn(vec![
+        json!({"method": "item/completed", "params": {"threadId": "native", "turnId": "t1",
+            "item": {"type": "userMessage", "id": "u1", "content": []}}}),
+        interrupted(json!([])),
+    ])
+    .await;
+    assert!(seen.get("promptDropped").is_none());
+}

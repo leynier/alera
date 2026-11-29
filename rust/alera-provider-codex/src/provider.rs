@@ -31,6 +31,8 @@ pub struct CodexProvider<T> {
     pub(crate) approval_policy: Option<ApprovalPolicy>,
     pub(crate) sandbox_mode: Option<SandboxMode>,
     pub(crate) terminal_event_pending: bool,
+    /// The root turn's prompt has not shown up as a `userMessage` item yet.
+    pub(crate) prompt_pending: bool,
     pub(crate) history_mode: Option<String>,
     pub(crate) session_effort: Option<String>,
     /// Every descendant thread of the session's thread, with its parent.
@@ -77,6 +79,7 @@ impl<T> CodexProvider<T> {
             approval_policy: None,
             sandbox_mode: None,
             terminal_event_pending: false,
+            prompt_pending: false,
             history_mode: None,
             session_effort: None,
             native_child_parents: HashMap::new(),
@@ -287,7 +290,12 @@ impl<T: JsonTransport> Provider for CodexProvider<T> {
         {
             return self.run_goal_command(command, &input, &session).await;
         }
+        // Set first: Codex can record the prompt before turn/start answers.
+        self.prompt_pending = true;
         let result = self.start_root_turn(&input, &session).await;
+        if result.is_err() {
+            self.prompt_pending = false;
+        }
         self.flush_goal_requests().await?;
         result
     }
@@ -412,6 +420,7 @@ impl<T: JsonTransport> Provider for CodexProvider<T> {
         self.goal.reset();
         self.images = Default::default();
         self.terminal_event_pending = false;
+        self.prompt_pending = false;
         self.clear_children();
         self.turn_failure_class = None;
         if let Some(session) = self.session.as_mut() {

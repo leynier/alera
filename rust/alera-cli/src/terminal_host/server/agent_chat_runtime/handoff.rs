@@ -151,3 +151,21 @@ impl ChatSession {
         }
     }
 }
+
+impl ChatSession {
+    /// Codex can take a turn and drop its prompt when a Stop comes first
+    /// (`promptDropped`). A handoff that rode with that prompt never reached
+    /// the agent, so the next turn carries the transcript again.
+    pub(super) fn restore_dropped_handoff(&mut self) {
+        let Some(turn_id) = self.header.session.active_turn_id.clone() else {
+            return;
+        };
+        let carried = self.items.values().any(|item| {
+            item.turn_id.as_deref() == Some(turn_id.as_str())
+                && item.normalized.contains_key(HANDOFF_MARKER_KEY)
+        });
+        if carried {
+            self.handoff_pending = self.has_items;
+        }
+    }
+}

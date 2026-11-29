@@ -95,6 +95,7 @@ fn map_notification<T: JsonTransport>(
         });
     if root {
         classify_root_failure(provider, method, &params, &mut payload);
+        provider.track_root_prompt(method, &params, &mut payload);
         if method == "thread/name/updated" {
             // `codex` and its app renamed the session's own thread.
             if let Some(name) =

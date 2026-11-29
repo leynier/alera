@@ -53,6 +53,9 @@ impl ChatSession {
             }
             EventKind::TurnCompleted => {
                 self.apply_token_usage(&event.payload["tokenUsage"]);
+                if event.payload["promptDropped"] == true {
+                    self.restore_dropped_handoff();
+                }
                 let state = event.payload["state"]
                     .as_str()
                     .unwrap_or("completed")

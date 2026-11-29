@@ -188,3 +188,29 @@ async fn compact_waits_for_the_pending_transcript_handoff() {
     assert!(session.header.turns.is_empty());
     assert!(session.handoff_pending);
 }
+
+#[tokio::test]
+async fn a_dropped_prompt_sends_its_handoff_again() {
+    let (_root, mut session) = session_fixture().await;
+    session.has_items = true;
+    start_turn(&mut session, "turn-1");
+    let interrupted = json!({"state": "interrupted", "promptDropped": true});
+    session
+        .apply_provider_event(event(
+            &session,
+            EventKind::TurnCompleted,
+            interrupted.clone(),
+        ))
+        .await;
+    // Without a handoff in the turn there is nothing to send again.
+    assert!(!session.handoff_pending);
+
+    start_turn(&mut session, "turn-2");
+    let turn = session.header.turn_mut("turn-2").unwrap().clone();
+    let marker = session.handoff_marker(&turn, TIMESTAMP);
+    session.insert_item(marker);
+    session
+        .apply_provider_event(event(&session, EventKind::TurnCompleted, interrupted))
+        .await;
+    assert!(session.handoff_pending);
+}
