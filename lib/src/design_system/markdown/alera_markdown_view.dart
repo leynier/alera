@@ -1,6 +1,7 @@
 import 'package:alera/src/app/theme/alera_tokens.dart';
 import 'package:alera/src/design_system/icons/alera_icons.dart';
 import 'package:alera/src/design_system/markdown/alera_code_block.dart';
+import 'package:alera/src/design_system/markdown/alera_markdown_table.dart';
 import 'package:flutter/material.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 
@@ -29,7 +30,8 @@ typedef AleraMarkdownCodeBuilder = Widget Function(
 /// messages. Links are reported through [onLinkTap] and never opened here.
 /// Images are not fetched unless [imageBuilder] does it; without one each
 /// image draws as a muted icon. Fenced code renders as an [AleraCodeBlock]
-/// unless [codeBuilder] takes over. [style] is merged over the default body
+/// unless [codeBuilder] takes over, and tables offer to copy themselves as
+/// text. [style] is merged over the default body
 /// style (`bodyMedium` in `foreground`).
 class const AleraMarkdownView({
   super.key,
@@ -117,6 +119,7 @@ class _AleraMarkdownViewState extends State<AleraMarkdownView> {
           onLinkTap: _handleLinkTap,
           imageBuilder: _buildImage,
           codeBuilder: _buildCode,
+          tableBuilder: _buildTable,
           inlinePatterns: widget.inlineTokens.isEmpty
               ? null
               : <InlinePattern>[
@@ -153,6 +156,13 @@ class _AleraMarkdownViewState extends State<AleraMarkdownView> {
       semanticLabel: 'Image',
     );
   }
+
+  Widget _buildTable(
+    BuildContext context,
+    List<CustomTableRow> rows,
+    TextStyle style,
+    GptMarkdownConfig config,
+  ) => AleraMarkdownTable(rows: rows, config: config);
 
   Widget _buildCode(
     BuildContext context,

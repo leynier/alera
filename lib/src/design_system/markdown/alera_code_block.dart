@@ -18,13 +18,16 @@ const Duration _copiedFeedbackDuration = Duration(seconds: 2);
 /// and is drawn over the mono base style. The body is a plain [Text.rich]
 /// rather than a selectable text, so one ancestor `SelectionArea` can select
 /// across it and the text around it. The header is omitted when there is no
-/// [language] and [showCopy] is off.
+/// [language] and [showCopy] is off. With a [preview] builder, such as for
+/// a finished Markdown fence, the header toggles between the source and the
+/// rendered preview.
 class const AleraCodeBlock({
   super.key,
   required final String code,
   final String language = '',
   final InlineSpan? highlighted,
   final bool showCopy = true,
+  final WidgetBuilder? preview,
 }) extends StatefulWidget {
   @override
   State<AleraCodeBlock> createState() => _AleraCodeBlockState();
@@ -34,6 +37,7 @@ class _AleraCodeBlockState extends State<AleraCodeBlock> {
   // Hover only fades the Copy button, so it stays out of setState: a long
   // code body is not rebuilt each time the pointer crosses the block.
   final ValueNotifier<bool> _hovered = ValueNotifier<bool>(false);
+  bool _previewing = false;
 
   @override
   void dispose() {
@@ -44,7 +48,10 @@ class _AleraCodeBlockState extends State<AleraCodeBlock> {
   @override
   Widget build(BuildContext context) {
     final language = widget.language.trim();
-    final showHeader = language.isNotEmpty || widget.showCopy;
+    final preview = widget.preview;
+    final showHeader =
+        language.isNotEmpty || widget.showCopy || preview != null;
+    final previewing = _previewing && preview != null;
     return MouseRegion(
       onEnter: (_) => _hovered.value = true,
       onExit: (_) => _hovered.value = false,
@@ -86,6 +93,22 @@ class _AleraCodeBlockState extends State<AleraCodeBlock> {
                                   ),
                             ),
                           ),
+                        if (preview != null)
+                          AleraIconButton(
+                            key: const ValueKey<String>(
+                              'alera-code-block-preview',
+                            ),
+                            tooltip: previewing
+                                ? 'Show Source'
+                                : 'Preview Markdown',
+                            icon: previewing
+                                ? AleraIcons.code
+                                : AleraIcons.preview,
+                            iconSize: AleraTokens.iconMd,
+                            minSize: AleraTokens.iconButtonSm,
+                            onPressed: () =>
+                                setState(() => _previewing = !_previewing),
+                          ),
                         if (widget.showCopy)
                           _AleraCodeCopyButton(
                             code: widget.code,
@@ -102,18 +125,24 @@ class _AleraCodeBlockState extends State<AleraCodeBlock> {
                 color: AleraTokens.borderSubtle,
               ),
             ],
-            // A plain horizontal scroll: code sits inside vertical lists, and
-            // claiming the mouse wheel here would stall scrolling the list.
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.all(AleraTokens.space12),
-              child: Text.rich(
-                widget.highlighted ?? TextSpan(text: widget.code),
-                style: AleraTokens.monoStyle.copyWith(
-                  color: AleraTokens.foreground,
+            if (previewing)
+              Padding(
+                padding: const EdgeInsets.all(AleraTokens.space12),
+                child: preview(context),
+              )
+            else
+              // A plain horizontal scroll: code sits inside vertical lists, and
+              // claiming the mouse wheel here would stall scrolling the list.
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.all(AleraTokens.space12),
+                child: Text.rich(
+                  widget.highlighted ?? TextSpan(text: widget.code),
+                  style: AleraTokens.monoStyle.copyWith(
+                    color: AleraTokens.foreground,
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),

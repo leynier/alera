@@ -170,4 +170,42 @@ void main() {
 
     expect(copied, <String>['Run this:\n\nvoid main() {}\n\nThen rebuild.']);
   });
+
+  testWidgets('a table copies itself as text formats', (tester) async {
+    final copied = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied.add(
+            (call.arguments as Map<Object?, Object?>)['text']! as String,
+          );
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await tester.pumpWidget(
+      _app(
+        const AleraMarkdownView(
+          data: '| Name | Count |\n| --- | ---: |\n| **alera** | 12 |\n',
+        ),
+      ),
+    );
+    expect(find.textContaining('alera'), findsWidgets);
+
+    await tester.tap(find.byKey(const ValueKey<String>('alera-table-copy')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey<String>('alera-table-copy-csv')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(copied, <String>['Name,Count\nalera,12']);
+  });
 }

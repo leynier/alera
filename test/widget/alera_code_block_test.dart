@@ -92,4 +92,29 @@ void main() {
     expect(find.byType(AleraIconButton), findsNothing);
     expect(find.byType(Divider), findsNothing);
   });
+
+  testWidgets('a preview toggles between the source and the rendering', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        AleraCodeBlock(
+          code: '# Title',
+          language: 'md',
+          preview: (context) => const Text('Rendered'),
+        ),
+      ),
+    );
+    expect(find.text('# Title'), findsOneWidget);
+    expect(find.text('Rendered'), findsNothing);
+
+    await tester.tap(find.byTooltip('Preview Markdown'));
+    await tester.pump();
+    expect(find.text('Rendered'), findsOneWidget);
+    expect(find.text('# Title'), findsNothing);
+
+    await tester.tap(find.byTooltip('Show Source'));
+    await tester.pump();
+    expect(find.text('# Title'), findsOneWidget);
+  });
 }

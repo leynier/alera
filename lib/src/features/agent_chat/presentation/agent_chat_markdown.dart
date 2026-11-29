@@ -56,10 +56,21 @@ class const AgentChatMarkdown({
         code: code,
         language: language,
         highlighted: closed ? agentChatHighlightCode(code, language) : null,
+        // A Markdown fence previews once it is complete, not mid-stream.
+        preview: closed && _markdownFence(language)
+            ? (context) => AgentChatMarkdown(
+                data: code,
+                onOpenLink: onOpenLink,
+                muted: muted,
+              )
+            : null,
       ),
     );
   }
 }
+
+bool _markdownFence(String language) =>
+    const <String>{'md', 'markdown'}.contains(language.trim().toLowerCase());
 
 TextSpan? agentChatHighlightCode(String code, String language) {
   final normalized = language.trim().toLowerCase();
