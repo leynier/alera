@@ -96,6 +96,9 @@ impl ChatSession {
                 }
                 // A fresh session holds a name only once its first turn saved it.
                 self.sync_native_title().await;
+                if event.restarts_provider() && self.header.session.active_turn_id.is_none() {
+                    self.replace_provider_process().await;
+                }
                 self.drain_queue().await;
                 return;
             }

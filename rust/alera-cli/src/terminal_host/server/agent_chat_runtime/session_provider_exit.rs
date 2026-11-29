@@ -40,3 +40,29 @@ impl ChatSession {
         let _ = self.flush().await;
     }
 }
+
+impl ChatSession {
+    /// Replaces a process whose provider said, as its turn ended, that it
+    /// keeps failing until replaced (a lost session, a silent prompt; T3
+    /// Code `28bfae00d4`, `3f905cac2e`). The chat stays resumable: the next
+    /// turn starts a new process that resumes the native session, or a fresh
+    /// one with the chat's history when it cannot.
+    pub(super) async fn replace_provider_process(&mut self) {
+        let Some(mut provider) = self.provider.take() else {
+            return;
+        };
+        let lost = self.lost_work_of_process().await;
+        self.end_subagents_of_process("failed").await;
+        self.awaited_tasks.clear();
+        self.note_lost_work(&lost);
+        let _ = tokio::time::timeout(CLOSE_TIMEOUT, provider.close()).await;
+        self.revoke_launch_credentials("providerRestart").await;
+        self.live_caps = None;
+        self.events_armed = false;
+        self.expire_requests_of_turn(None);
+        self.end_startup_phase();
+        self.set_status("stopped");
+        self.set_recovery(None);
+        let _ = self.flush().await;
+    }
+}

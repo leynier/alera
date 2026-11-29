@@ -24,6 +24,8 @@ mod mcp_sign_in;
 mod parent_resume;
 #[path = "session_commands_tests.rs"]
 mod provider_commands;
+#[path = "session_provider_restart_tests.rs"]
+mod provider_restart;
 #[path = "session_queue_reorder_tests.rs"]
 mod queue_reorder;
 #[path = "session_redirect_tests.rs"]

@@ -61,6 +61,14 @@ impl ProviderEvent {
         self.payload.get("childTurnsContinue") == Some(&Value::Bool(true))
     }
 
+    /// A `turn.completed` after which the agent's process must be replaced:
+    /// it keeps failing (a lost session) or went silent. The host closes the
+    /// process once the turn ended and starts a new one, resuming the native
+    /// session, for the next turn.
+    pub fn restarts_provider(&self) -> bool {
+        self.payload.get("restartProvider") == Some(&Value::Bool(true))
+    }
+
     /// `providerRetry`: `Some(true)` on an event announcing that the provider
     /// retries a failed request, `Some(false)` once that retry settled.
     pub fn provider_retry(&self) -> Option<bool> {
