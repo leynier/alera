@@ -140,7 +140,7 @@ pub(super) async fn models(
     let cache_key = effort_cache_key(provider, instance);
     if !matches!(
         provider,
-        "codex" | "pi" | "antigravity" | "opencode" | "cursor"
+        "codex" | "pi" | "antigravity" | "opencode" | "cursor" | "claudeAgent"
     ) {
         return None;
     }
@@ -160,6 +160,9 @@ pub(super) async fn models(
     let result = match config {
         ProductionConfig::Antigravity(config) => {
             Some(antigravity_models::models(cache_key.clone(), *config).await)
+        }
+        ProductionConfig::Claude(config) => {
+            Some(alera_provider_claude::discover_claude_models(config.options).await)
         }
         ProductionConfig::Cursor(config, bridge) => {
             Some(discovery::cursor(*config, bridge.map(|bridge| *bridge)).await)

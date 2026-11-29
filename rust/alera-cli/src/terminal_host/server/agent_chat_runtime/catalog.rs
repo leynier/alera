@@ -238,7 +238,8 @@ async fn models(
             }
         }
     }
-    if models.is_empty() || (provider == "claudeAgent" && !discovered) {
+    // Claude Code's own default stays offered next to the models it lists.
+    if models.is_empty() || provider == "claudeAgent" {
         models.push(json!({"id":null,"label":"Provider Default","isDefault":true}));
     }
     (

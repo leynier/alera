@@ -5,12 +5,14 @@
 //! Claude Agent SDK for both process and injected transports.
 
 mod claude_settings;
+mod model_discovery;
 mod provider;
 mod skills;
 mod transcript;
 
 pub use claude_agent_sdk::{ClaudeAgentOptions, CLAUDE_HOST_SESSION_VARIABLES};
 pub use claude_settings::{claude_auto_mode_limit, claude_settings_base_url, AutoModeLimit};
+pub use model_discovery::{claude_reported_models, discover_claude_models};
 pub use provider::{ClaudeProvider, ClaudeProviderConfig};
 pub use skills::{
     claude_user_message_content, discover_skills, plan_claude_skill_dispatch,
