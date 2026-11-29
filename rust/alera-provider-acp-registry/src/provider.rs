@@ -263,6 +263,7 @@ fn acp_config(config: &AcpRegistryProviderConfig) -> AcpProviderConfig {
         // Copilot sends its raw session events only to clients that ask.
         client_capabilities_meta: (config.agent_flavor() == AcpRegistryAgentFlavor::Copilot)
             .then(crate::copilot_foreground::copilot_client_capabilities_meta),
+        always_set_model: config.agent_flavor() == AcpRegistryAgentFlavor::Copilot,
     }
 }
 

@@ -76,7 +76,8 @@ impl<T: JsonTransport> AcpProvider<T> {
                 self.adopt_config_options(&result);
             }
             ModelInventory::Legacy(state) => {
-                if state.current.as_deref() != Some(model) {
+                let rewrite = self.config.always_set_model && !resuming;
+                if rewrite || state.current.as_deref() != Some(model) {
                     let result = self
                         .client
                         .set_model(native_thread_id, model)

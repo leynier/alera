@@ -78,6 +78,10 @@ pub struct AcpProviderConfig {
     pub reports_per_turn_prompt_usage: bool,
     /// `clientCapabilities._meta` of `initialize`: agent-specific opt-ins.
     pub client_capabilities_meta: Option<serde_json::Value>,
+    /// Writes a new session's model even when its `models` state already
+    /// names it: Copilot reports a built-in default there, not the model it
+    /// runs (github/copilot-cli#5363, T3 Code `e9e934bb3d`).
+    pub always_set_model: bool,
 }
 
 impl Default for AcpProviderConfig {
@@ -99,6 +103,7 @@ impl Default for AcpProviderConfig {
             custom_models: Vec::new(),
             reports_per_turn_prompt_usage: false,
             client_capabilities_meta: None,
+            always_set_model: false,
         }
     }
 }

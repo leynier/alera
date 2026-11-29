@@ -99,6 +99,20 @@ async fn a_legacy_model_that_is_already_current_is_not_written() {
 }
 
 #[tokio::test]
+async fn an_agent_whose_models_state_names_a_default_gets_its_model_written() {
+    let mut provider = provider(
+        vec![v1(), session(json!({"models": legacy("alpha")})), ok(3)],
+        AcpFlavor::Registry,
+    );
+    provider.config_mut().always_set_model = true;
+    provider.start_session(start(Some("alpha"))).await.unwrap();
+    assert_eq!(
+        methods(&provider),
+        vec!["initialize", "session/new", "session/set_model"]
+    );
+}
+
+#[tokio::test]
 async fn the_option_path_writes_the_options_own_id_on_v1_and_v2() {
     for init in [v1(), v2()] {
         let mut provider = provider(

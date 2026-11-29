@@ -152,6 +152,7 @@ fn acp_config(config: &GrokProviderConfig) -> AcpProviderConfig {
         custom_models: config.custom_models.clone(),
         reports_per_turn_prompt_usage: false,
         client_capabilities_meta: None,
+        always_set_model: false,
     }
 }
 
