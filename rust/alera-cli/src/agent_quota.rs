@@ -136,7 +136,7 @@ impl EnvironmentNames {
     }
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct QuotaWindow {
     label: String,

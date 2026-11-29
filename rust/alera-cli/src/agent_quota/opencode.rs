@@ -100,6 +100,9 @@ async fn fetch_opencode_snapshot(account: &str) -> QuotaSnapshot {
 }
 
 async fn fetch_opencode_go_snapshot(display_name: &str) -> QuotaSnapshot {
+    if let Some(snapshot) = fetch_opencode_server_snapshot().await {
+        return snapshot;
+    }
     let database = opencode_database_path().await;
     let keys = opencode_go_api_keys(database.as_deref()).await;
     let client = reqwest::Client::new();
@@ -412,6 +415,8 @@ fn parse_opencode_go_usage(data: &Value) -> Option<Vec<QuotaWindow>> {
     }
     Some(windows)
 }
+
+include!("opencode_server.rs");
 
 #[cfg(test)]
 mod opencode_tests {
