@@ -92,6 +92,7 @@ impl ClaudeProvider {
             attachment_budget: Default::default(),
             startup_phase: Default::default(),
             native_title: None,
+            mcp_sign_ins: Default::default(),
             context_usage,
         })
     }

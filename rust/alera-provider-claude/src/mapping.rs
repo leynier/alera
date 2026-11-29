@@ -107,6 +107,7 @@ impl ClaudeProvider {
                 )];
                 events.extend(commands);
                 events.extend(permission_notice);
+                events.extend(self.observe_init_mcp_servers(&payload));
                 events
             }
             "session_state_changed" | "session-state-changed" => {

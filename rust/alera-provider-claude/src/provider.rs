@@ -28,6 +28,8 @@ mod mapping;
 mod mapping_stream;
 #[path = "mcp.rs"]
 mod mcp;
+#[path = "mcp_sign_in.rs"]
+mod mcp_sign_in;
 #[path = "permission_mode.rs"]
 mod permission_mode;
 #[path = "progress_text.rs"]
@@ -145,6 +147,7 @@ pub struct ClaudeProvider {
     startup_phase: startup_phase::ClaudeStartupPhase,
     // The title a `session_title_changed` frame reported, until `/rename` ends.
     native_title: Option<String>,
+    mcp_sign_ins: mcp_sign_in::McpSignIns,
 }
 
 #[async_trait]
@@ -348,6 +351,13 @@ impl Provider for ClaudeProvider {
             .map_err(sdk_error)
     }
 
+    async fn start_mcp_sign_in(
+        &mut self,
+        server: &str,
+    ) -> Result<alera_provider_protocol::McpSignInStart, ProviderError> {
+        self.start_native_mcp_sign_in(server).await
+    }
+
     async fn interrupt(&mut self, input: InterruptInput) -> Result<(), ProviderError> {
         let session = self
             .session
@@ -400,6 +410,8 @@ impl Provider for ClaudeProvider {
                 let message_future = client.next_message();
                 let poll_at = tokio::time::Instant::from_std(self.command_output.next_poll());
                 let tailing = self.command_output.is_active();
+                let sign_in_at = self.mcp_sign_ins.next_poll();
+                let signing_in = self.mcp_sign_ins.is_active();
                 tokio::select! {
                     notice = self.request_rx.recv() => {
                         let Some(notice) = notice else {
@@ -414,6 +426,11 @@ impl Provider for ClaudeProvider {
                     _ = tokio::time::sleep_until(poll_at), if tailing => {
                         let output = self.poll_command_output();
                         self.queued_events.extend(output);
+                        continue;
+                    }
+                    _ = tokio::time::sleep_until(sign_in_at), if signing_in => {
+                        let events = self.poll_mcp_sign_ins().await;
+                        self.queued_events.extend(events);
                         continue;
                     }
                 }

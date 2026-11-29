@@ -40,6 +40,17 @@ impl ClaudeClient {
         .await
     }
 
+    /// Starts the CLI's OAuth sign-in for one of its MCP servers. The reply
+    /// carries `authUrl` and `requiresUserAction`; the CLI never opens a
+    /// browser itself.
+    pub async fn mcp_authenticate(&self, server_name: impl Into<String>) -> Result<Value> {
+        self.control_command(
+            serde_json::json!({ "subtype": "mcp_authenticate", "serverName": server_name.into() }),
+            self.options.initialize_timeout,
+        )
+        .await
+    }
+
     pub async fn get_context_usage(&self) -> Result<Value> {
         self.control_command(
             serde_json::json!({ "subtype": "get_context_usage" }),
