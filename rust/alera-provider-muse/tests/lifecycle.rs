@@ -281,3 +281,29 @@ async fn mcp_capabilities_follow_negotiated_grant_and_connection_lifecycle() {
         assert!(provider.capabilities().mcp_injection.is_empty());
     }
 }
+
+#[tokio::test]
+async fn a_resume_whose_live_view_is_unavailable_fails() {
+    let transport = ScriptedTransport::new([
+        initialize_response(),
+        response(
+            2,
+            json!({
+                "session": {"sessionId":"existing-session","status":"idle","activeTurnId":null},
+                "history": {"items": null, "noneReason": "projectionUnavailable"}
+            }),
+        ),
+    ]);
+    let mut provider =
+        MuseProvider::with_transport(transport, MuseProviderConfig::default()).unwrap();
+    provider.initialize().await.unwrap();
+    let error = provider
+        .start_session(SessionStartInput {
+            thread_id: "app-thread".into(),
+            resume_thread_id: Some("existing-session".into()),
+            ..SessionStartInput::default()
+        })
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("live view is unavailable"));
+}

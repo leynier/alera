@@ -295,6 +295,17 @@ impl MuseClient {
 
     pub async fn resume_session(&self, params: Map<String, Value>) -> Result<SessionSummary> {
         let result = self.command("session/resume", params, None).await?;
+        // A session whose live view Muse cannot build would never stream.
+        if result
+            .raw
+            .pointer("/history/noneReason")
+            .and_then(Value::as_str)
+            == Some("projectionUnavailable")
+        {
+            return Err(MuseSdkError::Protocol(
+                "Muse cannot stream this session because its live view is unavailable".into(),
+            ));
+        }
         let summary = result
             .raw
             .get("session")
