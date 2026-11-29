@@ -331,7 +331,7 @@ class const AgentChatAssistantMessage({
           if (item.isPartialContinuation)
             AgentChatPartialText(text: item.text)
           else if (item.text.trim().isNotEmpty)
-            AgentChatMarkdown(text: item.text),
+            AgentChatMarkdown(text: item.text, quotable: true),
           if (streaming)
             Padding(
               padding: const EdgeInsets.only(top: AleraTokens.space6),

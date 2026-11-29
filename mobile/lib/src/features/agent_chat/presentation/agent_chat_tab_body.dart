@@ -27,6 +27,7 @@ import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_rea
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_request_dock.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_shimmer.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_status_banner.dart';
+import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_tab_body_support.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_timeline_view.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_transition_announcer.dart';
 import 'package:alera_mobile/src/features/chat_tasks/application/mobile_chat_task_providers.dart';
@@ -119,7 +120,7 @@ class const AgentChatTabBody({
     final requests = view.timeline.requests;
     // A pending approval does not hold the message back: sending answers it.
     final approvalSend = agentChatApprovalSend(requests);
-    final problem = _providerProblem(instance, agentLabel);
+    final problem = agentChatProviderProblem(view, instance, agentLabel);
     final queueSteer =
         ref
             .watch(
@@ -221,6 +222,10 @@ class const AgentChatTabBody({
                 cwd: view.session.cwd,
                 memory: memory,
                 skills: skillList,
+                onQuote: canAct
+                    ? (text) =>
+                          agentChatQuoteIntoComposer(composer, focusNode, text)
+                    : null,
                 child: AgentChatHistoryActions(
                   onFork: canFork
                       ? (turnId) => unawaited(handlers.fork(turnId))
@@ -250,7 +255,7 @@ class const AgentChatTabBody({
                                 : agentLabel,
                             modelLabel: view.unselected
                                 ? null
-                                : _modelLabel(instance),
+                                : agentChatTabModelLabel(view, instance),
                             workspacePath: view.session.cwd,
                           )
                         : AleraEmptyState(
@@ -472,28 +477,5 @@ class const AgentChatTabBody({
         ],
       ),
     );
-  }
-
-  /// Why Send waits: no agent yet, or one the host cannot run right now.
-  String? _providerProblem(
-    AgentChatProviderInstance? instance,
-    String agentLabel,
-  ) {
-    if (view.unselected) {
-      return 'This chat has no agent yet. Pick one from the chip below.';
-    }
-    if (instance == null) return null;
-    if (!instance.enabled) return '$agentLabel is turned off on this host.';
-    if (!instance.available) {
-      return instance.unavailableReason ??
-          '$agentLabel is not available on this host.';
-    }
-    return null;
-  }
-
-  String _modelLabel(AgentChatProviderInstance? instance) {
-    final model = view.selection?.model;
-    if (model == null) return agentChatProviderDefaultLabel;
-    return instance?.modelById(model)?.label ?? model;
   }
 }

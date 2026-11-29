@@ -36,3 +36,17 @@ String? agentChatPreviewLine(String? text, {int maxLength = 140}) {
   }
   return null;
 }
+
+/// [draft] with [selection] appended as a Markdown blockquote, for Quote on
+/// selected reply text: every line of the selection starts with `> `, blank
+/// lines stay inside the quote as `>`, and a blank line separates the quote
+/// from text before it and from what the person types next.
+String agentChatQuoteIntoDraft(String draft, String selection) {
+  final lines = selection.replaceAll('\r\n', '\n').trim().split('\n');
+  if (lines.length == 1 && lines.single.trim().isEmpty) return draft;
+  final quote = lines
+      .map((line) => line.trim().isEmpty ? '>' : '> ${line.trimRight()}')
+      .join('\n');
+  final before = draft.trimRight();
+  return before.isEmpty ? '$quote\n\n' : '$before\n\n$quote\n\n';
+}

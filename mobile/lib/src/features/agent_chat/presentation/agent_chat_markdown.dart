@@ -27,6 +27,10 @@ class const AgentChatScope({
 
   /// The chat's skills, so messages draw the ones they invoked as chips.
   final List<AgentChatProviderSkill> skills = const <AgentChatProviderSkill>[],
+
+  /// Puts selected reply text into the draft as a quote; null where the
+  /// chat has no composer.
+  final ValueChanged<String>? onQuote,
   required super.child,
 }) extends InheritedWidget {
   static AgentChatScope? maybeOf(BuildContext context) =>
@@ -39,7 +43,8 @@ class const AgentChatScope({
       chatId != oldWidget.chatId ||
       cwd != oldWidget.cwd ||
       !identical(memory, oldWidget.memory) ||
-      !identical(skills, oldWidget.skills);
+      !identical(skills, oldWidget.skills) ||
+      (onQuote == null) != (oldWidget.onQuote == null);
 }
 
 /// Whether the fold under [key] is open: the person's own choice for this
@@ -68,13 +73,20 @@ void agentChatRememberFold(
 /// Agent Markdown in the shared viewer style. Web links open in the browser;
 /// file links open the workspace file viewer, which the user asked for by
 /// tapping, so it is the one navigation a message may cause.
-class const AgentChatMarkdown({super.key, required final String text})
-    extends ConsumerWidget {
+///
+/// A [quotable] message (an agent's reply) offers Quote on selected text,
+/// which puts the selection into the draft as a blockquote.
+class const AgentChatMarkdown({
+  super.key,
+  required final String text,
+  final bool quotable = false,
+}) extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => AleraMarkdownView(
     data: text,
     imageBuilder: _image,
     onLinkTap: (url) => unawaited(openAgentChatLink(context, url, ref: ref)),
+    onQuote: quotable ? AgentChatScope.maybeOf(context)?.onQuote : null,
   );
 }
 

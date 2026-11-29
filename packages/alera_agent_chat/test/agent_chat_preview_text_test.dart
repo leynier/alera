@@ -72,4 +72,16 @@ void main() {
       '1h 1m',
     );
   });
+
+  test('quoting selected text appends a blockquote to the draft', () {
+    expect(
+      agentChatQuoteIntoDraft('', 'Use the cache.'),
+      '> Use the cache.\n\n',
+    );
+    expect(
+      agentChatQuoteIntoDraft('Why?  \n', 'Line one\r\n\nLine two  '),
+      'Why?\n\n> Line one\n>\n> Line two\n\n',
+    );
+    expect(agentChatQuoteIntoDraft('keep', '   \n  '), 'keep');
+  });
 }

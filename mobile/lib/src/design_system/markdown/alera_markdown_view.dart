@@ -10,22 +10,62 @@ typedef AleraMarkdownImageBuilder = Widget Function(
   double? height,
 );
 
+/// The label of the selection menu item that quotes selected text.
+const String aleraMarkdownQuoteLabel = 'Quote';
+
 /// Read-only Markdown in the same look as the desktop Markdown viewer.
 ///
 /// Links and images are delegated to the caller, which owns the URI policy.
+/// With [onQuote], the menu of selected text also offers Quote, which hands
+/// the selection's plain text to the caller.
 class const AleraMarkdownView({
   super.key,
   required final String data,
   required final AleraMarkdownImageBuilder imageBuilder,
   required final ValueChanged<String> onLinkTap,
-}) extends StatelessWidget {
+  final ValueChanged<String>? onQuote,
+}) extends StatefulWidget {
+  @override
+  State<AleraMarkdownView> createState() => _AleraMarkdownViewState();
+}
+
+class _AleraMarkdownViewState extends State<AleraMarkdownView> {
+  String _selected = '';
+
   @override
   Widget build(BuildContext context) {
     final bodyStyle =
         Theme.of(context).textTheme.bodyMedium
             ?.copyWith(color: AleraTokens.foreground, height: 1.45) ??
         const TextStyle(color: AleraTokens.foreground, height: 1.45);
+    final onQuote = widget.onQuote;
     return SelectionArea(
+      onSelectionChanged: onQuote == null
+          ? null
+          : (content) => _selected = content?.plainText ?? '',
+      contextMenuBuilder: (context, state) {
+        final items = <ContextMenuButtonItem>[
+          ...state.contextMenuButtonItems,
+        ];
+        final selected = _selected;
+        if (onQuote != null && selected.trim().isNotEmpty) {
+          items.insert(
+            0,
+            ContextMenuButtonItem(
+              label: aleraMarkdownQuoteLabel,
+              onPressed: () {
+                state.hideToolbar();
+                state.clearSelection();
+                onQuote(selected);
+              },
+            ),
+          );
+        }
+        return AdaptiveTextSelectionToolbar.buttonItems(
+          anchors: state.contextMenuAnchors,
+          buttonItems: items,
+        );
+      },
       child: GptMarkdownTheme(
         gptThemeData: GptMarkdownThemeData(
           brightness: .dark,
@@ -36,10 +76,10 @@ class const AleraMarkdownView({
         child: DefaultTextStyle(
           style: bodyStyle,
           child: GptMarkdown(
-            data,
-            imageBuilder: imageBuilder,
+            widget.data,
+            imageBuilder: widget.imageBuilder,
             codeBuilder: _buildCodeBlock,
-            onLinkTap: (url, _) => onLinkTap(url),
+            onLinkTap: (url, _) => widget.onLinkTap(url),
           ),
         ),
       ),
