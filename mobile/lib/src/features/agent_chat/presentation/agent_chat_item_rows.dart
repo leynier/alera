@@ -3,6 +3,7 @@ import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
 import 'package:alera_mobile/src/design_system/icons/alera_icons.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_history_actions.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_markdown.dart';
+import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_mcp_sign_in_card.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_partial_text.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_shimmer.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_tool_details.dart';
@@ -45,6 +46,11 @@ class const AgentChatItemRowView({super.key, required final AgentChatItem item})
       tone: AleraTokens.error,
       icon: AleraIcons.loadFailed,
     ),
+    AgentChatItemType.notice when AgentChatMcpSignIn.fromItem(item) != null =>
+      AgentChatMcpSignInCard(
+        item: item,
+        signIn: AgentChatMcpSignIn.fromItem(item)!,
+      ),
     AgentChatItemType.notice => AgentChatNoticeCard(
       title: item.title ?? 'Notice',
       body: item.text.trim().isNotEmpty ? item.text : item.detail,
