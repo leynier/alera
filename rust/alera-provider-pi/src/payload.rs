@@ -51,7 +51,13 @@ pub(crate) fn file_change_title(title: &str) -> bool {
 }
 
 pub(crate) fn normalize_usage(value: &Value, complete: bool) -> Value {
-    let input = value.get("input").and_then(Value::as_u64);
+    // Pi counts cache reads and writes apart from uncached input; the
+    // canonical input total includes them.
+    let cached = |key: &str| value.get(key).and_then(Value::as_u64).unwrap_or(0);
+    let input = value
+        .get("input")
+        .and_then(Value::as_u64)
+        .map(|input| input + cached("cacheRead") + cached("cacheWrite"));
     let output = value.get("output").and_then(Value::as_u64);
     let mut usage = json!({
         "usageStatus": if complete { "complete" } else { "partial" },
@@ -73,4 +79,26 @@ pub(crate) fn normalize_usage(value: &Value, complete: bool) -> Value {
         }
     }
     usage
+}
+
+#[cfg(test)]
+mod tests {
+    use super::normalize_usage;
+    use serde_json::json;
+
+    #[test]
+    fn input_tokens_include_cache_reads_and_writes() {
+        let usage = normalize_usage(
+            &json!({"input": 10, "output": 5, "cacheRead": 100, "cacheWrite": 20}),
+            true,
+        );
+        assert_eq!(usage["inputTokens"], 130);
+        assert_eq!(usage["cachedInputTokens"], 100);
+        assert_eq!(usage["cacheCreationTokens"], 20);
+        assert_eq!(usage["outputTokens"], 5);
+        assert_eq!(
+            normalize_usage(&json!({"input": 7}), true)["inputTokens"],
+            7
+        );
+    }
 }
