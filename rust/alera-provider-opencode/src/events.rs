@@ -122,8 +122,17 @@ pub(crate) fn map_event<T: HttpTransport>(
             if let Some(active) = provider.active_turn.as_mut() {
                 active.execution_started = true;
             }
-            map_thread_state(&props, &thread_id, "active", raw)?
+            let mut state = map_thread_state(&props, &thread_id, "active", raw.clone())?;
+            state.provider_instance_id = provider.config.provider_instance_id.clone();
+            match provider.adopt_goal_execution(&thread_id, &raw)? {
+                Some(started) => {
+                    provider.queued_events.push_back(state);
+                    started
+                }
+                None => state,
+            }
         }
+        "rpc.opencode.goal.changed" => provider.map_goal_changed(&props, &thread_id, raw),
         "session.idle" => {
             if provider.client.config().generation == Generation::Legacy1 {
                 map_terminal(provider, &event.event_type, &props, &thread_id, raw)?

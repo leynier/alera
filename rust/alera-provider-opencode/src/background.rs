@@ -225,6 +225,10 @@ impl<T: HttpTransport> OpenCodeProvider<T> {
             // these only when they are done; the stream reports the outcome.
             Ok(Err(OpenCodeError::Timeout { .. })) => None,
             _ if interrupted => None,
+            // Pausing or clearing no goal is a no-op.
+            Ok(Err(error)) if error.to_string().contains(crate::goal::NO_GOAL_SET) => {
+                self.end_turn(&call.turn_id, TurnStatus::Completed, None)
+            }
             Ok(Err(error)) => {
                 let message = error.to_string();
                 self.end_turn(&call.turn_id, TurnStatus::Failed, Some(&message))

@@ -155,6 +155,7 @@ pub(crate) fn is_unknown_v2(event_type: &str) -> bool {
         "question.rejected",
         "todo.updated",
         "command.updated",
+        "rpc.opencode.goal.changed",
         "unreadable.execution.started",
         "unreadable.execution.ended",
     ];

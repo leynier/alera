@@ -77,6 +77,8 @@ pub struct OpenCodeProvider<T: HttpTransport> {
     /// A 2.x command turn whose command answered before any execution
     /// started, and when it ends unless one starts.
     pub(crate) idle_command: Option<(String, tokio::time::Instant)>,
+    /// The session's native goal is active, so OpenCode runs on its own.
+    pub(crate) goal_active: bool,
     /// The runtime mode the session's permission rules enforce.
     pub(crate) runtime_mode: alera_provider_protocol::RuntimeMode,
     /// The root session and the 1.x sub-agent sessions under it.
@@ -102,6 +104,7 @@ impl<T: HttpTransport> OpenCodeProvider<T> {
             native_parts: Default::default(),
             background: None,
             idle_command: None,
+            goal_active: false,
             runtime_mode: Default::default(),
             session_family: HashSet::new(),
         }
