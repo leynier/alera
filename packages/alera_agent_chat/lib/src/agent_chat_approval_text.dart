@@ -62,7 +62,7 @@ class const AgentChatApprovalText({
 // nothing or as a blank box, and some reorder the text beside them (bidi
 // overrides). A line feed and a tab draw as themselves and stay.
 final RegExp _undrawn = RegExp(
-  r'[\x00-\x08\x0B-\x1F\x7F-\x9F  \p{Cf}'
+  r'[\x00-\x08\x0B-\x1F\x7F-\x9F\u2028\u2029\p{Cf}'
   r'\p{Default_Ignorable_Code_Point}]',
   unicode: true,
 );
