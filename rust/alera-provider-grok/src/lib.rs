@@ -4,6 +4,7 @@
 //! runtime. This crate owns only Grok's launch policy and provider flavor.
 
 mod config;
+mod mcp_tools;
 mod provider;
 mod skill_invocation;
 mod skills;

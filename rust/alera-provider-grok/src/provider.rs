@@ -121,7 +121,11 @@ impl<T: JsonTransport> Provider for GrokProvider<T> {
     async fn next_event(
         &mut self,
     ) -> Result<Option<alera_provider_protocol::ProviderEvent>, ProviderError> {
-        self.inner.next_event().await
+        let mut event = self.inner.next_event().await?;
+        if let Some(event) = event.as_mut() {
+            crate::mcp_tools::normalize_mcp_tool(event);
+        }
+        Ok(event)
     }
 
     async fn close(&mut self) -> Result<(), ProviderError> {
