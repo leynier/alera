@@ -42,6 +42,8 @@ pub struct CursorProvider {
     streamed_assistant: bool,
     last_status_error_message: Option<String>,
     turn_ended: bool,
+    /// What Cursor billed for the run, summed over its turn-ended updates.
+    turn_usage: Option<turn_end::TurnUsage>,
     next_turn: u64,
     active_turn_id: Option<String>,
     stream_recovery_attempted: bool,
@@ -73,6 +75,7 @@ impl CursorProvider {
             streamed_assistant: false,
             last_status_error_message: None,
             turn_ended: false,
+            turn_usage: None,
             next_turn: 0,
             active_turn_id: None,
             stream_recovery_attempted: false,

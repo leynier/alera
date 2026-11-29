@@ -181,3 +181,57 @@ async fn other_errors_after_the_turn_ended_still_fail_it() {
     assert_eq!(terminal.payload["state"], "failed");
     assert_eq!(terminal.payload["errorMessage"], "Model unavailable");
 }
+
+#[tokio::test]
+async fn a_turn_reports_the_usage_its_turn_ended_updates_billed() {
+    use alera_provider_cursor::{CursorProvider, CursorProviderConfig};
+    use alera_provider_protocol::{EventKind, Provider, SessionStartInput, TurnInput};
+    use cursor_agent_sdk::{encode_connect_frame, CursorClient, MockBridgeTransport};
+    use serde_json::json;
+
+    let turn_ended = |input: u64, output: u64| {
+        encode_connect_frame(
+            &json!({ "interactionUpdate": { "type": "turn-ended", "usage": {
+            "inputTokens": input, "outputTokens": output,
+            "cacheReadTokens": 10, "cacheWriteTokens": 1
+        } } }),
+        )
+        .unwrap()
+    };
+    let mock = MockBridgeTransport::default();
+    mock.push_unary(Ok(json!({"message":"pong"})));
+    mock.push_unary(Ok(
+        json!({"bridgeVersion":"1.0.35","protocolVersion":"sdk.v1"}),
+    ));
+    mock.push_unary(Ok(json!({"agentId":"agent-1"})));
+    mock.push_stream(vec![
+        turn_ended(100, 20),
+        turn_ended(50, 5),
+        encode_connect_frame(&json!({"result":{"status":"finished"}})).unwrap(),
+    ]);
+    let client = CursorClient::with_transport(mock, "token").unwrap();
+    let mut provider = CursorProvider::new(client, CursorProviderConfig::default());
+    provider
+        .start_session(SessionStartInput::new("thread"))
+        .await
+        .unwrap();
+    provider.next_event().await.unwrap();
+    provider
+        .send_turn(TurnInput::text("thread", "hello"))
+        .await
+        .unwrap();
+    let completed = loop {
+        let event = provider.next_event().await.unwrap().unwrap();
+        if event.kind == EventKind::TurnCompleted {
+            break event;
+        }
+    };
+    assert_eq!(
+        completed.payload["tokenUsage"],
+        json!({
+            "usageScope": "main_agent", "usageStatus": "complete", "hasSubagents": false,
+            "inputTokens": 150, "cachedInputTokens": 20, "cacheCreationTokens": 2,
+            "outputTokens": 25
+        })
+    );
+}

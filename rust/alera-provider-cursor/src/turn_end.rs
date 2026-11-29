@@ -18,7 +18,18 @@ impl CursorProvider {
             return;
         };
         match update.get("type").and_then(Value::as_str) {
-            Some("turn-ended") => self.turn_ended = true,
+            Some("turn-ended") => {
+                self.turn_ended = true;
+                let usage = update
+                    .get("usage")
+                    .or_else(|| update.get("update").and_then(|value| value.get("usage")));
+                if let Some(usage) = usage.and_then(TurnUsage::read) {
+                    self.turn_usage = Some(match self.turn_usage.take() {
+                        Some(total) => total.add(usage),
+                        None => usage,
+                    });
+                }
+            }
             Some(
                 "step-started"
                 | "user-message-appended"
@@ -38,6 +49,16 @@ impl CursorProvider {
         &self,
         events: &mut Vec<ProviderEvent>,
     ) -> Result<(), ProviderError> {
+        if let Some(usage) = &self.turn_usage {
+            for event in events.iter_mut() {
+                if event.kind == EventKind::TurnCompleted
+                    && event.payload.get("tokenUsage").is_none()
+                {
+                    let complete = event.payload["state"] == "completed";
+                    event.payload["tokenUsage"] = usage.payload(complete);
+                }
+            }
+        }
         if let Some(message) = self.last_status_error_message.as_deref() {
             for event in events.iter_mut() {
                 if event.kind == EventKind::TurnCompleted
@@ -90,4 +111,57 @@ fn message_type(event: &ProviderEvent) -> Option<&str> {
 
 fn is_late_resume(message: Option<&Value>) -> bool {
     message.and_then(Value::as_str) == Some(RESUME_NO_PROGRESS_MESSAGE)
+}
+
+/// A turn-ended update's billed tokens.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct TurnUsage {
+    input: u64,
+    output: u64,
+    cache_read: u64,
+    cache_write: u64,
+    reasoning: Option<u64>,
+}
+
+impl TurnUsage {
+    fn read(usage: &Value) -> Option<Self> {
+        let count = |key: &str| usage.get(key).and_then(Value::as_u64);
+        Some(Self {
+            input: count("inputTokens")?,
+            output: count("outputTokens")?,
+            cache_read: count("cacheReadTokens").unwrap_or(0),
+            cache_write: count("cacheWriteTokens").unwrap_or(0),
+            reasoning: count("reasoningTokens"),
+        })
+    }
+
+    fn add(self, other: Self) -> Self {
+        Self {
+            input: self.input + other.input,
+            output: self.output + other.output,
+            cache_read: self.cache_read + other.cache_read,
+            cache_write: self.cache_write + other.cache_write,
+            reasoning: match (self.reasoning, other.reasoning) {
+                (None, None) => None,
+                (left, right) => Some(left.unwrap_or(0) + right.unwrap_or(0)),
+            },
+        }
+    }
+
+    /// Cursor's input tokens already include cache reads and writes.
+    fn payload(&self, complete: bool) -> Value {
+        let mut payload = serde_json::json!({
+            "usageScope": "main_agent",
+            "usageStatus": if complete { "complete" } else { "partial" },
+            "hasSubagents": false,
+            "inputTokens": self.input,
+            "cachedInputTokens": self.cache_read,
+            "cacheCreationTokens": self.cache_write,
+            "outputTokens": self.output,
+        });
+        if let Some(reasoning) = self.reasoning {
+            payload["reasoningTokens"] = serde_json::json!(reasoning);
+        }
+        payload
+    }
 }

@@ -17,6 +17,7 @@ impl CursorProvider {
         self.streamed_assistant = false;
         self.last_status_error_message = None;
         self.turn_ended = false;
+        self.turn_usage = None;
         self.stream_recovery_attempted = false;
         if let Some(session) = self.session.as_mut() {
             session.status = alera_provider_protocol::SessionStatus::Ready;
