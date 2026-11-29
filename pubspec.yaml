@@ -67,7 +67,7 @@ dependencies:
   flutter_soloud: ^4.1.7
   material_ui: ^1.11.1
 dev_dependencies:
-  alchemist: ^0.14.0
+  alchemist: ^0.15.0
   build_runner: ^2.16.0
   dart_mappable_builder: ^4.9.0
   drift_dev: ^2.34.5
