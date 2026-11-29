@@ -129,6 +129,10 @@ fn normalize_devin(event: &mut ProviderEvent) {
 }
 
 fn normalize_copilot(event: &mut ProviderEvent, state: &mut CopilotState) {
+    if event.kind == EventKind::TurnCompleted {
+        crate::copilot_session::mark_lost_session_turn(event);
+        return;
+    }
     if event.raw.as_ref().and_then(|raw| raw.method.as_deref()) == Some(COPILOT_SESSION_EVENT) {
         normalize_copilot_session_event(event, state);
         return;

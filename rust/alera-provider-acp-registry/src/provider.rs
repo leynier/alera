@@ -153,7 +153,13 @@ impl<T: JsonTransport> Provider for AcpRegistryProvider<T> {
         if input.model.is_none() {
             input.model = self.configured_model.clone();
         }
-        let session = self.inner.start_session(input).await?;
+        let resuming = input.resume_thread_id.is_some();
+        let session = match self.inner.start_session(input).await {
+            Err(error) if resuming && self.agent_flavor == AcpRegistryAgentFlavor::Copilot => {
+                return Err(crate::copilot_session::resume_error(error));
+            }
+            result => result?,
+        };
         if let Some(terminals) = &self.client_terminals {
             terminals.sync_session(&session);
         }

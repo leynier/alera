@@ -14,6 +14,7 @@ mod client_terminals_tests;
 mod client_terminals_wire;
 mod config;
 mod copilot_foreground;
+mod copilot_session;
 mod provider;
 mod registry_flavor;
 #[cfg(test)]
