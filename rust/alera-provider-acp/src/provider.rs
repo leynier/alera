@@ -348,6 +348,7 @@ impl<T: JsonTransport> Provider for AcpProvider<T> {
         let incoming = match self.next_incoming_watched().await? {
             crate::prompt_watch::Watched::Incoming(incoming) => incoming,
             crate::prompt_watch::Watched::Silent => return self.retire_silent_prompt(),
+            crate::prompt_watch::Watched::Tick => return Ok(Some(self.tick_event())),
         };
         let Some(mut incoming) = incoming else {
             // The runtime ends the turn's open items and requests on exit.

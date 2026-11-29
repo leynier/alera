@@ -122,6 +122,15 @@ fn swarm_launches(input: &Value) -> Vec<Launch> {
         .collect()
 }
 
+/// The `(role, prompt)` of each sub-agent an `invoke_subagent` or
+/// `swarm add` input starts.
+pub fn antigravity_subagent_launches(input: &Value) -> Vec<(String, String)> {
+    launches(input)
+        .into_iter()
+        .map(|launch| (launch.role, launch.prompt))
+        .collect()
+}
+
 fn bounded(text: &str) -> String {
     text.chars().take(MAX_TEXT).collect()
 }
@@ -183,6 +192,26 @@ pub(crate) fn subagent_task(event: &ProviderEvent) -> Option<ProviderEvent> {
     });
     if let (Some(summary), EventKind::TaskCompleted) = (summary, &kind) {
         payload["summary"] = Value::String(summary);
+    }
+    // A `swarm add` reply names the worker's conversation and model.
+    let data = &event.payload["data"];
+    let output_text = |key: &str| {
+        data.pointer(&format!("/rawOutput/{key}"))
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+    };
+    if let Some(child) = output_text("conversation_id") {
+        payload["childSessionId"] = Value::String(child.to_owned());
+    }
+    let model = output_text("model").or_else(|| {
+        data.pointer("/rawInput/model")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+    });
+    if let Some(model) = model {
+        payload["model"] = Value::String(model.to_owned());
     }
     let mut task = ProviderEvent::new(
         event.provider.clone(),

@@ -68,7 +68,15 @@ struct Armed {
 #[derive(Debug, Default)]
 pub(crate) struct PromptWatch {
     armed: Option<Armed>,
+    /// How long a wait for the agent may last before `next_event` returns
+    /// a tick, so a wrapper can poll work the agent reports only on disk.
+    tick: Option<Duration>,
+    /// A wrapper follows children the agent runs detached that still work.
+    detached_children_working: bool,
 }
+
+/// The event kind `next_event` returns when a tick passed with no frame.
+pub const ACP_TICK_EVENT: &str = "acp.tick";
 
 impl PromptWatch {
     pub(crate) fn armed(&self) -> bool {
@@ -141,19 +149,60 @@ fn is_activity(incoming: &AcpIncoming) -> bool {
 pub(crate) enum Watched {
     Incoming(Option<AcpIncoming>),
     Silent,
+    Tick,
 }
 
 impl<T: JsonTransport> AcpProvider<T> {
+    /// Makes `next_event` return an [`ACP_TICK_EVENT`] once `tick` passes
+    /// with no frame; `None` waits for frames only.
+    pub fn set_event_tick(&mut self, tick: Option<Duration>) {
+        self.prompt_watch.tick = tick.filter(|tick| !tick.is_zero());
+    }
+
+    /// Children the agent runs detached still work, so a silent prompt
+    /// waits on them rather than on nothing.
+    pub fn set_detached_children_working(&mut self, working: bool) {
+        self.prompt_watch.detached_children_working = working;
+    }
+
+    pub(crate) fn tick_event(&self) -> ProviderEvent {
+        let thread = self
+            .session
+            .as_ref()
+            .map(|session| session.thread_id.clone())
+            .unwrap_or_default();
+        let mut event = ProviderEvent::new(
+            self.config.provider.clone(),
+            self.config.provider_instance_id.clone(),
+            thread,
+            EventKind::Unknown(ACP_TICK_EVENT.into()),
+            Value::Null,
+            None,
+        );
+        event.turn_id = self
+            .session
+            .as_ref()
+            .and_then(|session| session.active_turn_id.clone());
+        event
+    }
+
     /// The next frame, or `Silent` once the running prompt's window passed
-    /// with nothing waiting that explains the silence.
+    /// with nothing waiting that explains the silence, or `Tick`.
     pub(crate) async fn next_incoming_watched(&mut self) -> Result<Watched, ProviderError> {
+        let tick = self.prompt_watch.tick;
         let Some(timeout) = self
             .config
             .prompt_inactivity_timeout
             .filter(|_| self.prompt_watch.armed())
         else {
-            let incoming = self.client.next_incoming().await.map_err(acp_error)?;
-            return Ok(Watched::Incoming(incoming));
+            let Some(tick) = tick else {
+                let incoming = self.client.next_incoming().await.map_err(acp_error)?;
+                return Ok(Watched::Incoming(incoming));
+            };
+            return match tokio::time::timeout(tick, self.client.next_incoming()).await {
+                Ok(incoming) => Ok(Watched::Incoming(incoming.map_err(acp_error)?)),
+                Err(_) => Ok(Watched::Tick),
+            };
         };
         loop {
             let now = Now::current();
@@ -170,12 +219,18 @@ impl<T: JsonTransport> AcpProvider<T> {
                 continue;
             }
             let slice = remaining.min(PROMPT_INACTIVITY_SLICE);
-            if let Ok(incoming) = tokio::time::timeout(slice, self.client.next_incoming()).await {
-                let incoming = incoming.map_err(acp_error)?;
-                if incoming.as_ref().is_some_and(is_activity) {
-                    self.prompt_watch.progress(Now::current());
+            let ticks = tick.is_some_and(|tick| tick < slice);
+            let slice = tick.filter(|_| ticks).unwrap_or(slice);
+            match tokio::time::timeout(slice, self.client.next_incoming()).await {
+                Ok(incoming) => {
+                    let incoming = incoming.map_err(acp_error)?;
+                    if incoming.as_ref().is_some_and(is_activity) {
+                        self.prompt_watch.progress(Now::current());
+                    }
+                    return Ok(Watched::Incoming(incoming));
                 }
-                return Ok(Watched::Incoming(incoming));
+                Err(_) if ticks => return Ok(Watched::Tick),
+                Err(_) => {}
             }
         }
     }
@@ -183,7 +238,10 @@ impl<T: JsonTransport> AcpProvider<T> {
     /// Whether the silence waits on someone: an open request, a running
     /// tool call or a working child session.
     fn prompt_inactivity_paused(&self) -> bool {
-        if !self.pending_requests.is_empty() || self.children.any_running() {
+        if !self.pending_requests.is_empty()
+            || self.children.any_running()
+            || self.prompt_watch.detached_children_working
+        {
             return true;
         }
         self.session.as_ref().is_some_and(|session| {

@@ -185,6 +185,21 @@ impl<T: JsonTransport> AcpProvider<T> {
         follow
     }
 
+    /// Sends `session/cancel` for the session with no turn running: agy
+    /// ends its running commands and the children it runs detached.
+    pub async fn cancel_session_work(
+        &mut self,
+    ) -> Result<(), alera_provider_protocol::ProviderError> {
+        let session = self
+            .session
+            .clone()
+            .ok_or(alera_provider_protocol::ProviderError::Closed)?;
+        self.client
+            .cancel(&session.native_thread_id)
+            .await
+            .map_err(crate::runtime_response::acp_error)
+    }
+
     fn task_event(
         &self,
         kind: EventKind,
