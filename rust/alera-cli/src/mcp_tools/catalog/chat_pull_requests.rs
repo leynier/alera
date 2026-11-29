@@ -1,7 +1,7 @@
 //! Pull requests linked to the chat (`chatOrchestrationPullRequestsV1`),
 //! ported from T3 Code: link, unlink, list, watch and unwatch. A watch wakes
-//! the chat with a message on failed or passed checks, new comments or a
-//! conflict; delegated children link but never watch.
+//! the chat with a message on failed or passed checks, new comments, a
+//! conflict, a merge or a close; delegated children link but never watch.
 
 use super::{execute, read};
 use crate::mcp_tools::schema::{object, string};
@@ -52,7 +52,7 @@ pub(super) fn tools() -> Vec<ToolSpec> {
         execute(
             "watch_pull_request",
             "Watch Pull Request",
-            "Watch an open PR for this chat, linking it first if needed. Alera wakes you on failed checks, passed checks, new comments or reviews, or conflicts. Handle old comments first; only later ones wake you. After this call, end your turn. The watch stays on after each wake, so do not call this again on a wake. A wake is not a merge decision: check readiness yourself. Delegated children never watch. For PR waits, no sleep, loops or gh --watch.",
+            "Watch an open PR for this chat, linking it first if needed. Alera wakes you on failed checks, passed checks, checks that finish after a failure, new comments or reviews, conflicts, and once when it merges or closes. The result reports checks that already pass, or a PR already merged or closed. Handle old comments first; only later ones wake you. After this call, end your turn. The watch stays on after each wake, so do not call this again on a wake. A wake is not a merge decision: check readiness yourself. Delegated children never watch. For PR waits, no sleep, loops or gh --watch.",
             target,
             |arguments| invocation("watch", arguments),
         ),

@@ -50,7 +50,7 @@ pub(crate) use identity::{resolve_identity, ForgeIdentity, ForgeKind};
 pub(crate) use links::create_and_link;
 #[cfg(test)]
 pub(crate) use model::MergeMethod as ForgeMergeMethod;
-pub(crate) use model::{preferred_merge_method, MergeMethod};
+pub(crate) use model::{preferred_merge_method, provider_unavailable, MergeMethod};
 #[cfg(test)]
 pub(crate) use provider::CommentSource as ForgeCommentSource;
 pub(crate) use provider::{CreateInput, ForgeProvider};

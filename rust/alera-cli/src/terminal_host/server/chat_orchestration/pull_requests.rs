@@ -9,6 +9,11 @@ use crate::terminal_host::host_error::{HostError, HostResult};
 
 use super::authorization::{require_lineage_for_chat, OrchestrationCaller};
 use super::service::ChatOrchestrationService;
+use crate::terminal_host::server::chat_pull_request_checks::checks_state;
+use crate::terminal_host::server::chat_pull_request_notices::start_state;
+use crate::terminal_host::server::chat_pull_request_watch::read as read_watched;
+
+pub(super) const CHECKS_ALREADY_PASSED: &str = "Checks already pass on this head, so no wake will come for them. Act on that now; the watch still wakes you on later changes.";
 
 pub(crate) const CHILD_CANNOT_WATCH: &str = "This chat is a delegated child, so it cannot watch pull requests. Its parent chat owns the pull request: finish your task and report back instead.";
 pub(super) const CHILD_NEXT: &str =
@@ -231,14 +236,49 @@ impl ChatOrchestrationService {
             self.link_pull_request(Some(chat_id.clone()), url, caller)
                 .await?;
         }
+        let mut result = json!({
+            "chatId": chat_id,
+            "provider": pull_request.provider,
+            "repository": pull_request.repository,
+            "number": pull_request.number,
+            "url": pull_request.url,
+            "watching": watching,
+            "wasWatching": was_watching,
+        });
+        // A new watch reads the review once: its state is the baseline, and
+        // the agent hears what it already shows.
+        let start = if watching && !was_watching {
+            self.start_read(&chat_id, &pull_request).await
+        } else {
+            None
+        };
+        let review = start.as_ref().map(|snapshot| &snapshot["review"]);
+        let ended = review.and_then(|review| match review["state"].as_str() {
+            Some("MERGED") => Some("merged"),
+            Some("CLOSED") => Some("closed"),
+            _ => None,
+        });
+        if let Some(ended) = ended {
+            if was_watching {
+                self.store
+                    .set_agent_chat_pull_request_watch(&chat_id, &pull_request.url, false, None)
+                    .await
+                    .map_err(state_error)?;
+            }
+            result["watching"] = json!(false);
+            result["state"] = json!(ended);
+            result["next"] = json!(format!(
+                "This PR is already {ended}, so there is nothing to watch. Report that and end your turn."
+            ));
+            return Ok(result);
+        }
         if existing.is_some() || watching {
             let state = if watching && !was_watching {
-                Some(
-                    crate::terminal_host::server::chat_pull_request_notices::start_state(
-                        existing.as_ref().and_then(|row| row.watch_state.as_ref()),
-                        None,
-                    ),
-                )
+                Some(start_state(
+                    existing.as_ref().and_then(|row| row.watch_state.as_ref()),
+                    start.as_ref(),
+                    chrono::Utc::now().timestamp_millis(),
+                ))
             } else {
                 existing.as_ref().and_then(|row| row.watch_state.clone())
             };
@@ -252,14 +292,29 @@ impl ChatOrchestrationService {
                 .await
                 .map_err(state_error)?;
         }
-        Ok(json!({
-            "chatId": chat_id,
-            "provider": pull_request.provider,
-            "repository": pull_request.repository,
-            "number": pull_request.number,
-            "url": pull_request.url,
-            "watching": watching,
-            "wasWatching": was_watching,
-        }))
+        if let Some(review) = review {
+            let checks = checks_state(review);
+            result["checksState"] = json!(checks);
+            if checks == "passed" {
+                result["next"] = json!(CHECKS_ALREADY_PASSED);
+            }
+        }
+        Ok(result)
+    }
+
+    /// The review as the watch's first read sees it, when it can be read.
+    async fn start_read(&self, chat_id: &str, pull_request: &PullRequestRef) -> Option<Value> {
+        let chat = self.runtime.snapshot(chat_id).await.ok()?;
+        let workspace_id = chat["workspaceId"].as_str()?;
+        let snapshot = read_watched(
+            &self.store,
+            workspace_id,
+            pull_request.number,
+            &pull_request.url,
+        )
+        .await
+        .ok()?;
+        (snapshot["authStatus"] == "authenticated" && snapshot["review"].is_object())
+            .then_some(snapshot)
     }
 }
