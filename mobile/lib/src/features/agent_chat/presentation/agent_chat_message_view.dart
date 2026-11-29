@@ -1,17 +1,14 @@
-import 'dart:async';
-
 import 'package:alera_agent_chat/alera_agent_chat.dart';
 import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
 import 'package:alera_mobile/src/design_system/icons/alera_icons.dart';
-import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_history_actions.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_markdown.dart';
+import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_message_actions.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_message_attachments.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_partial_text.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_shimmer.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_skill_chips.dart';
 import 'package:alera_mobile/src/features/chat_tasks/presentation/chat_task_notice.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 /// A prompt the person sent, right-aligned like the desktop transcript.
 /// Input another chat sent, or a wake for finished delegated tasks, reads as
@@ -36,7 +33,7 @@ class const AgentChatUserMessage({
       partial: item.isPartialContinuation,
       attachments: item.attachments,
       steer: steer,
-      footer: _MessageActions(
+      footer: AgentChatMessageActions(
         text: item.text,
         time: item.createdAt,
         rewindTurnId: item.isPartialContinuation ? null : item.turnId,
@@ -343,84 +340,16 @@ class const AgentChatAssistantMessage({
           else if (item.text.trim().isNotEmpty)
             Align(
               alignment: Alignment.centerLeft,
-              child: _MessageActions(
+              child: AgentChatMessageActions(
                 text: item.text,
                 time: item.createdAt,
                 forkTurnId: item.turnId,
+                shareable: true,
               ),
             ),
         ],
       ),
     );
-  }
-}
-
-enum _HistoryAction { fork, rewind }
-
-/// Copy and time under a message, plus Fork From Here under an answer and
-/// Rewind To Here under a prompt where the chat supports them.
-class const _MessageActions({
-  required final String text,
-  final DateTime? time,
-  final String? forkTurnId,
-  final String? rewindTurnId,
-}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final stamp = time;
-    final history = AgentChatHistoryActions.maybeOf(context);
-    final fork = forkTurnId == null ? null : history?.onFork;
-    final rewind = rewindTurnId == null ? null : history?.onRewind;
-    return Row(
-      mainAxisSize: .min,
-      children: <Widget>[
-        IconButton(
-          tooltip: 'Copy Message',
-          visualDensity: .compact,
-          onPressed: () => unawaited(_copy(context)),
-          icon: const Icon(AleraIcons.copy, size: AleraTokens.space16),
-        ),
-        if (stamp != null && stamp.millisecondsSinceEpoch > 0)
-          Text(
-            MaterialLocalizations.of(context)
-                .formatTimeOfDay(TimeOfDay.fromDateTime(stamp.toLocal())),
-            style: Theme.of(context).textTheme.labelSmall
-                ?.copyWith(color: AleraTokens.foregroundFaint),
-          ),
-        if (fork != null || rewind != null)
-          PopupMenuButton<_HistoryAction>(
-            tooltip: 'Message Actions',
-            icon: const Icon(AleraIcons.more, size: AleraTokens.space16),
-            onSelected: (action) {
-              if (action == _HistoryAction.fork) {
-                fork?.call(forkTurnId!);
-              } else {
-                rewind?.call(rewindTurnId!);
-              }
-            },
-            itemBuilder: (context) => <PopupMenuEntry<_HistoryAction>>[
-              if (fork != null)
-                const PopupMenuItem<_HistoryAction>(
-                  value: _HistoryAction.fork,
-                  height: AleraTokens.minTapTarget,
-                  child: Text('Fork From Here'),
-                ),
-              if (rewind != null)
-                const PopupMenuItem<_HistoryAction>(
-                  value: _HistoryAction.rewind,
-                  height: AleraTokens.minTapTarget,
-                  child: Text('Rewind To Here'),
-                ),
-            ],
-          ),
-      ],
-    );
-  }
-
-  Future<void> _copy(BuildContext context) async {
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    await Clipboard.setData(ClipboardData(text: text));
-    messenger?.showSnackBar(const SnackBar(content: Text('Message copied')));
   }
 }
 

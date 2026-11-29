@@ -78,6 +78,10 @@ abstract final class const AleraIcons._() {
   static const IconData groupByArea = LucideIcons.layoutGrid;
   static const IconData ungrouped = LucideIcons.tableOfContents;
   static const IconData viewImage = LucideIcons.image;
+  static const IconData share = LucideIcons.share2;
+  static const IconData saveImage = LucideIcons.imageDown;
+  static const IconData favorite = LucideIcons.star;
+  static const IconData quote = LucideIcons.textQuote;
   static const IconData imageError = LucideIcons.imageOff;
   static const IconData sourceView = LucideIcons.code;
   static const IconData code = LucideIcons.code;
