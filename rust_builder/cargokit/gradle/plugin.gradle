@@ -170,7 +170,8 @@ class CargoKitPlugin implements Plugin<Project> {
                     ndkVersion = plugin.project.android.ndkVersion
                     sdkDirectory = plugin.project.android.sdkDirectory
                     minSdkVersion = plugin.project.android.defaultConfig.minSdkVersion.apiLevel as int
-                    compileSdkVersion = plugin.project.android.compileSdkVersion.substring(8) as int
+                    // AGP 9 reports "android-37.0"; older versions report "android-36".
+                    compileSdkVersion = (plugin.project.android.compileSdkVersion =~ /android-(\d+)/)[0][1] as int
                     targetPlatforms = platforms
                     bundleSharedCxxRuntime = project.cargokit.bundleSharedCxxRuntime
                     pluginFile = CargoKitPlugin.file
