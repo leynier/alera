@@ -214,3 +214,109 @@ async fn a_dropped_prompt_sends_its_handoff_again() {
         .await;
     assert!(session.handoff_pending);
 }
+
+/// A live provider that does nothing; only its presence matters.
+struct IdleProvider;
+
+#[async_trait::async_trait]
+impl alera_provider_protocol::Provider for IdleProvider {
+    fn kind(&self) -> ProviderKind {
+        ProviderKind::Codex
+    }
+    fn capabilities(&self) -> alera_provider_protocol::ProviderCapabilities {
+        Default::default()
+    }
+    fn session(&self) -> Option<&alera_provider_protocol::ProviderSession> {
+        None
+    }
+    async fn initialize(&mut self) -> Result<(), alera_provider_protocol::ProviderError> {
+        Ok(())
+    }
+    async fn start_session(
+        &mut self,
+        _: alera_provider_protocol::SessionStartInput,
+    ) -> Result<alera_provider_protocol::ProviderSession, alera_provider_protocol::ProviderError>
+    {
+        Err(alera_provider_protocol::ProviderError::Unsupported(
+            "no launch".into(),
+        ))
+    }
+    async fn send_turn(
+        &mut self,
+        _: alera_provider_protocol::TurnInput,
+    ) -> Result<alera_provider_protocol::TurnStartResult, alera_provider_protocol::ProviderError>
+    {
+        Err(alera_provider_protocol::ProviderError::Unsupported(
+            "no inference".into(),
+        ))
+    }
+    async fn interrupt(
+        &mut self,
+        _: alera_provider_protocol::InterruptInput,
+    ) -> Result<(), alera_provider_protocol::ProviderError> {
+        Ok(())
+    }
+    async fn respond(
+        &mut self,
+        _: alera_provider_protocol::RuntimeResponse,
+    ) -> Result<(), alera_provider_protocol::ProviderError> {
+        Ok(())
+    }
+    async fn next_event(
+        &mut self,
+    ) -> Result<Option<ProviderEvent>, alera_provider_protocol::ProviderError> {
+        Ok(None)
+    }
+    async fn close(&mut self) -> Result<(), alera_provider_protocol::ProviderError> {
+        Ok(())
+    }
+}
+
+fn exited(session: &ChatSession, exit_kind: &str) -> ProviderEvent {
+    event(
+        session,
+        EventKind::SessionExited,
+        json!({"reason": "Pi process exited", "exitKind": exit_kind}),
+    )
+}
+
+#[tokio::test]
+async fn an_orderly_exit_while_idle_stops_the_session_instead_of_failing_it() {
+    let (_root, mut session) = session_fixture().await;
+    session.provider = Some(Box::new(IdleProvider));
+    let exit = exited(&session, "orderly");
+    session.apply_provider_event(exit).await;
+    assert!(session.provider.is_none());
+    assert_eq!(session.header.session.status, "stopped");
+    assert_eq!(session.header.session.error_message, None);
+    let recovery = session.header.recovery.clone().unwrap_or(Value::Null);
+    assert_ne!(recovery["kind"], "providerExited");
+}
+
+#[tokio::test]
+async fn an_orderly_exit_during_a_turn_still_fails_it() {
+    let (_root, mut session) = session_fixture().await;
+    session.provider = Some(Box::new(IdleProvider));
+    start_turn(&mut session, "turn-1");
+    let exit = exited(&session, "orderly");
+    session.apply_provider_event(exit).await;
+    assert_eq!(session.header.session.status, "error");
+    assert_eq!(session.header.turn_mut("turn-1").unwrap().status, "failed");
+    assert_eq!(
+        session.header.recovery.as_ref().unwrap()["kind"],
+        "providerExited"
+    );
+}
+
+#[tokio::test]
+async fn an_exit_the_provider_calls_an_error_fails_even_while_idle() {
+    let (_root, mut session) = session_fixture().await;
+    session.provider = Some(Box::new(IdleProvider));
+    let exit = exited(&session, "error");
+    session.apply_provider_event(exit).await;
+    assert_eq!(session.header.session.status, "error");
+    assert_eq!(
+        session.header.session.error_message.as_deref(),
+        Some("The provider session exited.")
+    );
+}

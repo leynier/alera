@@ -36,8 +36,7 @@ impl ChatSession {
                 }
             }
             EventKind::SessionExited => {
-                self.provider_failed("The provider session exited.".into())
-                    .await;
+                self.provider_session_exited(&event).await;
                 return;
             }
             EventKind::TurnStarted => {

@@ -425,6 +425,7 @@ impl<T: JsonTransport> Provider for PiProvider<T> {
                     }
                 };
                 let Some(message) = received else {
+                    let idle = self.idle();
                     self.pending_calls.clear();
                     self.pending_order.clear();
                     self.pending_ui.clear();
@@ -436,7 +437,7 @@ impl<T: JsonTransport> Provider for PiProvider<T> {
                         return Ok(None);
                     }
                     self.session_exit_emitted = true;
-                    let event = lifecycle::session_exited(self);
+                    let event = lifecycle::session_exited(self, idle);
                     event.validate()?;
                     return Ok(Some(event));
                 };

@@ -209,3 +209,43 @@ async fn assistant_failure_without_error_text_still_fails_terminal_settlement() 
     assert_eq!(failed.payload["state"], "failed");
     assert_eq!(failed.payload["errorMessage"], "Pi reported a model error");
 }
+
+async fn session_exit(provider: &mut PiProvider<MockTransport>) -> ProviderEvent {
+    loop {
+        let event = next_valid_event(provider).await;
+        if event.kind == EventKind::SessionExited {
+            return event;
+        }
+    }
+}
+
+#[tokio::test]
+async fn pi_exiting_while_idle_is_an_orderly_exit() {
+    let mut provider = PiProvider::new(
+        MockTransport::new(vec![state_response("alera-pi-1")]),
+        PiProviderConfig::default(),
+    );
+    provider
+        .start_session(SessionStartInput::new("thread"))
+        .await
+        .unwrap();
+    let exit = session_exit(&mut provider).await;
+    assert_eq!(exit.payload["exitKind"], "orderly");
+    assert_eq!(exit.payload["recoverable"], true);
+}
+
+#[tokio::test]
+async fn pi_exiting_during_a_turn_is_still_an_error() {
+    let mut provider = PiProvider::new(
+        MockTransport::new(vec![
+            state_response("alera-pi-1"),
+            prompt_ack(),
+            json!({ "type": "agent_start" }),
+        ]),
+        PiProviderConfig::default(),
+    );
+    start_turn(&mut provider).await;
+    let exit = session_exit(&mut provider).await;
+    assert_eq!(exit.payload["exitKind"], "error");
+    assert_eq!(exit.payload["recoverable"], false);
+}

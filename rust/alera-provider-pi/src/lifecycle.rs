@@ -29,7 +29,12 @@ pub(crate) fn prompt_failed<T: JsonTransport>(
     )
 }
 
-pub(crate) fn session_exited<T: JsonTransport>(provider: &PiProvider<T>) -> ProviderEvent {
+/// Pi ending its stream. With nothing in flight (`idle`) the exit is orderly
+/// and the session ends as stopped; otherwise it is an error.
+pub(crate) fn session_exited<T: JsonTransport>(
+    provider: &PiProvider<T>,
+    idle: bool,
+) -> ProviderEvent {
     let thread_id = provider
         .session
         .as_ref()
@@ -40,11 +45,19 @@ pub(crate) fn session_exited<T: JsonTransport>(provider: &PiProvider<T>) -> Prov
         provider.config.instance_id.clone(),
         thread_id,
         EventKind::SessionExited,
-        json!({
-            "reason": "Pi process exited",
-            "recoverable": false,
-            "exitKind": "error"
-        }),
+        if idle {
+            json!({
+                "reason": "Pi process exited while idle",
+                "recoverable": true,
+                "exitKind": "orderly"
+            })
+        } else {
+            json!({
+                "reason": "Pi process exited",
+                "recoverable": false,
+                "exitKind": "error"
+            })
+        },
         Some(RawEvent {
             source: "pi.rpc".into(),
             method: Some("eof".into()),
@@ -52,4 +65,19 @@ pub(crate) fn session_exited<T: JsonTransport>(provider: &PiProvider<T>) -> Prov
             payload: Value::Null,
         }),
     )
+}
+
+impl<T: JsonTransport> PiProvider<T> {
+    /// Nothing in flight: a session with no turn, call, open request,
+    /// compaction or settled turn still to report.
+    pub(crate) fn idle(&self) -> bool {
+        self.session
+            .as_ref()
+            .is_some_and(|session| session.active_turn_id.is_none())
+            && self.pending_calls.is_empty()
+            && self.pending_ui.is_empty()
+            && !self.compact_pending
+            && self.settle_message.is_none()
+            && self.prompt_failure.is_none()
+    }
 }

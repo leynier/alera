@@ -54,6 +54,7 @@ mod session_projection_segments;
 mod session_projection_subagents;
 mod session_projection_usage;
 mod session_provider;
+mod session_provider_exit;
 mod session_question_answers;
 mod session_queue;
 mod session_requests;
