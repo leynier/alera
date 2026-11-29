@@ -133,7 +133,7 @@ class _CollapsibleTextState extends State<_CollapsibleText> {
     final text = widget.item.text;
     final skills = AgentChatSkillsScope.of(context);
     if (!agentChatMessageCollapses(text)) {
-      return AgentChatMarkdown(data: text, skills: skills, quoteCards: true);
+      return AgentChatMarkdown(data: text, skills: skills, userMessage: true);
     }
     final expansion = widget.expansion;
     final expanded =
@@ -150,7 +150,7 @@ class _CollapsibleTextState extends State<_CollapsibleText> {
       crossAxisAlignment: CrossAxisAlignment.end,
       children: <Widget>[
         if (expanded)
-          AgentChatMarkdown(data: text, skills: skills, quoteCards: true)
+          AgentChatMarkdown(data: text, skills: skills, userMessage: true)
         else
           Text.rich(
             TextSpan(children: agentChatSkillTextSpans(text, skills)),

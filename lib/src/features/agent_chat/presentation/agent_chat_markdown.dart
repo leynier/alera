@@ -32,8 +32,9 @@ class const AgentChatMarkdown({
   /// Skills whose mentions draw as chips, for the person's own messages.
   final List<AgentChatProviderSkill> skills = const <AgentChatProviderSkill>[],
 
-  /// Block quotes draw as inset cards, for the person's own messages.
-  final bool quoteCards = false,
+  /// The person's own message: block quotes draw as inset cards and the
+  /// spaces typed at the start of a line stay.
+  final bool userMessage = false,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -43,10 +44,12 @@ class const AgentChatMarkdown({
     );
     final skillToken = agentChatSkillMarkdownToken(skills);
     return AleraMarkdownView(
-      data: agentChatDollarMath(data),
+      data: agentChatDollarMath(
+        userMessage ? agentChatKeepLeadingWhitespace(data) : data,
+      ),
       style: style,
       inlineTokens: <AleraMarkdownInlineToken>[?skillToken],
-      quoteCards: quoteCards,
+      quoteCards: userMessage,
       onLinkTap: onOpenLink,
       imageBuilder: (context, source, width, height) => Tooltip(
         message: source,
@@ -71,6 +74,36 @@ class const AgentChatMarkdown({
       ),
     );
   }
+}
+
+final RegExp _fence = RegExp(r'^\s{0,3}(```|~~~)');
+final RegExp _leadingWhitespace = RegExp(r'^[ \t]+');
+final RegExp _indentedBlock = RegExp(
+  r'^[ \t]*(?:[-*+]|\d+[.)]|>|#{1,6}|\|)(?:\s|$)',
+);
+
+/// [markdown] with the spaces and tabs typed at the start of a line kept as
+/// non-breaking spaces, so a sent message shows its indentation instead of
+/// Markdown dropping it. Lines inside code fences, and list items, quotes,
+/// headings and table rows, whose indentation Markdown reads, stay as they
+/// are.
+String agentChatKeepLeadingWhitespace(String markdown) {
+  var fenced = false;
+  return markdown
+      .split('\n')
+      .map((line) {
+        if (_fence.hasMatch(line)) {
+          fenced = !fenced;
+          return line;
+        }
+        if (fenced || _indentedBlock.hasMatch(line)) return line;
+        return line.replaceFirstMapped(
+          _leadingWhitespace,
+          (match) =>
+              match[0]!.replaceAll('\t', '    ').replaceAll(' ', '\u00a0'),
+        );
+      })
+      .join('\n');
 }
 
 bool _markdownFence(String language) =>

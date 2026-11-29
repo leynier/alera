@@ -122,12 +122,26 @@ void main() {
       _app(
         const AgentChatMarkdown(
           data: '> quoted text\n\nMy question',
-          quoteCards: true,
+          userMessage: true,
         ),
       ),
     );
     expect(
       find.byKey(const ValueKey<String>('alera-markdown-quote-card')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a sent message shows the spaces it was typed with', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        const AgentChatMarkdown(data: 'Plan\n    indented', userMessage: true),
+      ),
+    );
+    expect(
+      find.textContaining('\u00a0\u00a0\u00a0\u00a0indented'),
       findsOneWidget,
     );
   });
