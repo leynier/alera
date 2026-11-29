@@ -10,7 +10,9 @@ use super::ids::{new_id, now};
 use super::item_normalization::segment_complete_item;
 use super::provider_traits::provider_traits;
 use super::session::{ChatSession, DeferredTurn, FLUSH_TEXT_BYTES};
-use super::session_turn_admission::provider_attachments;
+use super::session_turn_admission::{
+    is_bare_compact, provider_attachments, NOTHING_TO_COMPACT_MESSAGE,
+};
 use super::wire::{ChatItem, ChatTurn, STREAM_TEXT};
 
 #[cfg(test)]
@@ -100,6 +102,9 @@ impl ChatSession {
             return Err(unsupported(
                 alera_provider_protocol::COMPACTION_UNSUPPORTED_MESSAGE,
             ));
+        }
+        if input.attachments.is_empty() && self.handoff_pending && is_bare_compact(&input.text) {
+            return Err(conflict("nothingToCompact", NOTHING_TO_COMPACT_MESSAGE));
         }
         let per_turn_model = self.apply_turn_configuration(&input).await?;
         self.derive_first_send_title(&input.text).await;

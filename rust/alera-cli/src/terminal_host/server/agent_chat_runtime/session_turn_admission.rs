@@ -65,6 +65,16 @@ pub(super) fn slash_command_name(text: &str) -> Option<&str> {
     (!name.is_empty() && !name.contains('/')).then_some(name)
 }
 
+/// What a `/compact` sent while the transcript handoff is pending answers,
+/// as T3 Code d7ea20f3d9: the fresh native session holds none of the
+/// conversation yet, so compacting it would summarize nothing.
+pub(super) const NOTHING_TO_COMPACT_MESSAGE: &str = "Nothing to compact yet: this thread's earlier conversation reaches the agent with your next message. Send a message before compacting.";
+
+/// A prompt that is exactly `/compact`.
+pub(super) fn is_bare_compact(text: &str) -> bool {
+    text.trim().eq_ignore_ascii_case("/compact")
+}
+
 impl ChatSession {
     /// Whether `text` invokes one of the provider's slash commands, which
     /// must reach it verbatim to run as a command.
@@ -85,7 +95,7 @@ impl ChatSession {
     /// False for a bare `/compact` to a provider without native compaction:
     /// one Alera knows compacts, or one whose session lists the command.
     pub(super) fn supports_compact_command(&self, text: &str) -> bool {
-        if !text.trim().eq_ignore_ascii_case("/compact") {
+        if !is_bare_compact(text) {
             return true;
         }
         matches!(

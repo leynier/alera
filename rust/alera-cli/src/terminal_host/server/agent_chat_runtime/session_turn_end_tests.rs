@@ -171,3 +171,20 @@ async fn compact_needs_a_provider_with_compaction() {
             .collect();
     assert!(session.supports_compact_command("/compact"));
 }
+
+#[tokio::test]
+async fn compact_waits_for_the_pending_transcript_handoff() {
+    let (_root, mut session) = session_fixture().await;
+    session.handoff_pending = true;
+    let input: super::super::commands::SendInput = serde_json::from_value(json!({
+        "client_message_id": "c1", "text": "/compact", "attachments": [], "delivery": "auto",
+    }))
+    .unwrap();
+    let error = session
+        .start_turn(input, &CallerCtx::runtime())
+        .await
+        .unwrap_err();
+    assert_eq!(error.wire_response(1)["errorCode"], "nothingToCompact");
+    assert!(session.header.turns.is_empty());
+    assert!(session.handoff_pending);
+}
