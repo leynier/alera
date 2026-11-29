@@ -49,7 +49,8 @@ impl ClaudeProvider {
                 if !message.session_id.is_empty() {
                     self.set_native_thread(&message.session_id);
                 }
-                vec![self.event(
+                let reset = self.reset_context_usage(message.raw.clone());
+                let mut events = vec![self.event(
                     EventKind::ThreadMetadataUpdated,
                     json!({
                         "metadata": {
@@ -57,7 +58,9 @@ impl ClaudeProvider {
                         }
                     }),
                     self.raw("conversation_reset", message.raw),
-                )]
+                )];
+                events.extend(reset);
+                events
             }
             Message::Unknown(payload) => {
                 let message_type = payload

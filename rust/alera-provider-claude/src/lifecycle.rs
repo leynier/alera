@@ -51,14 +51,9 @@ impl ClaudeProvider {
     ) -> Result<Self, ProviderError> {
         let (request_tx, request_rx) = mpsc::channel(32);
         // The CLI inherits the configured env over the process env.
-        let context_usage = super::context_usage::ContextUsage::from_env(|key| {
-            config
-                .options
-                .env
-                .get(key)
-                .cloned()
-                .or_else(|| std::env::var(key).ok())
-        });
+        let context_usage = super::context_usage::ContextUsage::new(
+            crate::context_settings::auto_compact_window(&config.options),
+        );
         Ok(Self {
             config,
             transport,

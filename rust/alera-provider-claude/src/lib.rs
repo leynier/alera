@@ -5,6 +5,7 @@
 //! Claude Agent SDK for both process and injected transports.
 
 mod claude_settings;
+mod context_settings;
 mod model_discovery;
 mod provider;
 mod skills;

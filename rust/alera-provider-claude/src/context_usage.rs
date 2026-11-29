@@ -3,14 +3,30 @@
 //! and, with partial messages on, on stream `message_start` and
 //! `message_delta`. The model's window comes from the result's `modelUsage`.
 //!
-//! `autoCompactTokens` is reported only when `CLAUDE_CODE_AUTO_COMPACT_WINDOW`
-//! is set, as the window minus Claude Code's 33,000-token reserve.
+//! `autoCompactTokens` is reported only when Claude's settings or env set an
+//! auto-compact window (`context_settings`), as the window minus Claude
+//! Code's 33,000-token reserve. After an advisor call the totals can count
+//! the context twice, so the last `iterations[type=message]` pass is read,
+//! as T3 Code e632155b3a. `/clear` resets the meter, as 3eeec6f3a4.
 
 use super::*;
 use claude_agent_sdk::AssistantMessage;
 
-const AUTO_COMPACT_WINDOW_ENV: &str = "CLAUDE_CODE_AUTO_COMPACT_WINDOW";
 const AUTO_COMPACT_RESERVE_TOKENS: u64 = 33_000;
+
+/// The last main-model pass of [usage], or [usage] itself.
+fn main_pass(usage: &Value) -> &Value {
+    usage
+        .get("iterations")
+        .and_then(Value::as_array)
+        .and_then(|passes| {
+            passes
+                .iter()
+                .rev()
+                .find(|pass| pass.get("type").and_then(Value::as_str) == Some("message"))
+        })
+        .unwrap_or(usage)
+}
 
 #[derive(Debug, Clone, Copy, Default)]
 struct RequestUsage {
@@ -22,6 +38,7 @@ struct RequestUsage {
 
 impl RequestUsage {
     fn from_value(usage: &Value) -> Option<Self> {
+        let usage = main_pass(usage);
         let number = |key: &str| usage.get(key).and_then(Value::as_u64).unwrap_or(0);
         Some(Self {
             input: usage.get("input_tokens")?.as_u64()?,
@@ -44,6 +61,7 @@ impl RequestUsage {
     /// A `message_delta` keeps the start's input counts unless it names
     /// them; its output count replaces the start's.
     fn merge_delta(self, usage: &Value) -> Self {
+        let usage = main_pass(usage);
         let pick =
             |key: &str, current: u64| usage.get(key).and_then(Value::as_u64).unwrap_or(current);
         Self {
@@ -67,19 +85,10 @@ pub(crate) struct ContextUsage {
 }
 
 impl ContextUsage {
-    pub(crate) fn from_env(lookup: impl Fn(&str) -> Option<String>) -> Self {
-        let disabled = |key: &str| {
-            lookup(key).is_some_and(|value| {
-                let value = value.trim().to_ascii_lowercase();
-                !value.is_empty() && value != "0" && value != "false"
-            })
-        };
-        let auto_compact_window = lookup(AUTO_COMPACT_WINDOW_ENV)
-            .and_then(|value| value.trim().parse::<u64>().ok())
-            .filter(|window| *window > AUTO_COMPACT_RESERVE_TOKENS)
-            .filter(|_| !disabled("DISABLE_AUTO_COMPACT") && !disabled("DISABLE_COMPACT"));
+    pub(crate) fn new(auto_compact_window: Option<u64>) -> Self {
         Self {
-            auto_compact_window,
+            auto_compact_window: auto_compact_window
+                .filter(|window| *window > AUTO_COMPACT_RESERVE_TOKENS),
             ..Self::default()
         }
     }
@@ -178,6 +187,17 @@ impl ClaudeProvider {
         Some(self.context_event(fields, "compact_boundary", payload.clone()))
     }
 
+    /// `/clear` and every other reset discard the conversation, so the
+    /// meter starts over at zero.
+    pub(super) fn reset_context_usage(&mut self, raw: Value) -> Option<ProviderEvent> {
+        let state = &mut self.context_usage;
+        state.message_id = None;
+        state.request = None;
+        state.context = Some(0);
+        let fields = state.fields()?;
+        Some(self.context_event(fields, "conversation_reset", raw))
+    }
+
     /// Adds the context fields to the turn's `tokenUsage` and learns the
     /// model's window from `modelUsage`.
     pub(super) fn attach_context_usage(
@@ -260,26 +280,38 @@ fn model_window(model_usage: &Value, model: Option<&str>) -> Option<u64> {
 
 #[cfg(test)]
 mod tests {
-    use super::ContextUsage;
+    use super::{ContextUsage, RequestUsage};
+    use serde_json::json;
 
     #[test]
-    fn the_auto_compact_point_needs_a_window_above_the_reserve() {
-        let usage = |value: &str| {
-            ContextUsage::from_env(|key| {
-                (key == "CLAUDE_CODE_AUTO_COMPACT_WINDOW").then(|| value.to_owned())
-            })
-        };
-        assert_eq!(usage("150000").threshold(), Some(117_000));
-        assert_eq!(usage("33000").threshold(), None);
-        assert_eq!(usage("x").threshold(), None);
-        let mut known = usage("200000");
+    fn the_auto_compact_point_needs_a_window_below_the_models() {
+        assert_eq!(ContextUsage::new(Some(150_000)).threshold(), Some(117_000));
+        assert_eq!(ContextUsage::new(Some(33_000)).threshold(), None);
+        assert_eq!(ContextUsage::new(None).threshold(), None);
+        let mut known = ContextUsage::new(Some(200_000));
         known.window = Some(200_000);
         assert_eq!(known.threshold(), None);
-        let disabled = ContextUsage::from_env(|key| match key {
-            "CLAUDE_CODE_AUTO_COMPACT_WINDOW" => Some("150000".into()),
-            "DISABLE_AUTO_COMPACT" => Some("1".into()),
-            _ => None,
+    }
+
+    #[test]
+    fn an_advisor_response_is_measured_by_its_last_main_pass() {
+        let usage = json!({
+            "input_tokens": 90, "cache_read_input_tokens": 9000, "output_tokens": 700,
+            "iterations": [
+                {"type": "message", "input_tokens": 40, "cache_read_input_tokens": 4000, "output_tokens": 300},
+                {"type": "advisor_message", "input_tokens": 9, "output_tokens": 9},
+                {"type": "message", "input_tokens": 50, "cache_read_input_tokens": 5000, "output_tokens": 400},
+                {"type": "advisor_message", "input_tokens": 1, "output_tokens": 1}
+            ]
         });
-        assert_eq!(disabled.threshold(), None);
+        let request = RequestUsage::from_value(&usage).unwrap();
+        assert_eq!(request.context(), 5450);
+        let plain =
+            RequestUsage::from_value(&json!({"input_tokens": 10, "output_tokens": 2})).unwrap();
+        assert_eq!(plain.context(), 12);
+        let merged = plain.merge_delta(
+            &json!({"iterations": [{"type": "message", "input_tokens": 20, "output_tokens": 5}]}),
+        );
+        assert_eq!(merged.context(), 25);
     }
 }

@@ -253,6 +253,10 @@ impl Provider for ClaudeProvider {
             Default::default()
         };
         self.session_effort = options.effort.clone();
+        // The session's cwd, model and `--settings` pick the compaction window.
+        self.context_usage = context_usage::ContextUsage::new(
+            crate::context_settings::auto_compact_window(&options),
+        );
         let plan_at_start = options.permission_mode.as_deref() == Some("plan")
             && input.options.get("interactionMode").and_then(Value::as_str) == Some("plan");
         self.plan_interaction.store(plan_at_start, Ordering::SeqCst);

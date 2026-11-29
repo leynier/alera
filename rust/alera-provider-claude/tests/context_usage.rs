@@ -153,3 +153,19 @@ async fn a_configured_auto_compact_window_sets_the_tick() {
     assert_eq!(reports[0]["autoCompactTokens"], 117_000);
     assert_eq!(usage["autoCompactTokens"], 117_000);
 }
+
+#[tokio::test]
+async fn a_conversation_reset_starts_the_meter_over() {
+    let model = "claude-sonnet-4-6";
+    let result = turns(
+        isolated_config(),
+        vec![vec![
+            assistant("msg-1", usage(5, 100, 2000, 3), None, model),
+            json!({"type": "conversation_reset", "session_id": "native-session", "uuid": "r",
+                   "new_conversation_id": "fresh"}),
+            result_message(false, None),
+        ]],
+    )
+    .await;
+    assert_eq!(contexts(&result[0].0), vec![2108, 0]);
+}
