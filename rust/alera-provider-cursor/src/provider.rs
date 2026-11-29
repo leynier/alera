@@ -225,6 +225,9 @@ impl Provider for CursorProvider {
         let effort = alera_provider_protocol::reasoning_effort(&input.options)?.map(str::to_owned);
         if effort.is_some() {
             self.discover_effort_models().await?;
+        } else {
+            let model = input.model.clone().or_else(|| self.config.model.clone());
+            self.discover_default_params(model.as_deref()).await;
         }
         if self.session.is_some() {
             return Err(ProviderError::InvalidState(
@@ -306,13 +309,13 @@ impl Provider for CursorProvider {
         let effort = alera_provider_protocol::reasoning_effort(&input.options)?
             .map(str::to_owned)
             .or(self.session_effort.clone());
+        let model = input.model.or_else(|| session.model.clone());
         if effort.is_some() {
             self.discover_effort_models().await?;
+        } else {
+            self.discover_default_params(model.as_deref()).await;
         }
-        let model = self.model_selection(
-            input.model.or_else(|| session.model.clone()),
-            effort.as_deref(),
-        )?;
+        let model = self.model_selection(model, effort.as_deref())?;
         let options = SendOptions {
             model,
             enable_deltas: Some(true),

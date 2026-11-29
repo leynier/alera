@@ -117,6 +117,46 @@ impl CursorProvider {
         } else {
             Vec::new()
         };
+        let mut params = params;
+        if let Some(model) = self.effort_models.iter().find(|model| model.id == id) {
+            params.extend(default_params(model, &params));
+        }
         Ok(Some(ModelSelection { id, params }))
     }
+
+    /// Reads the catalog for the default parameters of [model], when the
+    /// session can and has not; a failed read leaves them unset.
+    pub(super) async fn discover_default_params(&mut self, model: Option<&str>) {
+        if model.is_some() && self.config.api_key.is_some() && self.effort_models.is_empty() {
+            let _ = self.discover_effort_models().await;
+        }
+    }
+}
+
+/// Some Cursor plans reject a run that leaves a catalog parameter unset, so
+/// every run sends the default variant's values, as T3 Code d3ef7e8e52 does.
+/// Fast mode stays off until it is picked.
+fn default_params(model: &SdkModel, explicit: &[ModelParameterValue]) -> Vec<ModelParameterValue> {
+    let default = model.variants.iter().find(|variant| variant.is_default);
+    model
+        .parameters
+        .iter()
+        .filter(|parameter| !explicit.iter().any(|value| value.id == parameter.id))
+        .filter_map(|parameter| {
+            let value = if matches!(parameter.id.as_str(), "fast" | "fastMode" | "fast_mode") {
+                "false".to_owned()
+            } else {
+                default?
+                    .params
+                    .iter()
+                    .find(|value| value.id == parameter.id)?
+                    .value
+                    .clone()
+            };
+            Some(ModelParameterValue {
+                id: parameter.id.clone(),
+                value,
+            })
+        })
+        .collect()
 }

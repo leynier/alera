@@ -91,3 +91,62 @@ async fn unadvertised_effort_is_rejected_before_creating_agent() {
         .iter()
         .any(|(path, _)| path.ends_with("CreateAgent")));
 }
+
+#[tokio::test]
+async fn every_run_sends_the_catalog_default_parameters() {
+    let catalog = json!({"id":"max","parameters":[
+        {"id":"reasoning_effort","values":[{"value":"medium"},{"value":"high"}]},
+        {"id":"max_mode","values":[{"value":"true"},{"value":"false"}]},
+        {"id":"fast","values":[{"value":"true"},{"value":"false"}]}
+    ],"variants":[{"isDefault":true,"params":[
+        {"id":"reasoning_effort","value":"medium"},{"id":"max_mode","value":"true"},
+        {"id":"fast","value":"true"}
+    ]}]});
+    let mock = MockBridgeTransport::default();
+    mock.push_unary(Ok(json!({"message":"pong"})));
+    mock.push_unary(Ok(json!({"protocolVersion":"sdk.v1"})));
+    mock.push_unary(Ok(json!({"models":[catalog]})));
+    mock.push_unary(Ok(json!({"agentId":"native","model":{"id":"max"}})));
+    mock.push_stream(Vec::new());
+    let client = CursorClient::with_transport(mock.clone(), "token").unwrap();
+    let mut provider = CursorProvider::new(
+        client,
+        CursorProviderConfig {
+            api_key: Some("mock-api-key".into()),
+            model: Some("max".into()),
+            ..Default::default()
+        },
+    );
+    provider
+        .start_session(SessionStartInput::new("app"))
+        .await
+        .unwrap();
+    let mut turn = TurnInput::text("app", "hello");
+    turn.options.insert("reasoningEffort".into(), json!("high"));
+    provider.send_turn(turn).await.unwrap();
+    let calls = mock.calls();
+    let params = |suffix: &str| {
+        calls
+            .iter()
+            .find(|(path, _)| path.ends_with(suffix))
+            .unwrap()
+            .1["options"]["model"]["params"]
+            .clone()
+    };
+    assert_eq!(
+        params("CreateAgent"),
+        json!([
+            {"id":"reasoning_effort","value":"medium"},
+            {"id":"max_mode","value":"true"},
+            {"id":"fast","value":"false"}
+        ])
+    );
+    assert_eq!(
+        params("Send"),
+        json!([
+            {"id":"reasoning_effort","value":"high"},
+            {"id":"max_mode","value":"true"},
+            {"id":"fast","value":"false"}
+        ])
+    );
+}
