@@ -64,6 +64,8 @@ pub struct OpenCodeProvider<T: HttpTransport> {
     pub(crate) next_turn: u64,
     pub(crate) scoped_mcp_servers: Vec<String>,
     pub(crate) mcp_tool_ids: HashSet<String>,
+    /// The 2.x tool names by call id; later tool events carry only the id.
+    pub(crate) tool_names: HashMap<String, String>,
     pub(crate) native_parts: crate::native_parts::NativeParts,
     pub(crate) background: Option<crate::background::BackgroundCall>,
     /// The runtime mode the session's permission rules enforce.
@@ -87,6 +89,7 @@ impl<T: HttpTransport> OpenCodeProvider<T> {
             next_turn: 0,
             scoped_mcp_servers: Vec::new(),
             mcp_tool_ids: HashSet::new(),
+            tool_names: HashMap::new(),
             native_parts: Default::default(),
             background: None,
             runtime_mode: Default::default(),

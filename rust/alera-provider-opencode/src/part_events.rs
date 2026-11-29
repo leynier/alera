@@ -55,6 +55,19 @@ pub(crate) fn map_part_updated<T: HttpTransport>(
         .or_else(|| part.get("status"))
         .and_then(Value::as_str)
         .map(|status| match status {
+            "completed" | "done"
+                if part
+                    .get("tool")
+                    .and_then(Value::as_str)
+                    .is_some_and(|tool| {
+                        crate::tool_events::command_failed(
+                            tool,
+                            part.get("state").and_then(|state| state.get("metadata")),
+                        )
+                    }) =>
+            {
+                ItemStatus::Failed
+            }
             "completed" | "done" => ItemStatus::Completed,
             "error" | "failed" => ItemStatus::Failed,
             "declined" => ItemStatus::Declined,

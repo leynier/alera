@@ -362,7 +362,7 @@ fn map_compaction(
     Ok(event)
 }
 
-fn map_plan(
+pub(crate) fn map_plan(
     props: &Value,
     thread_id: &str,
     turn_id: Option<String>,
