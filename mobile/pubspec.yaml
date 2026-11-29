@@ -77,6 +77,7 @@ dependencies:
   speech_to_text: ^7.4.0
   flutter_soloud: ^5.0.2
   gal: ^3.0.1
+  material_ui: ^1.11.1
 
 dev_dependencies:
   shared_preferences_platform_interface: ^2.4.2
