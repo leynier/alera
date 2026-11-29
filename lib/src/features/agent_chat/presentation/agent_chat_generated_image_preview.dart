@@ -1,12 +1,13 @@
 import 'package:alera/src/app/theme/alera_tokens.dart';
 import 'package:alera/src/features/agent_chat/application/agent_chat_generated_images.dart';
+import 'package:alera/src/features/agent_chat/application/agent_chat_providers.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// The image a completed `image_generation` item saved, under its row.
-/// Clicking it opens the file; nothing shows while it loads or when the
-/// host cannot serve it.
+/// The image a completed `image_generation` item saved, or one a tool
+/// viewed (`agentChatViewedImagesV1`), under its row. Clicking it opens the
+/// file; nothing shows while it loads or when the host cannot serve it.
 class const AgentChatGeneratedImagePreview({
   super.key,
   required final AgentChatRef chat,
@@ -18,6 +19,18 @@ class const AgentChatGeneratedImagePreview({
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final path = item.imagePath;
+    final viewed = agentChatItemImageIsViewed(item);
+    if (viewed &&
+        !(ref
+                .watch(
+                  agentChatCapabilityProvider(
+                    AgentChatWire.viewedImagesCapability,
+                  ),
+                )
+                .value ??
+            false)) {
+      return const SizedBox.shrink();
+    }
     final image = ref
         .watch(
           agentChatGeneratedImageProvider(
@@ -37,7 +50,7 @@ class const AgentChatGeneratedImagePreview({
       ),
       child: Semantics(
         button: true,
-        label: 'Generated image, open ${item.imagePath}',
+        label: '${viewed ? 'Image' : 'Generated image'}, open $path',
         child: MouseRegion(
           cursor: SystemMouseCursors.click,
           child: GestureDetector(

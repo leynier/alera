@@ -85,6 +85,7 @@ pub(super) const MOBILE_HELLO_CAPABILITIES: &[&str] = &[
     "agentChatAcpChildSessionsV1",
     "agentChatWorkflowsV1",
     "agentChatGeneratedImagesV1",
+    "agentChatViewedImagesV1",
     "agentChatTransfersV1",
     "agentChatForceStopV1",
     "agentChatTitleGenerationV1",

@@ -430,12 +430,7 @@ class _ActionRowState extends State<_ActionRow> {
 
 /// The chat to read [item]'s generated image from, when it saved one.
 AgentChatRef? _previewsImage(AgentChatItem item, AgentChatRef? chat) =>
-    item.type == AgentChatItemType.imageGeneration &&
-        !item.isInProgress &&
-        !item.isFailed &&
-        item.imagePath != null
-    ? chat
-    : null;
+    agentChatShowsItemImage(item) ? chat : null;
 
 class const _RowHeader({
   super.key,

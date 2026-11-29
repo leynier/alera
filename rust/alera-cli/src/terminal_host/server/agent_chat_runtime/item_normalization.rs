@@ -67,7 +67,36 @@ pub(crate) fn normalized_fields(item_type: &str, data: &Value) -> Map<String, Va
             }
         }
     }
+    if !image {
+        if let Some(path) = viewed_image_path(&normalized) {
+            normalized.insert("imagePath".into(), Value::String(path));
+        }
+    }
     normalized
+}
+
+/// Tools that read a file: one that opened an image shows it.
+const FILE_READ_TOOLS: &[&str] = &["read", "read_file", "readfile", "view_image", "view"];
+const FILE_PATH_KEYS: &[&str] = &["file_path", "filePath", "path", "absolute_path"];
+const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "gif", "webp"];
+
+/// The absolute image path a file-read tool opened (Claude `Read`, an ACP
+/// `read`), so clients can show it through `agentChat.generatedImage`.
+fn viewed_image_path(normalized: &Map<String, Value>) -> Option<String> {
+    let tool = normalized.get("toolName")?.as_str()?.to_ascii_lowercase();
+    if !FILE_READ_TOOLS.contains(&tool.as_str()) {
+        return None;
+    }
+    let input = normalized.get("input")?;
+    let path = FILE_PATH_KEYS
+        .iter()
+        .find_map(|key| input.get(*key).and_then(Value::as_str))?;
+    let extension = std::path::Path::new(path)
+        .extension()?
+        .to_str()?
+        .to_ascii_lowercase();
+    (std::path::Path::new(path).is_absolute() && IMAGE_EXTENSIONS.contains(&extension.as_str()))
+        .then(|| path.to_owned())
 }
 
 fn command_string(value: &Value) -> Option<Value> {
@@ -157,6 +186,17 @@ mod tests {
         assert_eq!(viewed["imagePath"], "/w/a.png");
         let tool = normalized_fields("dynamic_tool_call", &json!({"savedPath": "/w/a.png"}));
         assert!(!tool.contains_key("imagePath"));
+        let read = json!({"toolName": "Read", "input": {"file_path": "/w/shot.PNG"}});
+        assert_eq!(
+            normalized_fields("dynamic_tool_call", &read)["imagePath"],
+            "/w/shot.PNG"
+        );
+        let text = json!({"toolName": "Read", "input": {"file_path": "/w/notes.md"}});
+        assert!(!normalized_fields("dynamic_tool_call", &text).contains_key("imagePath"));
+        let relative = json!({"toolName": "Read", "input": {"file_path": "shot.png"}});
+        assert!(!normalized_fields("dynamic_tool_call", &relative).contains_key("imagePath"));
+        let other = json!({"toolName": "Write", "input": {"file_path": "/w/shot.png"}});
+        assert!(!normalized_fields("file_change", &other).contains_key("imagePath"));
     }
 
     #[test]

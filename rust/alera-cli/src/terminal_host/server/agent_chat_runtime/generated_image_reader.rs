@@ -1,6 +1,7 @@
 //! `agentChat.generatedImage` (`agentChatGeneratedImagesV1`): one piece of
-//! the image an `image_generation` item saved. Only the stored item names
-//! the file; a client path is never read.
+//! the image an `image_generation` item saved, or (`agentChatViewedImagesV1`)
+//! one a tool viewed in the chat. Only the stored item names the file; a
+//! client path is never read.
 
 use alera_core::runtime::AgentChatStoreError;
 use base64::Engine;
@@ -58,13 +59,17 @@ impl AgentChatRuntime {
     }
 }
 
-/// The saved path of a stored `image_generation` item.
+/// The image file a stored item names: what an `image_generation` item
+/// saved, or (`agentChatViewedImagesV1`) what an `image_view` item or a
+/// file-read tool opened. The runtime derived that path from the provider's
+/// item; a client never names one.
 pub(super) fn generated_image_path(item: &Value) -> HostResult<String> {
     if item["type"] != "image_generation" {
-        return Err(conflict(
-            "notGeneratedImage",
-            "The item is not a generated image.",
-        ));
+        return item["normalized"]["imagePath"]
+            .as_str()
+            .filter(|path| !path.trim().is_empty())
+            .map(str::to_owned)
+            .ok_or_else(|| conflict("notGeneratedImage", "The item shows no image."));
     }
     item["normalized"]["imagePath"]
         .as_str()

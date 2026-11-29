@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:alera_agent_chat/src/agent_chat_item.dart';
 import 'package:alera_agent_chat/src/agent_chat_json.dart';
 import 'package:alera_agent_chat/src/agent_chat_lifecycle_repository.dart';
 import 'package:alera_agent_chat/src/agent_chat_repository.dart';
@@ -19,6 +20,17 @@ const Set<String> agentChatGeneratedImageMimeTypes = <String>{
   'image/gif',
   'image/webp',
 };
+
+/// Whether [item] names an image the timeline can show under its row: one
+/// an `image_generation` item saved, or (`agentChatViewedImagesV1`) one a
+/// tool viewed. A running or failed item shows none yet.
+bool agentChatShowsItemImage(AgentChatItem item) =>
+    item.imagePath != null && !item.isInProgress && !item.isFailed;
+
+/// Whether [item]'s image is one a tool viewed rather than generated, so a
+/// client reads it only from a runtime with `agentChatViewedImagesV1`.
+bool agentChatItemImageIsViewed(AgentChatItem item) =>
+    item.type != AgentChatItemType.imageGeneration;
 
 /// One piece of an image a provider generated (`agentChat.generatedImage`).
 /// [contentToken] names the file's version, so pieces of a file that changed

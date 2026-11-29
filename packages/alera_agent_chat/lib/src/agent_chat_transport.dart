@@ -63,6 +63,10 @@ abstract final class AgentChatWire {
   /// `image_generation` item saved on the host.
   static const String generatedImagesCapability = 'agentChatGeneratedImagesV1';
 
+  /// `agentChat.generatedImage` also reads the image an `image_view` item or
+  /// a file-read tool opened, from the path the runtime derived for it.
+  static const String viewedImagesCapability = 'agentChatViewedImagesV1';
+
   /// Sessions carry the `stop` a running turn received, marked
   /// `unresponsiveAt` when the agent ignores it, and `agentChat.forceStop`
   /// ends that turn by stopping the agent's process.
