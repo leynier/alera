@@ -1,6 +1,31 @@
 use serde_json::{json, Value};
 
+use super::models::{DelegateInput, DelegateMode};
 use crate::terminal_host::host_error::{HostError, HostResult};
+
+/// The request a `delegate` receipt digests: what the caller asked, before
+/// inheritance fills anything in.
+pub(super) fn receipt_payload(input: &DelegateInput) -> Value {
+    let mut payload = json!({
+        "task": input.task,
+        "title": input.title,
+        "role": input.role,
+        "notify": input.notify,
+        "mode": match input.mode { DelegateMode::Async => "async", DelegateMode::Wait => "wait" },
+        "waitSeconds": input.wait_seconds,
+        "agent": {"providerInstanceId": input.agent.provider_instance_id, "model": input.agent.model, "options": input.agent.options},
+        "runtimeMode": input.runtime_mode,
+        "interactionMode": input.interaction_mode,
+        "target": input.target.store_target(),
+    });
+    if let Some(parent) = &input.parent_chat_id {
+        payload["parentChatId"] = json!(parent);
+    }
+    if let Some(schema) = &input.output_schema {
+        payload["outputSchema"] = schema.clone();
+    }
+    payload
+}
 
 /// Only effort has a verified runtime validation and adapter mapping. Other
 /// provider options cannot bypass the host's launch or permission policy.

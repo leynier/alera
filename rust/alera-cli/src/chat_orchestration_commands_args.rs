@@ -54,6 +54,10 @@ pub enum ChatAction {
     Cancel(ChatCancelArgs),
     /// Interrupt the active turn of a child chat.
     Interrupt(ChatInterruptArgs),
+    /// Submit the bound chat's typed result for the task that asked for one
+    /// with an output schema.
+    #[command(name = "submit-output")]
+    SubmitOutput(ChatSubmitOutputArgs),
     /// Mark background tasks of the bound chat that its agent waits on.
     #[command(name = "background-wait")]
     BackgroundWait(ChatBackgroundWaitArgs),
@@ -169,6 +173,10 @@ pub struct ChatDelegateArgs {
     /// Interaction mode for the child.
     #[arg(long = "interaction-mode", value_parser = ["default", "plan"])]
     pub interaction_mode: Option<String>,
+    /// JSON Schema (at most 32,000 characters) the child's result must
+    /// match; it submits the value with `chat submit-output`.
+    #[arg(long = "output-schema", value_name = "json")]
+    pub output_schema: Option<String>,
 }
 
 #[derive(Debug, Args)]
@@ -208,6 +216,10 @@ pub struct ChatSendArgs {
     /// Ask the child to deliver a completion notification for this message.
     #[arg(long)]
     pub expect_reply: bool,
+    /// JSON Schema the reply's result must match; needs --expect-reply and
+    /// always queues.
+    #[arg(long = "output-schema", value_name = "json")]
+    pub output_schema: Option<String>,
 }
 
 #[derive(Debug, Args)]
@@ -262,6 +274,28 @@ pub struct ChatWaitArgs {
     /// Return when any task settles instead of waiting for all tasks.
     #[arg(long, default_value = "all", value_parser = ["any", "all"])]
     pub until: String,
+    /// Also wait for the output a completed task still owes.
+    #[arg(long = "until-output")]
+    pub until_output: bool,
+}
+
+#[derive(Debug, Args)]
+#[command(group(
+    clap::ArgGroup::new("json-source")
+        .required(true)
+        .multiple(false)
+        .args(["json", "json_file", "json_stdin"])
+))]
+pub struct ChatSubmitOutputArgs {
+    /// JSON text matching the task's output schema.
+    #[arg(long, value_name = "text")]
+    pub json: Option<String>,
+    /// Read the JSON text from a UTF-8 file.
+    #[arg(long = "json-file", value_name = "path")]
+    pub json_file: Option<String>,
+    /// Read the JSON text from standard input.
+    #[arg(long = "json-stdin")]
+    pub json_stdin: bool,
 }
 
 #[derive(Debug, Args)]

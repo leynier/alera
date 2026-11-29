@@ -299,6 +299,12 @@ pub(super) fn task_launch_options(input: &DelegateInput) -> Value {
     if let Some(mode) = &input.interaction_mode {
         options.insert("interactionMode".into(), json!(mode));
     }
+    if let Some(schema) = &input.output_schema {
+        options.insert(
+            alera_core::runtime::OUTPUT_SCHEMA_KEY.into(),
+            schema.clone(),
+        );
+    }
     Value::Object(options)
 }
 

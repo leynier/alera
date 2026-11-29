@@ -18,6 +18,10 @@ use crate::mcp_tools::{Invocation, ToolInputError, ToolSpec, MAX_WAIT_SECONDS};
 const DELIVERY_MODES: &[&str] = &["auto", "queue"];
 const NOTIFY_MODES: &[&str] = &["always", "settled_only", "never"];
 
+fn output_schema(subject: &str) -> serde_json::Value {
+    json!({"type": "object", "description": format!("{subject} as data: a JSON Schema of at most 32,000 characters. The child submits a value matching it with chat_submit_output, and chat_task_status and chat_task_wait return it as output.")})
+}
+
 pub(super) fn tools() -> Vec<ToolSpec> {
     vec![
         read(
@@ -105,6 +109,7 @@ pub(super) fn tools() -> Vec<ToolSpec> {
                         ("agent", json!({"type": "object", "description": "Provider/model selection: providerInstanceId, model, options.reasoningEffort. A new chat defaults to this chat's provider instance, its model on the same instance, and its effort when the instance, model and host match and options is absent; options {} clears the effort."})),
                         ("runtimeMode", one_of("Defaults to this chat's mode; omit it unless the user asks for a supervised child. approval-required and auto-accept-edits pause the child at each approval until a person approves it in the child chat. It is not a read-only switch: state limits in the task. A mode above this chat's fails with mode_ceiling.", RUNTIME_MODES)),
                         ("interactionMode", one_of("Interaction mode.", INTERACTION_MODES)),
+                        ("outputSchema", output_schema("The child's result")),
                     ],
                     &["task", "target"],
                 )
@@ -127,7 +132,8 @@ pub(super) fn tools() -> Vec<ToolSpec> {
                     )
                     .option_if("--agent", object_json_optional(arguments, "agent")?)
                     .option_if("--runtime-mode", arguments.string("runtimeMode"))
-                    .option_if("--interaction-mode", arguments.string("interactionMode"));
+                    .option_if("--interaction-mode", arguments.string("interactionMode"))
+                    .option_if("--output-schema", object_json_optional(arguments, "outputSchema")?);
                 Ok(invocation.flag("--task-stdin").stdin(arguments.required("task")?))
             },
         ),
@@ -142,6 +148,7 @@ pub(super) fn tools() -> Vec<ToolSpec> {
                         ("message", text("Message text.", 65_536)),
                         ("delivery", one_of("Delivery mode.", DELIVERY_MODES)),
                         ("expectReply", boolean("Request a completion notification.")),
+                        ("outputSchema", output_schema("The reply's result; needs expectReply and always queues")),
                     ],
                     &["chatId", "message"],
                 )
@@ -155,7 +162,8 @@ pub(super) fn tools() -> Vec<ToolSpec> {
                             .string("delivery")
                             .or_else(|| Some("auto".to_owned())),
                     )
-                    .flag_if("--expect-reply", arguments.flag("expectReply"));
+                    .flag_if("--expect-reply", arguments.flag("expectReply"))
+                    .option_if("--output-schema", object_json_optional(arguments, "outputSchema")?);
                 Ok(invocation.flag("--message-stdin").stdin(arguments.required("message")?))
             },
         ),
@@ -201,6 +209,7 @@ pub(super) fn tools() -> Vec<ToolSpec> {
                         ),
                         ("timeoutSeconds", clamped_integer("Wait time.", 1, MAX_WAIT_SECONDS)),
                         ("until", one_of("Return when any or all tasks settle.", &["any", "all"])),
+                        ("untilOutput", boolean("Also wait for the output a completed task asked with outputSchema still owes; its child may submit it from a later turn.")),
                     ],
                     &["taskIds"],
                 )
@@ -220,7 +229,21 @@ pub(super) fn tools() -> Vec<ToolSpec> {
                             .integer_at_most("timeoutSeconds", MAX_WAIT_SECONDS)
                             .map(|value| value.to_string()),
                     )
-                    .option_if("--until", arguments.string("until")))
+                    .option_if("--until", arguments.string("until"))
+                    .flag_if("--until-output", arguments.flag("untilOutput")))
+            },
+        ),
+        // Read access: it writes only the caller's own task result, so a
+        // read-only or plan-mode child can still answer, as with T3 Code.
+        read(
+            "chat_submit_output",
+            "Submit Chat Task Output",
+            "Return your task's result as data when its brief asked for one with a JSON Schema. json: JSON text matching that schema. A rejection says what did not fit; fix it and call again. A later accepted call replaces an earlier one while the task runs.",
+            || object(&[("json", text("JSON text matching the task's output schema.", 200_000))], &["json"]),
+            |arguments| {
+                Ok(Invocation::new("chat", &["submit-output"])
+                    .flag("--json-stdin")
+                    .stdin(arguments.required("json")?))
             },
         ),
         read(

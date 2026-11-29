@@ -249,6 +249,7 @@ impl OrchestrationRequest {
                     runtime_mode: optional_string(payload, "runtimeMode")?,
                     interaction_mode: optional_string(payload, "interactionMode")?,
                     target: parse_target(payload)?,
+                    output_schema: super::task_output::parse_output_schema(payload)?,
                     request_id: request_id(payload)?,
                 })))
             }
@@ -265,6 +266,7 @@ impl OrchestrationRequest {
                     .get("expectReply")
                     .and_then(Value::as_bool)
                     .unwrap_or(false),
+                output_schema: super::task_output::parse_output_schema(payload)?,
                 request_id: request_id(payload)?,
             })),
             "task" => {
@@ -320,12 +322,16 @@ impl OrchestrationRequest {
                     task_ids,
                     wait_seconds: parse_wait_seconds(payload, MAX_WAIT_SECONDS)?,
                     until: WaitUntil::parse(payload.get("until"))?,
+                    until_output: payload.get("untilOutput").and_then(Value::as_bool) == Some(true),
                 }))
             }
             "cancel" => Ok(Self::Cancel {
                 task_id: required_string(payload, "taskId")?,
                 request_id: request_id(payload)?,
                 reason: optional_string(payload, "reason")?,
+            }),
+            "submitOutput" => Ok(Self::SubmitOutput {
+                json: required_string(payload, "json")?,
             }),
             "backgroundWait" => Ok(Self::BackgroundWait {
                 task_ids: parse_background_task_ids(payload)?,

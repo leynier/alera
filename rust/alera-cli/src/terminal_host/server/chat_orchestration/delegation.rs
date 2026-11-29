@@ -33,21 +33,7 @@ impl ChatOrchestrationService {
             .as_deref()
             .map(one_line_title)
             .filter(|title| !title.is_empty());
-        let mut payload = json!({
-            "task": input.task,
-            "title": input.title,
-            "role": input.role,
-            "notify": input.notify,
-            "mode": match input.mode { DelegateMode::Async => "async", DelegateMode::Wait => "wait" },
-            "waitSeconds": input.wait_seconds,
-            "agent": {"providerInstanceId": input.agent.provider_instance_id, "model": input.agent.model, "options": input.agent.options},
-            "runtimeMode": input.runtime_mode,
-            "interactionMode": input.interaction_mode,
-            "target": input.target.store_target(),
-        });
-        if let Some(parent) = &input.parent_chat_id {
-            payload["parentChatId"] = json!(parent);
-        }
+        let payload = super::delegation_options::receipt_payload(&input);
         if let Some(response) = self
             .check_receipt(caller, "delegate", &input.request_id, &payload)
             .await?
@@ -276,9 +262,14 @@ impl ChatOrchestrationService {
                 &child_chat_id,
                 RuntimeSendInput {
                     client_message_id: client_message_id.clone(),
-                    text: input.task.clone(),
+                    text: super::task_output::brief_text(&input.task, input.output_schema.as_ref()),
                     attachments: Vec::new(),
-                    delivery: "auto".into(),
+                    delivery: if input.output_schema.is_some() {
+                        "queue"
+                    } else {
+                        "auto"
+                    }
+                    .into(),
                     model: turn_model,
                     reasoning_effort,
                     interaction_mode: input.interaction_mode.clone(),

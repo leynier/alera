@@ -364,6 +364,7 @@ pub(super) fn is_chat_orchestration_verb(verb: &str) -> bool {
                 | "cancel"
                 | "interrupt"
                 | "backgroundWait"
+                | "submitOutput"
                 | "requests"
                 | "respond"
                 | "configure"

@@ -19,7 +19,8 @@ const RULES: &str = "Alera orchestration, with the chat tools of the alera MCP s
 - A delegated child's question comes to this chat as a message: read it with chat_requests and answer it with chat_respond, or ask the user when the answer is not yours to give.
 - Given a chat id, chat_read it before you answer about it. Mention a chat by pasting its link from a chat or task result as is.
 - Without the chat tools, run alera chat from the shell; ALERA_CHAT_CREDENTIAL_FILE is set.
-- As a delegated child, do the work yourself and start no chat_delegate unless your task says to.";
+- As a delegated child, do the work yourself and start no chat_delegate unless your task says to. When your task gives an output schema, submit the result with chat_submit_output.
+- To get a result as data, pass outputSchema to chat_delegate (or chat_send with expectReply) and read the task's output.";
 
 const SECRETS_AND_PULL_REQUESTS: &str = "Secrets and pull requests, with the same alera chat tools:
 - A secret: call request_secret yourself, with delivery file (recommended) for a shell command, or ref for alera chat secret read --ref. Never ask for one in chat or invent one; only a person answers it.
@@ -28,7 +29,7 @@ const SECRETS_AND_PULL_REQUESTS: &str = "Secrets and pull requests, with the sam
 - For PR waits, no sleep, loops, gh --watch, Monitor or ScheduleWakeup. Before handback, call unwatch_pull_request on any PR you watch.
 - When asked only to schedule, call schedule_task without running its prompt now, and report its nextRunAt. Alera has no webhook triggers.";
 
-const CLAUDE_TOOLS: &str = "The alera chat tools are deferred. Load them before the first call with ToolSearch select:mcp__alera__chat_capabilities,mcp__alera__chat_delegate,mcp__alera__chat_task_status,mcp__alera__chat_task_cancel,mcp__alera__chat_requests,mcp__alera__chat_respond,mcp__alera__chat_read,mcp__alera__request_secret,mcp__alera__link_pull_request,mcp__alera__watch_pull_request,mcp__alera__unwatch_pull_request,mcp__alera__schedule_task.";
+const CLAUDE_TOOLS: &str = "The alera chat tools are deferred. Load them before the first call with ToolSearch select:mcp__alera__chat_capabilities,mcp__alera__chat_delegate,mcp__alera__chat_task_status,mcp__alera__chat_submit_output,mcp__alera__chat_task_cancel,mcp__alera__chat_requests,mcp__alera__chat_respond,mcp__alera__chat_read,mcp__alera__request_secret,mcp__alera__link_pull_request,mcp__alera__watch_pull_request,mcp__alera__unwatch_pull_request,mcp__alera__schedule_task.";
 
 /// The instruction sections for a chat of `provider`.
 pub(crate) fn orchestration_instruction_sections(provider: &str) -> Vec<String> {

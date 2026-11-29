@@ -277,6 +277,7 @@ impl ChatOrchestrationService {
                 self.interrupt(chat_id, turn_id, request_id, payload, caller)
                     .await
             }
+            OrchestrationRequest::SubmitOutput { json } => self.submit_output(&json, caller).await,
             OrchestrationRequest::BackgroundWait {
                 task_ids,
                 waiting,

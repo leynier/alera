@@ -40,11 +40,12 @@ Receipt-backed mutations (`delegate`, `send`, `cancel`, `interrupt`, `respond`, 
 | Verb | Payload | Result |
 | --- | --- | --- |
 | `chatOrchestration.capabilities` | `{workspaceId?, hostId?, search?}` | `{maxWaitSeconds: 50, providers: [Provider + {mcpInjection {stdio, http}, orchestration {supported, reason?}, omittedModels?}], runtimeModes, ceilingRuntimeModes, caller?: {chatId, runtimeMode, providerInstanceId, model, reasoningEffort}, machine?: {pressure: {memory, cpu, io, disk: none\|elevated\|severe}, cpuCount, cpuUsedPercent, memoryAvailableGb, memoryTotalGb, diskFreeGb}}` (`machine` only for this computer: no `hostId` or the local one; `resources/machine_load.rs`) |
-| `chatOrchestration.delegate` | `{requestId, task, parentChatId?, title?, role?, notify?, mode?: async\|wait, waitSeconds?, agent?: {providerInstanceId?, model?, options?}, runtimeMode?, interactionMode?, target}` | `{taskId, chatId?, workspaceId?, status, result?, task, next?}` |
-| `chatOrchestration.send` | `{requestId, chatId, message, parentChatId?, delivery?: auto\|queue, expectReply?}` | `{chatId, delivery, taskId?}` |
+| `chatOrchestration.delegate` | `{requestId, task, parentChatId?, title?, role?, notify?, mode?: async\|wait, waitSeconds?, agent?: {providerInstanceId?, model?, options?}, runtimeMode?, interactionMode?, outputSchema?, target}` | `{taskId, chatId?, workspaceId?, status, result?, task, next?}` |
+| `chatOrchestration.send` | `{requestId, chatId, message, parentChatId?, delivery?: auto\|queue, expectReply?, outputSchema?}` (`outputSchema` needs `expectReply`) | `{chatId, delivery, taskId?}` |
 | `chatOrchestration.task` | `{taskId, acknowledge?, requestId?}` (new acknowledgements send `requestId`) | `{task, next?}` |
 | `chatOrchestration.tasks.list` | `{parentChatId?, childChatId?, rootTaskId?, workspaceId?, projectId?, statuses?, attention?, limit?, cursor?}` | `{tasks, nextCursor?}` |
-| `chatOrchestration.wait` | `{taskIds, waitSeconds?, until?: all\|any}` (default `all`) | `{tasks, timedOut, next?}` |
+| `chatOrchestration.wait` | `{taskIds, waitSeconds?, until?: all\|any, untilOutput?}` (default `all`) | `{tasks, timedOut, next?}` |
+| `chatOrchestration.submitOutput` | `{json}` (JSON text, bound callers only) | `{taskId, accepted: true}` (see Typed results) |
 | `chatOrchestration.cancel` | `{requestId, taskId, reason?}` | `{task, cancelledTaskIds}` |
 | `chatOrchestration.interrupt` | `{requestId, chatId}` | `{acknowledged: true, interrupted}` |
 | `chatOrchestration.backgroundWait` | `{requestId, taskIds: 1..20 nonempty strings, waiting?: bool = true}` | `{matched, unmatched}` |
@@ -92,13 +93,17 @@ For `configure`, omitting `model` or `reasoningEffort` preserves the current sel
 
 The store record is internal; the wire task is a projection:
 
-`{taskId, kind: delegate|message|followup, status, parentTaskId?, rootTaskId, depth, parentChatId?, childChatId?, workspaceId?, projectId?, hostId?, target, title?, role?, brief?, notify, attention: bool, attentionKind?: needs_input|failed, inputOwner?: parent|person, resultDelivery: pending|notified|acknowledged, result?: {text, truncated, turnId?}, error?: {code?, message}, pendingRequestCount?, provider?, providerInstanceId?, model?, runtimeMode?, reasoningEffort?, reasoningEffortSource?, followupOf?, link?, labels?: {parentChatTitle?, childChatTitle?, projectName?, workspaceName?, hostLabel?}, actor, createdAt, updatedAt, completedAt?}`
+`{taskId, kind: delegate|message|followup, status, parentTaskId?, rootTaskId, depth, parentChatId?, childChatId?, workspaceId?, projectId?, hostId?, target, title?, role?, brief?, notify, attention: bool, attentionKind?: needs_input|failed, inputOwner?: parent|person, resultDelivery: pending|notified|acknowledged, result?: {text, truncated, turnId?}, outputRequested?, output?, outputSubmittedAt?, error?: {code?, message}, pendingRequestCount?, provider?, providerInstanceId?, model?, runtimeMode?, reasoningEffort?, reasoningEffortSource?, followupOf?, link?, labels?: {parentChatTitle?, childChatTitle?, projectName?, workspaceName?, hostLabel?}, actor, createdAt, updatedAt, completedAt?}`
 
 A `task`, `wait`, `cancel` or `requests` call with an id that names no task fails with `task_not_found`; for a bound agent the message names its chat's open delegated tasks, at most 10 (`No delegated task with id X exists. Open delegated tasks of this chat: <id> (<title>), ….`). `cancel` also drops the messages the task's parent chat queued into the child (`origin.kind: chatMessage` with the parent's `senderChatId`, unless another task tracks them).
 
 A task that fails with an error that reads like a refused model (`model` with `not found`, `does not exist`, `unknown`, `invalid`, `not available`, `not supported`, `no access` and the like) while its launch options name a model the refreshed catalog does not list for that instance gets the models `chat_capabilities` would list appended to its error, so the parent retries with one of them.
 
 `status`: `preparing|running|needs_input|completed|failed|interrupted|cancel_requested|cancelled`. A task completes when the child's turn started for it (matched by `clientMessageId`) settles; its result is the main agent's last non-blank assistant message (bounded), never an item a native sub-agent reported (`parentItemId`) or a split message's segment (`continuationOf`), on both the live and the durable path. An open child request moves it to `needs_input`; answering moves it back to `running`. `brief` is the task text, bounded like the result. `attention` is true for `needs_input`, and for `failed` until the result is acknowledged. `task` with `acknowledge: true` acknowledges a settled result without changing its status; an unsettled task fails with `task_not_settled` and does not consume the request id. Reading without acknowledgement never writes a receipt or takes the result from its parent.
+
+#### Typed results
+
+`delegate`, and `send` with `expectReply`, take an `outputSchema` (`task_output.rs`): a JSON Schema object of at most 32,000 characters that `jsonschema` compiles, else a `format` error. It is kept in `launchOptions.outputSchema` and digested with the request. The text the child receives is the brief followed by fixed instructions to call `chat_submit_output` with JSON text matching the schema, which is printed; `brief` keeps the caller's text. Such a message is sent with `delivery: queue`, so it never joins a running turn. `submitOutput {json}` from a bound child parses and validates the value against the schema of its task (`RuntimeStore::chat_orchestration_output_task`: the child's newest `preparing|running|needs_input` task with a schema, else its newest `completed` one without an output) and stores it in `outputJson` with `outputSubmittedAt`, without a revision bump, then emits `chatOrchestrationChanged`. A later accepted submission replaces an earlier one while the task is open; a completed task takes one submission, from a later turn; a cancelled, failed or interrupted task takes none. A rejection fails with `output_rejected` and, for a mismatch, `The result does not match the schema.` with one `- at <instance path>: <error>` line per problem, at most 2,000 characters, so the child can correct it. People get `unsupported`. A follow-up never copies the schema, so an owed output stays on the original task. `wait` with `untilOutput` counts a `completed` task that asked for an output and has none as unsettled. A task completes and wakes its parent whether or not it submitted; the wake text does not carry the output (a resend must stay byte-identical), so the parent reads it as `output` with `task` or `wait`. Columns `outputJson` and `outputSubmittedAt` are nullable additions (`ensure_column`) that keep the schema version.
 
 #### Holds and follow-ups
 
@@ -124,7 +129,7 @@ A question a child asked before the runtime restarted stays pending as `answerBy
 
 ## Errors
 
-`errorCode` (snake_case) next to `error`: `provider_unavailable`, `background_wait_failed`, `request_conflict`, `chat_not_found`, `task_not_found`, `not_in_lineage`, `mode_ceiling`, `caller_turn_inactive`, `chat_credential_invalid`, `chat_scope_denied`, `chat_archived`, `invalid_target`, `unsupported`, `host_unavailable`, `chat_orchestration_shutdown`.
+`errorCode` (snake_case) next to `error`: `provider_unavailable`, `background_wait_failed`, `request_conflict`, `chat_not_found`, `task_not_found`, `not_in_lineage`, `mode_ceiling`, `caller_turn_inactive`, `chat_credential_invalid`, `chat_scope_denied`, `chat_archived`, `output_rejected`, `invalid_target`, `unsupported`, `host_unavailable`, `chat_orchestration_shutdown`.
 
 ## Host shutdown
 

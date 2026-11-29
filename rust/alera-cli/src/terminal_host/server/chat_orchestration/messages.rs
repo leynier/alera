@@ -62,8 +62,14 @@ impl ChatOrchestrationService {
         if input.delivery != "auto" && input.delivery != "queue" {
             return Err(HostError::format("delivery must be auto or queue"));
         }
+        if input.output_schema.is_some() && !input.expect_reply {
+            return Err(HostError::format("outputSchema needs expectReply: true"));
+        }
         let mut payload = json!({"chatId": input.chat_id, "message": input.message,
             "delivery": input.delivery, "expectReply": input.expect_reply});
+        if let Some(schema) = &input.output_schema {
+            payload["outputSchema"] = schema.clone();
+        }
         if input.expect_reply {
             if let Some(parent) = &input.parent_chat_id {
                 payload["parentChatId"] = json!(parent);
@@ -116,7 +122,9 @@ impl ChatOrchestrationService {
                         role: None,
                         brief: input.message.clone(),
                         notify: ChatOrchestrationNotify::Always,
-                        launch_options: None,
+                        launch_options: input.output_schema.as_ref().map(
+                            |schema| json!({ alera_core::runtime::OUTPUT_SCHEMA_KEY: schema }),
+                        ),
                     },
                     Some(&receipt),
                 )
@@ -163,9 +171,17 @@ impl ChatOrchestrationService {
                 &input.chat_id,
                 RuntimeSendInput {
                     client_message_id: client_message_id.clone(),
-                    text: input.message,
+                    text: super::task_output::brief_text(
+                        &input.message,
+                        input.output_schema.as_ref(),
+                    ),
                     attachments: Vec::new(),
-                    delivery: input.delivery,
+                    // A result belongs to one whole turn, so it never joins one.
+                    delivery: if input.output_schema.is_some() {
+                        "queue".into()
+                    } else {
+                        input.delivery
+                    },
                     model: None,
                     reasoning_effort: None,
                     interaction_mode: None,

@@ -10,8 +10,8 @@ use serde_json::{json, Value};
 use crate::chat_orchestration_commands_args::{
     ChatAction, ChatBackgroundWaitArgs, ChatCancelArgs, ChatCapabilitiesArgs, ChatCommand,
     ChatConfigureArgs, ChatDelegateArgs, ChatInterruptArgs, ChatListArgs, ChatReadArgs,
-    ChatRequestsArgs, ChatRespondArgs, ChatSendArgs, ChatTaskArgs, ChatTaskListArgs,
-    ChatUpdateTitleArgs, ChatWaitArgs,
+    ChatRequestsArgs, ChatRespondArgs, ChatSendArgs, ChatSubmitOutputArgs, ChatTaskArgs,
+    ChatTaskListArgs, ChatUpdateTitleArgs, ChatWaitArgs,
 };
 use crate::cli::RuntimeDirArgs;
 use crate::orchestration_commands::WAIT_CLIENT_GRACE_MS;
@@ -50,6 +50,7 @@ pub(crate) async fn run(command: ChatCommand) -> i32 {
         ChatAction::Wait(args) => wait(&runtime, args).await,
         ChatAction::Cancel(args) => cancel(&runtime, args).await,
         ChatAction::Interrupt(args) => interrupt(&runtime, args).await,
+        ChatAction::SubmitOutput(args) => submit_output(&runtime, args).await,
         ChatAction::BackgroundWait(args) => background_wait(&runtime, args).await,
         ChatAction::Requests(args) => requests(&runtime, args).await,
         ChatAction::Respond(args) => respond(&runtime, args).await,
@@ -170,6 +171,9 @@ fn delegate_payload(args: ChatDelegateArgs) -> Result<Value> {
     if let Some(agent) = agent {
         payload["agent"] = agent;
     }
+    if let Some(schema) = args.output_schema.as_deref() {
+        payload["outputSchema"] = parse_object(schema, "output-schema")?;
+    }
     if let Some(parent) = optional_text(args.parent_chat_id, "parent-chat-id")? {
         payload["parentChatId"] = json!(parent);
     }
@@ -194,6 +198,9 @@ async fn send(runtime: &RuntimeDirArgs, args: ChatSendArgs) -> Result<Value> {
     });
     if let Some(parent) = optional_text(args.parent_chat_id, "parent-chat-id")? {
         payload["parentChatId"] = json!(parent);
+    }
+    if let Some(schema) = args.output_schema.as_deref() {
+        payload["outputSchema"] = parse_object(schema, "output-schema")?;
     }
     request(runtime, "chatOrchestration.send", payload).await
 }
@@ -252,10 +259,26 @@ async fn wait(runtime: &RuntimeDirArgs, args: ChatWaitArgs) -> Result<Value> {
             "taskIds": task_ids,
             "waitSeconds": args.timeout_seconds,
             "until": args.until,
+            "untilOutput": args.until_output,
         }),
         args.timeout_seconds
             .saturating_mul(1_000)
             .saturating_add(WAIT_CLIENT_GRACE_MS),
+    )
+    .await
+}
+
+async fn submit_output(runtime: &RuntimeDirArgs, args: ChatSubmitOutputArgs) -> Result<Value> {
+    let json = read_text_source(
+        args.json,
+        args.json_file.as_deref(),
+        args.json_stdin,
+        "json",
+    )?;
+    request(
+        runtime,
+        "chatOrchestration.submitOutput",
+        json!({ "json": json }),
     )
     .await
 }

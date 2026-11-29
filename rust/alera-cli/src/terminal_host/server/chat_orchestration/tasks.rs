@@ -100,6 +100,13 @@ pub(crate) fn task_value(task: &ChatOrchestrationTask) -> Value {
             "turnId": task.child_turn_id,
         });
     }
+    if task.output_schema().is_some() {
+        value["outputRequested"] = json!(true);
+    }
+    if let Some(output) = &task.output {
+        value["output"] = output.clone();
+        value["outputSubmittedAt"] = json!(task.output_submitted_at);
+    }
     if task.error.is_some() || task.error_code.is_some() {
         value["error"] = json!({"code": task.error_code, "message": task.error});
     }
@@ -164,7 +171,7 @@ pub(crate) async fn wait_for_tasks(
         }
         let settled = tasks
             .iter()
-            .filter(|task| task.status.is_terminal())
+            .filter(|task| task.status.is_terminal() && !(input.until_output && task.owes_output()))
             .count();
         let done = match input.until {
             WaitUntil::All => settled == tasks.len(),

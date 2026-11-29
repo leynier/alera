@@ -49,6 +49,7 @@ mod targets;
 mod task_acknowledgement;
 mod task_next;
 mod task_not_found;
+mod task_output;
 mod tasks;
 mod titles;
 mod transfers;

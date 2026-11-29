@@ -72,6 +72,7 @@ pub(crate) struct DelegateInput {
     pub runtime_mode: Option<String>,
     pub interaction_mode: Option<String>,
     pub target: ParsedTarget,
+    pub output_schema: Option<Value>,
     pub request_id: String,
 }
 
@@ -88,6 +89,7 @@ pub(crate) struct SendInput {
     pub message: String,
     pub delivery: String,
     pub expect_reply: bool,
+    pub output_schema: Option<Value>,
     pub request_id: String,
 }
 
@@ -110,6 +112,8 @@ pub(crate) struct WaitInput {
     pub task_ids: Vec<String>,
     pub wait_seconds: u64,
     pub until: WaitUntil,
+    /// Also wait for the output a completed task still owes.
+    pub until_output: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -140,6 +144,10 @@ pub(crate) enum OrchestrationRequest {
     },
     /// The bound caller marks (`waiting`) or unmarks background tasks of its
     /// own chat that it waits on.
+    /// The bound caller's typed result for the task that asked for one.
+    SubmitOutput {
+        json: String,
+    },
     BackgroundWait {
         task_ids: Vec<String>,
         waiting: bool,

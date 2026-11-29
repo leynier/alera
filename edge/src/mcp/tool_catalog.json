@@ -1138,6 +1138,9 @@
                     ],
                     "type": "string"
                   },
+                  "untilOutput": {
+                    "type": "boolean"
+                  },
                   "waitSeconds": {
                     "minimum": 1,
                     "type": "integer"
@@ -1298,6 +1301,9 @@
                       "never"
                     ],
                     "type": "string"
+                  },
+                  "outputSchema": {
+                    "type": "object"
                   },
                   "parentChatId": {
                     "maxLength": 4096,
@@ -1534,6 +1540,9 @@
                     "maxLength": 65536,
                     "minLength": 1,
                     "type": "string"
+                  },
+                  "outputSchema": {
+                    "type": "object"
                   },
                   "parentChatId": {
                     "maxLength": 4096,

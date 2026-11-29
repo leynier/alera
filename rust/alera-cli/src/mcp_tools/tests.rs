@@ -252,6 +252,7 @@ fn chat_catalog_uses_the_chat_wire_verbs_and_bounded_wait() {
         "chat_send",
         "chat_task_status",
         "chat_task_wait",
+        "chat_submit_output",
         "chat_task_list",
         "chat_task_cancel",
         "chat_interrupt",
