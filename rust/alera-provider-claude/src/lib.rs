@@ -9,7 +9,7 @@ mod provider;
 mod skills;
 mod transcript;
 
-pub use claude_agent_sdk::ClaudeAgentOptions;
+pub use claude_agent_sdk::{ClaudeAgentOptions, CLAUDE_HOST_SESSION_VARIABLES};
 pub use claude_settings::claude_settings_base_url;
 pub use provider::{ClaudeProvider, ClaudeProviderConfig};
 pub use skills::{

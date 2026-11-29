@@ -21,6 +21,24 @@ pub(crate) async fn spawn_cli(options: &ClaudeAgentOptions) -> Result<Box<dyn Js
     Ok(Box::new(process))
 }
 
+/// What a Claude Code session that launched Alera exports, as T3 Code
+/// 47f2c8d29e. A claude spawned with them acts as part of that session: its
+/// session id, messaging socket and token, and effort.
+pub const CLAUDE_HOST_SESSION_VARIABLES: [&str; 12] = [
+    "CLAUDECODE",
+    "CLAUDE_CODE_SESSION_ID",
+    "CLAUDE_CODE_HOST_SESSION_ID",
+    "CLAUDE_CODE_CHILD_SESSION",
+    "CLAUDE_CODE_SESSION_ATTENDED",
+    "CLAUDE_CODE_MESSAGING_SOCKET",
+    "CLAUDE_CODE_MESSAGING_TOKEN",
+    "CLAUDE_CODE_EXECPATH",
+    "CLAUDE_CODE_DESKTOP_APP_VERSION",
+    "CLAUDE_EFFORT",
+    "CLAUDE_PID",
+    "CLAUDE_AGENT_SDK_VERSION",
+];
+
 pub(crate) fn build_process_config(options: &ClaudeAgentOptions) -> ProcessConfig {
     let mut config = ProcessConfig {
         executable: options
@@ -31,6 +49,10 @@ pub(crate) fn build_process_config(options: &ClaudeAgentOptions) -> ProcessConfi
         cwd: options.cwd.clone(),
         max_frame_bytes: options.max_buffer_size,
         shutdown_timeout: options.shutdown_timeout,
+        env_remove: CLAUDE_HOST_SESSION_VARIABLES
+            .iter()
+            .map(OsString::from)
+            .collect(),
         ..ProcessConfig::default()
     };
     for (key, value) in &options.env {

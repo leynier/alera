@@ -160,6 +160,7 @@ impl OpenCodeServer {
             env,
             max_frame_bytes: config.max_frame_bytes,
             shutdown_timeout: config.shutdown_timeout,
+            ..ProcessConfig::default()
         })
         .await?;
         let deadline = Instant::now() + config.startup_timeout;

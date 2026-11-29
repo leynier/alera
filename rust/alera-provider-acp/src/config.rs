@@ -46,6 +46,7 @@ impl From<AcpSpawnConfig> for ProcessConfig {
             env: config.env,
             max_frame_bytes: config.max_frame_bytes,
             shutdown_timeout: config.shutdown_timeout,
+            ..ProcessConfig::default()
         }
     }
 }

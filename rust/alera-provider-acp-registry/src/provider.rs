@@ -253,6 +253,7 @@ fn process_config(config: &AcpRegistryProviderConfig) -> ProcessConfig {
         env: config.launch_env(),
         max_frame_bytes: config.max_frame_bytes,
         shutdown_timeout: config.shutdown_timeout,
+        ..ProcessConfig::default()
     }
 }
 
@@ -271,5 +272,6 @@ fn resolved_process_config(
         env: config.launch_env(),
         max_frame_bytes: config.max_frame_bytes,
         shutdown_timeout: config.shutdown_timeout,
+        ..ProcessConfig::default()
     })
 }

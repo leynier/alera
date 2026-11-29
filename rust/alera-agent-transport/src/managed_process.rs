@@ -266,6 +266,11 @@ impl ManagedProcess {
             })
             .collect::<BTreeMap<_, _>>();
         apply_login_shell_environment(&mut command, &explicit).await;
+        for name in &config.env_remove {
+            if !config.env.contains_key(name) {
+                command.env_remove(name);
+            }
+        }
         command
             .args(&config.args)
             .envs(&config.env)

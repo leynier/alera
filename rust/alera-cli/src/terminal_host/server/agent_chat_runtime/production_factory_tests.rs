@@ -66,6 +66,29 @@ fn assert_process(
 }
 
 #[test]
+fn the_launching_claude_session_stays_out_unless_the_instance_sets_it() {
+    let mut instance = launch("claudeAgent").instance.unwrap();
+    instance.env = BTreeMap::from([("CLAUDE_EFFORT".into(), "low".into())]);
+    let merged = merge_environment(
+        BTreeMap::from([
+            ("CLAUDECODE".into(), "1".into()),
+            ("CLAUDE_CODE_SESSION_ID".into(), "host-session".into()),
+            ("CLAUDE_EFFORT".into(), "high".into()),
+            ("KEEP".into(), "1".into()),
+        ]),
+        Some(&instance),
+        &BTreeMap::new(),
+    );
+    assert_eq!(
+        merged,
+        BTreeMap::from([
+            ("CLAUDE_EFFORT".into(), "low".into()),
+            ("KEEP".into(), "1".into()),
+        ])
+    );
+}
+
+#[test]
 fn all_nine_builders_preserve_identity_model_cwd_and_environment() {
     for provider in PROVIDERS {
         let launch = launch(provider);

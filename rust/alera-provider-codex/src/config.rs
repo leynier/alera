@@ -66,6 +66,7 @@ impl CodexProviderConfig {
             env,
             max_frame_bytes: self.max_frame_bytes,
             shutdown_timeout: self.shutdown_timeout,
+            ..ProcessConfig::default()
         }
     }
 

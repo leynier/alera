@@ -47,6 +47,7 @@ impl MuseClient {
             env,
             max_frame_bytes: options.max_frame_bytes,
             shutdown_timeout: options.shutdown_timeout,
+            ..ProcessConfig::default()
         };
         let process = JsonLineProcess::spawn(process_config).await?;
         Self::connect_with_boxed_transport(Box::new(process), options).await

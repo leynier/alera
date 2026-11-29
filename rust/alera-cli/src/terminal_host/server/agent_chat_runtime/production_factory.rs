@@ -244,11 +244,17 @@ async fn hydrated_environment(
     Ok(merge_environment(environment, instance, overrides))
 }
 
+/// The launch environment: the server's, without the session variables of
+/// a Claude Code session that launched it, then the instance's, then the
+/// launch's own.
 fn merge_environment(
     mut environment: BTreeMap<String, String>,
     instance: Option<&ProviderInstanceConfig>,
     overrides: &BTreeMap<String, String>,
 ) -> BTreeMap<String, String> {
+    for name in alera_provider_claude::CLAUDE_HOST_SESSION_VARIABLES {
+        environment.remove(name);
+    }
     if let Some(instance) = instance {
         environment.extend(instance.env.clone());
     }

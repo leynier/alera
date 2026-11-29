@@ -152,5 +152,6 @@ fn process_config(config: &GrokProviderConfig) -> ProcessConfig {
         env: config.effective_env(),
         max_frame_bytes: config.max_frame_bytes,
         shutdown_timeout: config.shutdown_timeout,
+        ..ProcessConfig::default()
     }
 }

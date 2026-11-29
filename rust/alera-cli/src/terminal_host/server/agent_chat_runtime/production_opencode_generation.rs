@@ -60,6 +60,7 @@ fn binary_probe_config(config: &OpenCodeProviderConfig) -> ProcessConfig {
         env: config.env.clone(),
         max_frame_bytes: MAX_PROBE_BYTES,
         shutdown_timeout: PROBE_SHUTDOWN_TIMEOUT,
+        ..ProcessConfig::default()
     }
 }
 

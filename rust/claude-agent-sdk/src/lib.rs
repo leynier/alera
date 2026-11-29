@@ -30,6 +30,7 @@ pub use message::{
     StreamEvent, SystemMessage, TextBlock, ThinkingBlock, ToolResultBlock, ToolUseBlock,
     UserMessage, UserPrompt,
 };
+pub use process::CLAUDE_HOST_SESSION_VARIABLES;
 pub use query::{query, query_messages, Query};
 pub use rewind_files::RewindFilesResult;
 pub use types::{

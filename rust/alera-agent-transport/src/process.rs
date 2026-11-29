@@ -42,6 +42,8 @@ pub struct ProcessConfig {
     pub cwd: Option<PathBuf>,
     /// Environment overrides added to the inherited environment.
     pub env: BTreeMap<OsString, OsString>,
+    /// Inherited variables the child must not see, unless [env] sets them.
+    pub env_remove: Vec<OsString>,
     /// Maximum encoded JSON frame size, excluding its trailing newline.
     pub max_frame_bytes: usize,
     /// Deadline for writes and output backpressure, and the grace period a
@@ -58,6 +60,7 @@ impl Default for ProcessConfig {
             args: Vec::new(),
             cwd: None,
             env: BTreeMap::new(),
+            env_remove: Vec::new(),
             max_frame_bytes: DEFAULT_MAX_FRAME_BYTES,
             shutdown_timeout: DEFAULT_SHUTDOWN_TIMEOUT,
         }
@@ -121,6 +124,11 @@ impl JsonLineProcess {
         let executable = config.executable.clone();
         let mut command = windowless_async_command(&config.executable);
         apply_login_shell_environment(&mut command, &BTreeMap::new()).await;
+        for name in &config.env_remove {
+            if !config.env.contains_key(name) {
+                command.env_remove(name);
+            }
+        }
         command
             .args(&config.args)
             .envs(&config.env)
