@@ -17,12 +17,15 @@ pub(crate) fn map_message<T: JsonTransport>(
     let method = wire::method(&message)
         .map(ToOwned::to_owned)
         .ok_or_else(|| ProviderError::Protocol("Codex incoming message has no method".into()))?;
-    let params = wire::params(&message);
+    let mut params = wire::params(&message);
     if let Some(id) = message.get("id").cloned() {
         return map_request(provider, &id, &method, params, message).map(Some);
     }
     let child =
         thread_id(&params).is_some_and(|id| provider.native_child_parents.contains_key(&id));
+    if !child {
+        provider.apply_auto_review(&method, &mut params);
+    }
     let mut notice = None;
     if !child {
         provider.startup_phases.observe(&method, &params);

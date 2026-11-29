@@ -33,6 +33,8 @@ pub struct CodexProvider<T> {
     pub(crate) terminal_event_pending: bool,
     /// The root turn's prompt has not shown up as a `userMessage` item yet.
     pub(crate) prompt_pending: bool,
+    /// Auto-review rationales by the command they denied (`auto_review.rs`).
+    pub(crate) auto_review_denials: HashMap<String, String>,
     pub(crate) history_mode: Option<String>,
     pub(crate) session_effort: Option<String>,
     /// Every descendant thread of the session's thread, with its parent.
@@ -80,6 +82,7 @@ impl<T> CodexProvider<T> {
             sandbox_mode: None,
             terminal_event_pending: false,
             prompt_pending: false,
+            auto_review_denials: HashMap::new(),
             history_mode: None,
             session_effort: None,
             native_child_parents: HashMap::new(),
@@ -421,6 +424,7 @@ impl<T: JsonTransport> Provider for CodexProvider<T> {
         self.images = Default::default();
         self.terminal_event_pending = false;
         self.prompt_pending = false;
+        self.auto_review_denials.clear();
         self.clear_children();
         self.turn_failure_class = None;
         if let Some(session) = self.session.as_mut() {

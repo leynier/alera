@@ -269,3 +269,33 @@ async fn an_interrupted_turn_that_never_recorded_its_prompt_says_so() {
     .await;
     assert!(seen.get("promptDropped").is_none());
 }
+
+#[tokio::test]
+async fn a_command_auto_review_denied_shows_the_rationale_as_its_output() {
+    let review = json!({"method": "item/autoApprovalReview/completed", "params": {
+        "threadId": "native", "turnId": "t1", "targetItemId": "cmd-1",
+        "review": {"status": "denied", "rationale": " Deletes files outside the workspace. "}}});
+    let declined = json!({"method": "item/completed", "params": {"threadId": "native", "turnId": "t1",
+        "item": {"type": "commandExecution", "id": "cmd-1", "command": "rm -rf /", "status": "declined",
+                 "aggregatedOutput": null}}});
+    let transport =
+        MockTransport::new([initialize_response(), thread_response(), review, declined]);
+    let mut provider = CodexProvider::new(transport, config());
+    provider
+        .start_session(SessionStartInput::new("app"))
+        .await
+        .unwrap();
+    let mut command = None;
+    while let Some(event) = support::next_event(&mut provider).await.unwrap() {
+        if event.payload["data"]["id"] == "cmd-1" {
+            command = Some(event);
+            break;
+        }
+    }
+    let command = command.unwrap();
+    assert_eq!(command.payload["status"], "declined");
+    assert_eq!(
+        command.payload["data"]["aggregatedOutput"],
+        "Auto-review denied this command: Deletes files outside the workspace."
+    );
+}
