@@ -120,7 +120,7 @@ void main() {
                 'requestId': 'approval-3',
                 'kind': 'commandExecutionApproval',
                 'createdAt': '2026-10-25T10:00:00Z',
-                'command': 'cat notes⁦.txt',
+                'command': 'cat notes\u2066.txt',
                 'decisions': <Object?>['accept', 'decline'],
               }),
             ),
