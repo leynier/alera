@@ -24,6 +24,10 @@ pub struct CodexProvider<T> {
     pub(crate) closed: bool,
     pub(crate) next_request_id: i64,
     pub(crate) pending_thread_id: Option<String>,
+    /// The native thread a `thread/resume` in flight reopens. Codex continues
+    /// an active goal around the response, so those notifications are the
+    /// session's before it exists (T3 Code 47583f8682).
+    pub(crate) resuming_native_thread: Option<String>,
     pub(crate) pending_requests: HashMap<alera_provider_protocol::RequestId, PendingRequest>,
     pub(crate) queued_events: VecDeque<alera_provider_protocol::ProviderEvent>,
     pub(crate) session: Option<ProviderSession>,
@@ -74,6 +78,7 @@ impl<T> CodexProvider<T> {
             closed: false,
             next_request_id: 1,
             pending_thread_id: None,
+            resuming_native_thread: None,
             pending_requests: HashMap::new(),
             queued_events: VecDeque::new(),
             session: None,

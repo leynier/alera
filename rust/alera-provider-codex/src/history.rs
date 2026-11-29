@@ -31,12 +31,16 @@ impl<T: JsonTransport> CodexProvider<T> {
             params.insert("lastTurnId".into(), Value::String(id.into()));
         }
         self.pending_thread_id = Some(input.thread_id.clone());
+        self.resuming_native_thread = native_source
+            .filter(|_| method == "thread/resume")
+            .map(str::to_owned);
         let response = async {
             self.initialize().await?;
             self.call(method, Value::Object(params)).await
         }
         .await;
         self.pending_thread_id = None;
+        self.resuming_native_thread = None;
         let response = response?;
         let native_thread_id = Self::decode_thread_id(&response)?;
         if method == "thread/fork" && native_source == Some(native_thread_id.as_str()) {
@@ -86,6 +90,10 @@ impl<T: JsonTransport> CodexProvider<T> {
             active_turn_id: None,
         };
         self.session = Some(session);
+        // A goal Codex reported while the thread resumed is announced now.
+        if self.goal.current.is_some() {
+            self.queue_goal_update();
+        }
         self.queue_session_commands();
         self.queue_session_skills().await;
         Ok(self.session.clone().expect("the session was just started"))

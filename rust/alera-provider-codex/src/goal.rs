@@ -127,10 +127,11 @@ fn turn_id(params: &Value) -> Option<String> {
 impl<T> CodexProvider<T> {
     pub(crate) fn root_thread<'a>(&self, params: &'a Value) -> Option<&'a str> {
         let thread = params.get("threadId").and_then(Value::as_str)?;
-        self.session
-            .as_ref()
-            .is_some_and(|session| session.native_thread_id == thread)
-            .then_some(thread)
+        let root = match &self.session {
+            Some(session) => session.native_thread_id == thread,
+            None => self.resuming_native_thread.as_deref() == Some(thread),
+        };
+        root.then_some(thread)
     }
 
     /// Announces the goal when it changed since the last announcement.

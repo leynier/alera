@@ -194,3 +194,42 @@ async fn stop_during_a_goal_turn_pauses_then_interrupts_the_newest_turn() {
         )
     );
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_goal_turn_codex_starts_while_the_thread_resumes_is_paused_and_stopped() {
+    let (mut provider, feed) = channel_resumed_session([
+        goal_updated("Ship", "active"),
+        turn_started("orphan"),
+        agent_message("orphan", "working alone"),
+    ])
+    .await;
+    // The goal surfaces as what the orphan rule makes it: paused.
+    let update = next(&mut provider).await;
+    assert_eq!(update.kind, EventKind::SessionGoalUpdated);
+    assert_eq!(update.payload["goal"]["status"], "paused");
+    assert_eq!(
+        next(&mut provider).await.kind,
+        EventKind::SessionCommandsUpdated
+    );
+    assert_eq!(
+        feed.requests(),
+        [
+            (
+                "thread/goal/set".to_owned(),
+                json!({ "threadId": "native", "status": "paused" })
+            ),
+            (
+                "turn/interrupt".to_owned(),
+                json!({ "threadId": "native", "turnId": "orphan" })
+            ),
+        ]
+    );
+    feed.push(turn_completed("orphan", "interrupted"));
+    feed.push(goal_updated("Ship", "paused"));
+    assert_eq!(provider.session().unwrap().active_turn_id, None);
+    // Nothing of the orphan turn surfaces, and the confirmation repeats
+    // what was already announced.
+    let quiet =
+        tokio::time::timeout(std::time::Duration::from_secs(30), provider.next_event()).await;
+    assert!(quiet.is_err());
+}

@@ -172,3 +172,30 @@ pub async fn channel_session() -> (CodexProvider<ChannelTransport>, ChannelFeed)
     assert_eq!(commands.kind, EventKind::SessionCommandsUpdated);
     (provider, feed)
 }
+
+/// A session that resumes thread `native` after restart; Codex sends
+/// [during] before its `thread/resume` response.
+pub async fn channel_resumed_session(
+    during: impl IntoIterator<Item = Value>,
+) -> (CodexProvider<ChannelTransport>, ChannelFeed) {
+    let (tx, rx) = mpsc::unbounded_channel();
+    let writes = Arc::new(Mutex::new(Vec::new()));
+    let feed = ChannelFeed {
+        tx,
+        writes: writes.clone(),
+    };
+    let [initialized, resumed] = session_frames();
+    feed.push(initialized);
+    for frame in during {
+        feed.push(frame);
+    }
+    feed.push(resumed);
+    let mut provider = CodexProvider::new(
+        ChannelTransport { rx, writes },
+        CodexProviderConfig::default(),
+    );
+    let mut input = SessionStartInput::new("app");
+    input.resume_thread_id = Some("native".into());
+    provider.start_session(input).await.unwrap();
+    (provider, feed)
+}
