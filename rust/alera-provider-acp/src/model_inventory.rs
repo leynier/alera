@@ -10,6 +10,37 @@ use serde_json::Value;
 pub(crate) struct LegacyModelState {
     pub(crate) available: Vec<(String, String)>,
     pub(crate) current: Option<String>,
+    /// The reasoning levels a model's `_meta` advertises (Grok's shape):
+    /// empty when it has none, absent when it says nothing.
+    pub(crate) reasoning: Vec<(String, Vec<String>)>,
+}
+
+impl LegacyModelState {
+    /// The levels the current model advertises, if it advertises any.
+    pub(crate) fn current_reasoning(&self) -> Option<&[String]> {
+        let current = self.current.as_deref()?;
+        self.reasoning
+            .iter()
+            .find(|(model, _)| model == current)
+            .map(|(_, levels)| levels.as_slice())
+    }
+}
+
+/// After T3 Code `632802cd32`: `supportsReasoningEffort: false` is no
+/// levels, `reasoningEfforts` the levels, anything else says nothing.
+fn advertised_reasoning(model: &Value) -> Option<Vec<String>> {
+    let meta = model.get("_meta")?;
+    if meta.get("supportsReasoningEffort") == Some(&Value::Bool(false)) {
+        return Some(Vec::new());
+    }
+    let levels = meta.get("reasoningEfforts")?.as_array()?;
+    Some(
+        levels
+            .iter()
+            .filter_map(|level| level.get("value").unwrap_or(level).as_str())
+            .map(str::to_owned)
+            .collect(),
+    )
 }
 
 /// How the live session selects a model.
@@ -123,6 +154,16 @@ pub(crate) fn model_option(options: &[Value]) -> Option<&Value> {
 /// The `models` state of a session setup result.
 pub(crate) fn legacy_model_state(raw: &Value) -> Option<LegacyModelState> {
     let models = raw.get("models").filter(|models| models.is_object())?;
+    let reasoning = models
+        .get("availableModels")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|model| {
+            let id = model.get("modelId")?.as_str()?;
+            Some((id.to_owned(), advertised_reasoning(model)?))
+        })
+        .collect();
     let available = models
         .get("availableModels")
         .and_then(Value::as_array)
@@ -154,7 +195,11 @@ pub(crate) fn legacy_model_state(raw: &Value) -> Option<LegacyModelState> {
         .and_then(Value::as_str)
         .filter(|id| !id.trim().is_empty())
         .map(str::to_owned);
-    Some(LegacyModelState { available, current })
+    Some(LegacyModelState {
+        available,
+        current,
+        reasoning,
+    })
 }
 
 /// The live session's model inventory. `prefer_legacy` keeps Grok's ACP v1

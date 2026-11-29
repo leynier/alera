@@ -39,8 +39,23 @@ pub fn default_config_reasoning_effort(options: &[Value]) -> Option<String> {
         .map(str::to_owned)
 }
 
-pub(crate) fn capabilities(options: &[Value]) -> ReasoningEffortCapabilities {
+/// The session's levels, narrowed to the ones its current model advertises.
+fn model_levels(options: &[Value], advertised: Option<&[String]>) -> Vec<String> {
     let values = config_reasoning_efforts(options);
+    match advertised {
+        Some(levels) => values
+            .into_iter()
+            .filter(|value| levels.contains(value))
+            .collect(),
+        None => values,
+    }
+}
+
+pub(crate) fn capabilities(
+    options: &[Value],
+    advertised: Option<&[String]>,
+) -> ReasoningEffortCapabilities {
+    let values = model_levels(options, advertised);
     let supported = !values.is_empty();
     ReasoningEffortCapabilities {
         session: supported,
@@ -64,7 +79,14 @@ impl<T: JsonTransport> AcpProvider<T> {
                 "ACP agent did not advertise an unambiguous thought-level option".into(),
             )
         })?;
-        if !select_values(option).iter().any(|value| value == effort) {
+        let advertised = self
+            .session_models
+            .as_ref()
+            .and_then(|models| models.current_reasoning());
+        if !model_levels(&self.session_config_options, advertised)
+            .iter()
+            .any(|value| value == effort)
+        {
             return Err(ProviderError::Unsupported(format!(
                 "ACP agent did not advertise effort {effort}"
             )));

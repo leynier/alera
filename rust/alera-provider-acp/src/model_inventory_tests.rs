@@ -48,6 +48,7 @@ fn inventory_prefers_the_option_unless_grok_v1_keeps_its_legacy_state() {
     let legacy = LegacyModelState {
         available: vec![("b".into(), "B".into())],
         current: None,
+        reasoning: Vec::new(),
     };
     assert_eq!(
         inventory(&options, Some(&legacy), false, false),
@@ -96,4 +97,41 @@ fn offered_models_gate_writes_and_family_variants_extend_listed_ids() {
     assert!(!offers_model(&offered, "gemini-3.8-", true));
     assert!(!offers_model(&offered, "gemini-3.80", true));
     assert!(!offers_model(&offered, "claude-opus", true));
+}
+
+#[test]
+fn legacy_models_keep_the_reasoning_levels_they_advertise() {
+    let state = legacy_model_state(&json!({"models":{
+        "currentModelId":"fast",
+        "availableModels":[
+            {"modelId":"fast","_meta":{"supportsReasoningEffort":false}},
+            {"modelId":"deep","_meta":{"reasoningEfforts":[{"value":"low"},{"value":"high","label":"High"}]}},
+            {"modelId":"plain"},
+        ]
+    }}))
+    .unwrap();
+    assert_eq!(state.current_reasoning(), Some(&[][..]));
+    let deep = LegacyModelState {
+        current: Some("deep".into()),
+        ..state.clone()
+    };
+    assert_eq!(
+        deep.current_reasoning(),
+        Some(&["low".to_owned(), "high".to_owned()][..])
+    );
+    let plain = LegacyModelState {
+        current: Some("plain".into()),
+        ..state
+    };
+    assert_eq!(plain.current_reasoning(), None);
+    let options = [
+        json!({"id":"effort","type":"select","category":"thought_level","options":[{"value":"low"},{"value":"medium"},{"value":"high"}]}),
+    ];
+    assert_eq!(
+        crate::reasoning_effort::capabilities(&options, deep.current_reasoning()).values,
+        ["low", "high"]
+    );
+    assert!(crate::reasoning_effort::capabilities(&options, Some(&[]))
+        .values
+        .is_empty());
 }

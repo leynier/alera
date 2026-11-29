@@ -97,7 +97,12 @@ impl<T: JsonTransport> Provider for AcpProvider<T> {
     fn reasoning_effort_capabilities(
         &self,
     ) -> alera_provider_protocol::ReasoningEffortCapabilities {
-        crate::reasoning_effort::capabilities(&self.session_config_options)
+        crate::reasoning_effort::capabilities(
+            &self.session_config_options,
+            self.session_models
+                .as_ref()
+                .and_then(|models| models.current_reasoning()),
+        )
     }
     async fn initialize(&mut self) -> Result<(), ProviderError> {
         self.ensure_open()?;
