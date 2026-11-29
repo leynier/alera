@@ -42,7 +42,7 @@ final class SettingsControllerProvider
 }
 
 String _$settingsControllerHash() =>
-    r'1de6518750f23aa58cc5060a35c9a146d7de9ca6';
+    r'350dbfb10d3ac516fb9fc2a69301d98f4bb6a3a7';
 
 abstract class _$SettingsController extends $Notifier<AleraSettings> {
   AleraSettings build();

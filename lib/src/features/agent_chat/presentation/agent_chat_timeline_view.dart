@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 
+import 'package:alera/src/app/providers.dart';
 import 'package:alera/src/app/theme/alera_tokens.dart';
 import 'package:alera/src/design_system/feedback/alera_shimmer_text.dart';
 import 'package:alera/src/design_system/icons/alera_icons.dart';
@@ -187,6 +188,10 @@ class _AgentChatTimelineViewState extends ConsumerState<AgentChatTimelineView>
         context,
         before: oldWidget.projection,
         after: widget.projection,
+        level: ref
+            .read(settingsControllerProvider)
+            .agents
+            .screenReaderAnnouncements,
       );
     }
     _trackSend(oldWidget.projection);

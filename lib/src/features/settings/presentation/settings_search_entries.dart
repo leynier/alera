@@ -287,6 +287,17 @@ agentsSearchEntries = buildSettingsSearchEntryCatalog(const {
         'regenerate',
       ],
     ),
+    'Screen Reader Announcements': SettingsSearchEntryDetails(
+      description: 'What a screen reader hears while an agent chat works.',
+      keywords: <String>[
+        'accessibility',
+        'screen reader',
+        'voiceover',
+        'narrator',
+        'announce',
+        'chat',
+      ],
+    ),
     'Agent Status Notifications': SettingsSearchEntryDetails(
       description: 'Show native notifications when agents need attention.',
       keywords: <String>[
