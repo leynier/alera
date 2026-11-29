@@ -30,6 +30,7 @@ import '../support/inbox_test_client.dart';
 import '../support/runs_fake_repository.dart';
 import '../support/runs_fixtures.dart';
 import '../support/runs_harness.dart';
+import '../support/tooltip_finder.dart';
 
 typedef _Fixture = ({
   ProviderContainer container,
@@ -224,7 +225,7 @@ void main() {
     expect(f.container.read(activityAttentionProvider).total, 5);
     expect(find.text('5'), findsOneWidget);
     expect(
-      find.byTooltip('Open Activity · 5 items need attention'),
+      findTooltip('Open Activity · 5 items need attention'),
       findsOneWidget,
     );
 
@@ -234,9 +235,7 @@ void main() {
     expect(find.text('3'), findsOneWidget);
     expect(find.text('?'), findsNothing);
     expect(
-      find.byTooltip(
-        'Open Activity · 3 items need attention · Runs unavailable',
-      ),
+      findTooltip('Open Activity · 3 items need attention · Runs unavailable'),
       findsOneWidget,
     );
 

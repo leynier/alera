@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/fake_terminal_client.dart';
 import 'support/fake_workspace_hosts_client.dart';
 import 'support/source_control_fixtures.dart';
+import 'support/tooltip_finder.dart';
 
 const _remote = WorkspaceSummary(
   id: 'workspace-remote',
@@ -106,7 +107,7 @@ void main() {
     await _pumpWorkspace(tester, client);
 
     expect(find.byKey(const Key('workspace-title-host')), findsOneWidget);
-    expect(find.byTooltip('Studio Mac (macOS)'), findsOneWidget);
+    expect(findTooltip('Studio Mac (macOS)'), findsOneWidget);
 
     await _openWorkspacePanel(tester, 'Explorer');
     expect(find.text('readme.md'), findsOneWidget);
