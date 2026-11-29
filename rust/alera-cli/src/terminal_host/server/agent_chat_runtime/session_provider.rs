@@ -112,6 +112,7 @@ impl ChatSession {
         }
         let factory = self.deps.factory.clone();
         let instances = self.deps.instances.clone();
+        let reporter = self.startup_phase_reporter();
         let (tx, rx) = oneshot::channel::<StartupResult>();
         self.startup = Some(rx);
         self.startup_task = Some(tokio::spawn(async move {
@@ -135,6 +136,7 @@ impl ChatSession {
                     .spawn(&launch)
                     .await
                     .map_err(|error| error.to_string())?;
+                provider.set_startup_phase_reporter(reporter);
                 let started = async {
                     provider.initialize().await?;
                     if options.contains_key("reasoningEffort") {
@@ -281,6 +283,7 @@ impl ChatSession {
                     Some("providerStartFailed".into()),
                 )
                 .await;
+                self.end_startup_phase();
                 self.set_status("error");
                 self.header.session.error_message = Some(message.clone());
                 self.set_recovery(Some(Recovery {
@@ -348,6 +351,7 @@ impl ChatSession {
         )
         .await;
         self.expire_requests_of_turn(None);
+        self.end_startup_phase();
         self.set_status("error");
         self.header.session.error_message = Some(message.clone());
         let can_resume = self.can_resume();
@@ -417,6 +421,7 @@ impl ChatSession {
         self.finish_turn("interrupted", None, Some(reason.into()))
             .await;
         self.expire_requests_of_turn(None);
+        self.end_startup_phase();
         self.set_status("stopped");
         let recovery = self.stopped_recovery(message);
         self.set_recovery(recovery);

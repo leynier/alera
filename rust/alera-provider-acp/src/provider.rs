@@ -32,11 +32,18 @@ pub struct AcpProvider<T> {
     pub(crate) tracked_tool_calls: crate::tracked_tool_calls::TrackedToolCalls,
     pub(crate) usage: crate::usage::AcpUsageState,
     pub(crate) prompt_lifecycle: crate::prompt_lifecycle::PromptLifecycle,
+    pub(crate) startup_phase: alera_provider_protocol::StartupPhaseReporter,
 }
 #[async_trait]
 impl<T: JsonTransport> Provider for AcpProvider<T> {
     fn kind(&self) -> ProviderKind {
         self.config.provider.clone()
+    }
+    fn set_startup_phase_reporter(
+        &mut self,
+        reporter: alera_provider_protocol::StartupPhaseReporter,
+    ) {
+        self.startup_phase = reporter;
     }
     fn capabilities(&self) -> ProviderCapabilities {
         let initialized = self.client.initialized();
@@ -131,6 +138,9 @@ impl<T: JsonTransport> Provider for AcpProvider<T> {
             generation,
         )?;
         let cwd = input.cwd.as_deref().and_then(|path| path.to_str());
+        let resuming = input.resume_thread_id.is_some();
+        self.startup_phase
+            .report(resuming.then_some(alera_provider_protocol::STARTUP_PHASE_RESUME));
         let (session_method, response) = if let Some(native_id) = input.resume_thread_id.as_deref()
         {
             if !self.capabilities().resume {
@@ -195,6 +205,7 @@ impl<T: JsonTransport> Provider for AcpProvider<T> {
             };
             ("session/new", response)
         };
+        self.startup_phase.clear();
         let native_thread_id = response
             .session_id
             .clone()

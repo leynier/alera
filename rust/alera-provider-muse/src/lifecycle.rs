@@ -40,6 +40,12 @@ impl Provider for MuseProvider {
     fn session(&self) -> Option<&ProviderSession> {
         self.session.as_ref()
     }
+    fn set_startup_phase_reporter(
+        &mut self,
+        reporter: alera_provider_protocol::StartupPhaseReporter,
+    ) {
+        self.startup_phase = reporter;
+    }
 
     async fn initialize(&mut self) -> Result<(), ProviderError> {
         if self.closed {
@@ -122,10 +128,11 @@ impl Provider for MuseProvider {
                 .client
                 .as_ref()
                 .ok_or_else(|| ProviderError::InvalidState("Muse client unavailable".into()))?;
-            let summary = client
-                .resume_session(params)
-                .await
-                .map_err(Self::sdk_error)?;
+            self.startup_phase
+                .report(Some(alera_provider_protocol::STARTUP_PHASE_RESUME));
+            let summary = client.resume_session(params).await;
+            self.startup_phase.clear();
+            let summary = summary.map_err(Self::sdk_error)?;
             // `session/resume` does not admit `approvalMode`; select it after loading.
             if let Some(mode) = mode {
                 client

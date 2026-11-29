@@ -56,6 +56,7 @@ pub struct PiProvider<T> {
     pub(crate) commands_pending: bool,
     pub(crate) compact_pending: bool,
     pub(crate) compaction_seen: bool,
+    pub(crate) startup_phase: alera_provider_protocol::StartupPhaseReporter,
 }
 
 impl PiProvider<JsonLineProcess> {
@@ -110,6 +111,12 @@ impl<T: JsonTransport> Provider for PiProvider<T> {
     fn session(&self) -> Option<&ProviderSession> {
         self.session.as_ref()
     }
+    fn set_startup_phase_reporter(
+        &mut self,
+        reporter: alera_provider_protocol::StartupPhaseReporter,
+    ) {
+        self.startup_phase = reporter;
+    }
 
     async fn initialize(&mut self) -> Result<(), ProviderError> {
         self.ensure_open()?;
@@ -141,10 +148,13 @@ impl<T: JsonTransport> Provider for PiProvider<T> {
         self.initialize().await?;
 
         let (lifecycle_command, lifecycle) = if let Some(resume) = &input.resume_thread_id {
+            self.startup_phase
+                .report(Some(alera_provider_protocol::STARTUP_PHASE_RESUME));
             let lifecycle = self
                 .call("switch_session", json!({ "sessionPath": resume }))
-                .await?;
-            ("switch_session", lifecycle)
+                .await;
+            self.startup_phase.clear();
+            ("switch_session", lifecycle?)
         } else {
             ("get_state", self.native_state.clone())
         };

@@ -50,6 +50,7 @@ pub struct CursorProvider {
     effort_models: Vec<cursor_agent_sdk::SdkModel>,
     session_effort: Option<String>,
     skill_names: Option<std::collections::HashSet<String>>,
+    startup_phase: alera_provider_protocol::StartupPhaseReporter,
 }
 
 impl CursorProvider {
@@ -80,6 +81,7 @@ impl CursorProvider {
             effort_models: Vec::new(),
             session_effort: None,
             skill_names: None,
+            startup_phase: Default::default(),
         }
     }
 
@@ -148,6 +150,13 @@ impl Provider for CursorProvider {
         self.session.as_ref()
     }
 
+    fn set_startup_phase_reporter(
+        &mut self,
+        reporter: alera_provider_protocol::StartupPhaseReporter,
+    ) {
+        self.startup_phase = reporter;
+    }
+
     fn reasoning_effort_capabilities(
         &self,
     ) -> alera_provider_protocol::ReasoningEffortCapabilities {
@@ -157,10 +166,11 @@ impl Provider for CursorProvider {
     async fn initialize(&mut self) -> Result<(), ProviderError> {
         self.ensure_open()?;
         if !self.initialized {
-            self.client
-                .ping()
-                .await
-                .map_err(|error| ProviderError::Protocol(error.to_string()))?;
+            self.startup_phase
+                .report(Some(alera_provider_protocol::STARTUP_PHASE_CONNECTING));
+            let ping = self.client.ping().await;
+            self.startup_phase.clear();
+            ping.map_err(|error| ProviderError::Protocol(error.to_string()))?;
             let version = self
                 .client
                 .get_version()
@@ -220,11 +230,12 @@ impl Provider for CursorProvider {
         }
         let mcp_servers = input.mcp_servers.clone();
         let (native, response_model) = if let Some(resume_id) = &input.resume_thread_id {
-            let response = self
-                .client
-                .resume_agent(resume_id, self.agent_options(&input)?)
-                .await
-                .map_err(|error| ProviderError::Protocol(error.to_string()))?;
+            let options = self.agent_options(&input)?;
+            self.startup_phase
+                .report(Some(alera_provider_protocol::STARTUP_PHASE_RESUME));
+            let response = self.client.resume_agent(resume_id, options).await;
+            self.startup_phase.clear();
+            let response = response.map_err(|error| ProviderError::Protocol(error.to_string()))?;
             (response.agent_id, response.model)
         } else {
             let response = self

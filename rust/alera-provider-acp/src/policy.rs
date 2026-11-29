@@ -94,10 +94,12 @@ impl<T: JsonTransport> AcpProvider<T> {
                 )));
             }
         }
-        self.client
-            .authenticate(&method)
-            .await
-            .map_err(crate::runtime_response::acp_error)?;
+        let resumed = self.startup_phase.current();
+        self.startup_phase
+            .report(Some(alera_provider_protocol::STARTUP_PHASE_AUTH));
+        let authenticated = self.client.authenticate(&method).await;
+        self.startup_phase.report(resumed.as_deref());
+        authenticated.map_err(crate::runtime_response::acp_error)?;
         Ok(())
     }
 }

@@ -20,6 +20,7 @@ pub struct MuseProvider {
     pub(crate) approval_mode: Option<&'static str>,
     /// Child approvals answered without the person, by approval stage.
     pub(crate) auto_approved: HashMap<RequestId, Value>,
+    pub(crate) startup_phase: alera_provider_protocol::StartupPhaseReporter,
 }
 
 impl MuseProvider {
@@ -36,6 +37,7 @@ impl MuseProvider {
             queued_events: VecDeque::new(),
             approval_mode: None,
             auto_approved: HashMap::new(),
+            startup_phase: Default::default(),
         })
     }
 

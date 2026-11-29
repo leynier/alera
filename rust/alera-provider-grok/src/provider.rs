@@ -60,6 +60,12 @@ impl<T: JsonTransport> Provider for GrokProvider<T> {
     fn session(&self) -> Option<&alera_provider_protocol::ProviderSession> {
         self.inner.session()
     }
+    fn set_startup_phase_reporter(
+        &mut self,
+        reporter: alera_provider_protocol::StartupPhaseReporter,
+    ) {
+        self.inner.set_startup_phase_reporter(reporter);
+    }
 
     async fn initialize(&mut self) -> Result<(), ProviderError> {
         self.inner.initialize().await

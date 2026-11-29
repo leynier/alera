@@ -27,6 +27,7 @@ mod runtime_handle_fork;
 mod session;
 mod session_agent_turns;
 mod session_background_work;
+mod session_capabilities;
 mod session_config;
 #[cfg(test)]
 mod session_delivery_tests;
@@ -59,6 +60,7 @@ pub(crate) mod session_runtime_requests;
 mod session_send;
 mod session_skills;
 mod session_snapshot;
+mod session_startup_phase;
 mod session_stop;
 mod session_subagents;
 mod session_titles;

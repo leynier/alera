@@ -316,6 +316,7 @@ impl ChatSession {
         let Some(turn_id) = self.header.session.active_turn_id.take() else {
             return;
         };
+        self.clear_startup_phase();
         if self.retry_stall_end(&turn_id, &status) {
             status = "failed".into();
             error_message = Some(super::session_retry_watch::RETRY_STALLED_MESSAGE.into());

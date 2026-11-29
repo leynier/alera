@@ -27,6 +27,7 @@ mod responses;
 mod rpc;
 mod session_approvals;
 mod skills;
+mod startup_phase;
 mod state;
 mod stderr_excerpt;
 mod thread_config;

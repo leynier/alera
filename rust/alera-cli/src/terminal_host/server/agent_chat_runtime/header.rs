@@ -40,6 +40,10 @@ pub(crate) struct SessionView {
     /// The Stop that reached the running turn (`agentChatForceStopV1`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stop: Option<super::session_stop::StopView>,
+    /// The step the provider reports while a session or turn starts, such as
+    /// `mcp` or `resume`; absent once it waits on none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub startup_phase: Option<String>,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }

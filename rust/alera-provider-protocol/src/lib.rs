@@ -21,6 +21,7 @@ mod skill_frontmatter;
 mod skill_mention;
 mod skill_order;
 mod slash_command;
+mod startup_phase;
 mod subagent;
 mod validation;
 mod workflow;
@@ -46,6 +47,7 @@ pub use skill_frontmatter::*;
 pub use skill_mention::*;
 pub use skill_order::*;
 pub use slash_command::*;
+pub use startup_phase::*;
 pub use subagent::*;
 pub use workflow::*;
 

@@ -40,6 +40,8 @@ mod request_events;
 mod runtime_response;
 #[path = "slash_commands.rs"]
 mod slash_commands;
+#[path = "startup_phase.rs"]
+mod startup_phase;
 #[path = "system_notices.rs"]
 mod system_notices;
 #[path = "task_list.rs"]
@@ -134,6 +136,7 @@ pub struct ClaudeProvider {
     // What the conversation retains of the image and PDF budget.
     attachment_budget: attachments::AttachmentBudget,
     context_usage: context_usage::ContextUsage,
+    startup_phase: startup_phase::ClaudeStartupPhase,
 }
 
 #[async_trait]
@@ -197,6 +200,13 @@ impl Provider for ClaudeProvider {
         self.rewind_native_files(input).await
     }
 
+    fn set_startup_phase_reporter(
+        &mut self,
+        reporter: alera_provider_protocol::StartupPhaseReporter,
+    ) {
+        self.startup_phase.set_reporter(reporter);
+    }
+
     async fn initialize(&mut self) -> Result<(), ProviderError> {
         if self.closed {
             return Err(ProviderError::Closed);
@@ -247,15 +257,18 @@ impl Provider for ClaudeProvider {
             command_output::tail::task_output_root(&options.env),
         );
         *self.thread_id.lock().await = Some(input.thread_id.clone());
+        // The CLI loads the conversation it resumes before it answers.
+        self.startup_phase.resuming(options.resume.is_some());
         let client = if let Some(transport) = self.transport.take() {
-            let client =
-                ClaudeClient::with_transport(lifecycle::BoxedTransport(transport), options)
-                    .map_err(sdk_error)?;
-            client.initialize().await.map_err(sdk_error)?;
-            client
+            match ClaudeClient::with_transport(lifecycle::BoxedTransport(transport), options) {
+                Ok(client) => client.initialize().await.map(|_| client),
+                Err(error) => Err(error),
+            }
         } else {
-            ClaudeClient::connect(options).await.map_err(sdk_error)?
+            ClaudeClient::connect(options).await
         };
+        self.startup_phase.resuming(false);
+        let client = client.map_err(sdk_error)?;
         self.client = Some(client);
         let native_thread_id = if self.fork_source_native_thread_id.is_some() || replaced {
             format!("pending:{}", input.thread_id)

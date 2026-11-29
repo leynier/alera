@@ -152,6 +152,8 @@ impl RuntimeStore {
         }
         // The Stop of a turn that no longer runs.
         snapshot.session.extra.remove("stop");
+        // The step a provider was starting in; nothing starts after a restart.
+        snapshot.session.extra.remove("startupPhase");
         let mut expired = Vec::new();
         let mut kept = Vec::new();
         for mut request in snapshot.pending_requests.drain(..) {

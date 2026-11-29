@@ -30,6 +30,7 @@ impl<T> PiProvider<T> {
             commands_pending: false,
             compact_pending: false,
             compaction_seen: false,
+            startup_phase: Default::default(),
         }
     }
 

@@ -58,6 +58,7 @@ pub struct CodexProvider<T> {
     pub(crate) file_change_paths: crate::file_change_approvals::FileChangePaths,
     pub(crate) rate_windows: crate::usage::RateWindows,
     pub(crate) images: crate::image_generation::ImageWork,
+    pub(crate) startup_phases: crate::startup_phase::StartupPhases,
 }
 
 impl<T> CodexProvider<T> {
@@ -92,6 +93,7 @@ impl<T> CodexProvider<T> {
             file_change_paths: Default::default(),
             rate_windows: Default::default(),
             images: Default::default(),
+            startup_phases: Default::default(),
         }
     }
 
@@ -163,6 +165,13 @@ impl<T: JsonTransport> Provider for CodexProvider<T> {
         self.session.as_ref()
     }
 
+    fn set_startup_phase_reporter(
+        &mut self,
+        reporter: alera_provider_protocol::StartupPhaseReporter,
+    ) {
+        self.startup_phases.set_reporter(reporter);
+    }
+
     fn reasoning_effort_capabilities(
         &self,
     ) -> alera_provider_protocol::ReasoningEffortCapabilities {
@@ -196,8 +205,12 @@ impl<T: JsonTransport> Provider for CodexProvider<T> {
             "thread/start"
         };
         let native = input.resume_thread_id.clone();
-        self.start_native_session(input, method, native.as_deref(), None)
-            .await
+        self.startup_phases.resuming(native.is_some());
+        let started = self
+            .start_native_session(input, method, native.as_deref(), None)
+            .await;
+        self.startup_phases.resuming(false);
+        started
     }
 
     async fn fork_session(

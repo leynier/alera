@@ -21,6 +21,11 @@ pub(crate) fn map_message<T: JsonTransport>(
     if let Some(id) = message.get("id").cloned() {
         return map_request(provider, &id, &method, params, message).map(Some);
     }
+    let child =
+        thread_id(&params).is_some_and(|id| provider.native_child_parents.contains_key(&id));
+    if !child {
+        provider.startup_phases.observe(&method, &params);
+    }
     if provider.drops_goal_orphan(&method, &params) {
         return Ok(None);
     }

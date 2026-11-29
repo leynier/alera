@@ -31,6 +31,8 @@ pub(crate) struct MockProviderControl {
     /// The next interrupts never answer, as a provider that stopped
     /// responding.
     pub hang_interrupt: std::sync::atomic::AtomicBool,
+    /// The reporter the runtime handed the provider.
+    pub startup_phase: Mutex<StartupPhaseReporter>,
     pub changed: Notify,
 }
 
@@ -221,6 +223,7 @@ impl ProviderFactory for MockProviderFactory {
             stopped_subagents: Mutex::new(Vec::new()),
             hang_interrupt: Default::default(),
             responses: Mutex::new(Vec::new()),
+            startup_phase: Mutex::default(),
             changed: Notify::new(),
         });
         self.launches.lock().unwrap().push(launch.clone());
@@ -312,6 +315,9 @@ impl Provider for MockProvider {
     }
     fn session(&self) -> Option<&ProviderSession> {
         self.session.as_ref()
+    }
+    fn set_startup_phase_reporter(&mut self, reporter: StartupPhaseReporter) {
+        *self.control.startup_phase.lock().unwrap() = reporter;
     }
     async fn initialize(&mut self) -> Result<(), ProviderError> {
         Ok(())

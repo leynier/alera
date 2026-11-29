@@ -17,6 +17,9 @@ pub trait Provider: Send {
         SubagentCapabilities::default()
     }
     fn session(&self) -> Option<&ProviderSession>;
+    /// Where the provider reports the step it is on while a session or turn
+    /// starts (see `StartupPhaseReporter`). Set once, before `initialize`.
+    fn set_startup_phase_reporter(&mut self, _reporter: StartupPhaseReporter) {}
     async fn initialize(&mut self) -> Result<(), ProviderError>;
     async fn start_session(
         &mut self,

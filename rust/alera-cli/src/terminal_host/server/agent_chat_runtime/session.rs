@@ -104,6 +104,8 @@ pub(crate) struct ChatSession {
     /// startup cannot mint a new credential or adopt a provider after stop.
     pub(super) startup_task: Option<JoinHandle<()>>,
     pub(super) startup_resume: bool,
+    /// The step the live or starting provider reports (`startupPhase`).
+    pub(super) startup_phase: Option<tokio::sync::watch::Receiver<Option<String>>>,
     pub(super) deferred_turn: Option<DeferredTurn>,
     /// The next user turn carries the transcript of earlier sessions.
     pub(super) handoff_pending: bool,
@@ -141,6 +143,8 @@ enum Next {
     Command(Option<Box<ChatEnvelope>>),
     Started(Result<StartupResult, oneshot::error::RecvError>),
     Event(Box<Result<Option<ProviderEvent>, ProviderError>>),
+    /// The provider reported a startup phase; `false` once it can no longer.
+    StartupPhase(bool),
     Flush,
     StopDeadline,
     RetryDeadline,
@@ -238,6 +242,7 @@ impl ChatSession {
             startup: None,
             startup_task: None,
             startup_resume: false,
+            startup_phase: None,
             deferred_turn: None,
             handoff_pending: false,
             handoff_from: None,
@@ -268,12 +273,14 @@ impl ChatSession {
             }
             let poll_events = self.events_armed && self.provider.is_some();
             let has_startup = self.startup.is_some();
+            let watch_phase = self.startup_phase.is_some();
             let deadline = self.pending.deadline;
             let stop_deadline = self.stop_deadline;
             let retry_deadline = self.retry_deadline();
             let next = {
                 let provider = self.provider.as_mut();
                 let startup = self.startup.as_mut();
+                let phase = self.startup_phase.as_mut();
                 tokio::select! {
                     biased;
                     envelope = rx.recv() => Next::Command(envelope.map(Box::new)),
@@ -282,6 +289,9 @@ impl ChatSession {
                     }
                     event = async { provider.expect("provider is running").next_event().await }, if poll_events => {
                         Next::Event(Box::new(event))
+                    }
+                    changed = async { phase.expect("phase is watched").changed().await }, if watch_phase => {
+                        Next::StartupPhase(changed.is_ok())
                     }
                     _ = tokio::time::sleep_until(deadline.unwrap_or_else(Instant::now)), if deadline.is_some() => {
                         Next::Flush
@@ -312,6 +322,7 @@ impl ChatSession {
                     Ok(None) => self.provider_went_quiet().await,
                     Err(error) => self.provider_failed(error.to_string()).await,
                 },
+                Next::StartupPhase(reporting) => self.startup_phase_changed(reporting).await,
                 Next::Flush => {
                     let _ = self.flush().await;
                 }
@@ -365,38 +376,6 @@ impl ChatSession {
             self.live_flag = live;
             self.deps.activity.adjust_live(live);
             self.deps.sink.activity_changed();
-        }
-    }
-
-    pub(super) fn refresh_capabilities(&mut self) {
-        self.header.session.capabilities = super::provider_traits::capabilities_json(
-            &self.header.provider,
-            self.live_caps.as_ref(),
-        );
-        self.header.session.capabilities["rollback"] = Value::Bool(false);
-        self.header.session.capabilities["transcriptFork"] = Value::Bool(true);
-        self.header.session.capabilities["transcriptRewind"] = Value::Bool(true);
-        self.header.session.capabilities["approvalHistory"] = Value::Bool(true);
-        self.header.session.capabilities["turnDiff"] = Value::Bool(true);
-        let native = self
-            .provider
-            .as_ref()
-            .map(|provider| provider.native_history_capabilities())
-            .unwrap_or_default();
-        self.header.session.capabilities["nativeHistory"] = serde_json::json!({
-            "forkAtTurn":native.fork_at_turn,"forkAtMessage":false,
-            "rollbackRemoveTurns":false,"rollbackBeforeTurn":native.rollback_before_turn,
-            "rewindFiles":native.rewind_files,
-            "fileCheckpointing":native.file_checkpointing || self.header.provider == "claudeAgent",
-        });
-        self.header.session.capabilities["rollback"] = Value::Bool(native.rollback_before_turn);
-        if let Some(provider) = self.provider.as_ref() {
-            // ACP agents stop a native child session only once it negotiated them.
-            if provider.subagent_capabilities().stop {
-                self.header.session.capabilities["stopSubagent"] = Value::Bool(true);
-            }
-            self.header.session.capabilities["reasoningEffort"] =
-                super::wire::json(&provider.reasoning_effort_capabilities());
         }
     }
 

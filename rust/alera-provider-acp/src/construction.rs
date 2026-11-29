@@ -30,6 +30,7 @@ impl<T: JsonTransport> AcpProvider<T> {
             tracked_tool_calls: Default::default(),
             usage: Default::default(),
             prompt_lifecycle: Default::default(),
+            startup_phase: Default::default(),
         }
     }
 

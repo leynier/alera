@@ -4,6 +4,7 @@ use claude_agent_sdk::{Message, ResultMessage};
 
 impl ClaudeProvider {
     pub(crate) fn map_message(&mut self, message: Message) -> Vec<ProviderEvent> {
+        self.startup_phase.observe(&message);
         if let Message::Assistant(message) = message {
             if self.is_compact_echo(&message) {
                 return Vec::new();

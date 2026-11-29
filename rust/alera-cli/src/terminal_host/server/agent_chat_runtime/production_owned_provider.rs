@@ -94,6 +94,12 @@ impl Provider for OwnedProvider {
     fn session(&self) -> Option<&ProviderSession> {
         self.provider.session()
     }
+    fn set_startup_phase_reporter(
+        &mut self,
+        reporter: alera_provider_protocol::StartupPhaseReporter,
+    ) {
+        self.provider.set_startup_phase_reporter(reporter);
+    }
     fn reasoning_effort_capabilities(&self) -> ReasoningEffortCapabilities {
         self.provider.reasoning_effort_capabilities()
     }

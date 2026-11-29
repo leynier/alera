@@ -95,6 +95,7 @@ impl ClaudeProvider {
             task_tools: Default::default(),
             command_output: Default::default(),
             attachment_budget: Default::default(),
+            startup_phase: Default::default(),
             context_usage,
         })
     }
