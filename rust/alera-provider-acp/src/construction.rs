@@ -35,6 +35,7 @@ impl<T: JsonTransport> AcpProvider<T> {
             prompt_lifecycle: Default::default(),
             startup_phase: Default::default(),
             session_policy: None,
+            update_steps_calls: Default::default(),
         }
     }
 

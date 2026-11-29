@@ -40,6 +40,8 @@ pub struct AcpProvider<T> {
         alera_provider_protocol::RuntimeMode,
         Option<std::path::PathBuf>,
     )>,
+    /// Antigravity `update_steps` calls that read as plan updates.
+    pub(crate) update_steps_calls: std::collections::HashSet<String>,
 }
 #[async_trait]
 impl<T: JsonTransport> Provider for AcpProvider<T> {
@@ -355,6 +357,7 @@ impl<T: JsonTransport> Provider for AcpProvider<T> {
         }
         self.merge_tool_calls(&mut incoming, &session);
         self.track_tool_calls(&mut incoming, &session);
+        self.rewrite_update_steps(&mut incoming);
         let provider_kind = self.kind();
         if let agent_client_protocol::AcpIncoming::Notification { params, .. } = &incoming {
             if params.get("sessionId").and_then(serde_json::Value::as_str)

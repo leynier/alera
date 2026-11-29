@@ -215,3 +215,44 @@ async fn a_steer_is_the_next_prompt_and_the_turn_ends_with_its_response() {
     assert_eq!(kinds[2], EventKind::Unknown("acp.response".into()));
     assert_eq!(kinds[3], EventKind::TurnCompleted);
 }
+
+#[tokio::test]
+async fn update_steps_fill_the_task_list_and_call_mcp_tool_shows_the_tool() {
+    let ok = |id: u64| json!({"jsonrpc":"2.0","id":id,"result":{}});
+    let update = |update: Value| {
+        json!({"jsonrpc":"2.0","method":"session/update","params":{
+            "sessionId":"agy-session","update":update}})
+    };
+    let mut provider = started(
+        vec![
+            initialize("1.5.20"),
+            ok(2),
+            session_new(3),
+            update(json!({"sessionUpdate":"tool_call","toolCallId":"s1","title":"Run update_steps",
+                "status":"in_progress","rawInput":{"steps":[{"title":"Read","status":"done"}]}})),
+            update(json!({"sessionUpdate":"tool_call_update","toolCallId":"s1","status":"completed"})),
+            update(json!({"sessionUpdate":"tool_call","toolCallId":"m1","kind":"execute",
+                "title":"MCP Tool navigate_page","status":"in_progress",
+                "rawInput":{"ServerName":"chrome","ToolName":"navigate_page","Arguments":{"url":"u"}}})),
+        ],
+        RuntimeMode::ApprovalRequired,
+        None,
+    )
+    .await;
+    provider
+        .send_turn(TurnInput::text("app-thread", "go"))
+        .await
+        .unwrap();
+    let _ = next_kinds(&mut provider, 2).await;
+    let plan = provider.next_event().await.unwrap().unwrap();
+    assert_eq!(plan.kind, EventKind::TurnPlanUpdated);
+    let dropped = provider.next_event().await.unwrap().unwrap();
+    assert!(matches!(
+        dropped.kind,
+        EventKind::TurnPlanUpdated | EventKind::Unknown(_)
+    ));
+    let mcp = provider.next_event().await.unwrap().unwrap();
+    assert_eq!(mcp.kind, EventKind::ItemStarted);
+    assert_eq!(mcp.payload["itemType"], "mcp_tool_call");
+    assert_eq!(mcp.payload["data"]["toolName"], "navigate_page");
+}

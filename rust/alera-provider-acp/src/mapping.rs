@@ -157,11 +157,11 @@ fn map_notification(
         "tool_call" | "tool_call_update" => {
             let kind = tool_event_kind(name, &update);
             let is_mcp = is_mcp_tool_call(&update) || is_mcp_tool_call(&params);
-            (
-                kind,
-                tool_payload(&update, is_mcp),
-                string(update.get("toolCallId")),
-            )
+            let mut payload = tool_payload(&update, is_mcp);
+            if context.flavor == crate::AcpFlavor::Antigravity {
+                crate::antigravity_tools::normalize_mcp_payload(&update, &mut payload);
+            }
+            (kind, payload, string(update.get("toolCallId")))
         }
         "state_update" => {
             let (kind, payload) = state_update(&update, context);

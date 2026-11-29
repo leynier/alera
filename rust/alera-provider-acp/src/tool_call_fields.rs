@@ -57,7 +57,13 @@ pub(crate) fn data(update: &Value) -> Value {
         data.insert("changes".into(), Value::Array(changes));
     }
     if matches!(kind(update), Some("execute" | "command")) {
-        if let Some(command) = raw_input(update).and_then(|input| input.get("command")) {
+        // Antigravity names its command line `CommandLine`.
+        let command = raw_input(update).and_then(|input| {
+            ["command", "CommandLine", "commandLine", "command_line"]
+                .iter()
+                .find_map(|key| input.get(*key).filter(|value| value.is_string()))
+        });
+        if let Some(command) = command {
             data.entry("command").or_insert_with(|| command.clone());
         }
     }

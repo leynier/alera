@@ -2,6 +2,7 @@
 
 mod antigravity_policy;
 mod antigravity_questions;
+mod antigravity_tools;
 mod attachments;
 mod config;
 mod construction;
