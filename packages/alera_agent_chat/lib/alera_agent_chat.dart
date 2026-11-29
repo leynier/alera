@@ -6,6 +6,7 @@ export 'src/agent_chat_change.dart';
 export 'src/agent_chat_attachment_bytes.dart';
 export 'src/agent_chat_attachment_uploader.dart';
 export 'src/agent_chat_catalog_refresh.dart';
+export 'src/agent_chat_command_label.dart';
 export 'src/agent_chat_composer_commands.dart';
 export 'src/agent_chat_composer_labels.dart';
 export 'src/agent_chat_composer_mention_search.dart';

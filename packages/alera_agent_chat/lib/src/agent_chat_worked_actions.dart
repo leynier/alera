@@ -1,3 +1,4 @@
+import 'package:alera_agent_chat/src/agent_chat_command_label.dart';
 import 'package:alera_agent_chat/src/agent_chat_item.dart';
 import 'package:alera_agent_chat/src/agent_chat_json.dart';
 import 'package:alera_agent_chat/src/agent_chat_preview_text.dart';
@@ -145,7 +146,7 @@ String _phrase(
       item.query != null
           ? '${verb('Searched', 'Searching')} for ${item.query}'
           : '${verb('Searched', 'Searching')} with '
-                '${item.command ?? item.toolName ?? 'a tool'}',
+                '${_command(item) ?? item.toolName ?? 'a tool'}',
     AgentChatWorkedActionKind.webSearch =>
       item.query == null
           ? '${verb('Searched', 'Searching')} the web'
@@ -158,8 +159,16 @@ String _phrase(
     AgentChatWorkedActionKind.tool =>
       '${verb('Used', 'Using')} ${item.toolName ?? item.title ?? 'a tool'}',
     AgentChatWorkedActionKind.ran =>
-      '${verb('Ran', 'Running')} ${item.command ?? item.title ?? 'a command'}',
+      '${verb('Ran', 'Running')} ${_command(item) ?? item.title ?? 'a command'}',
   };
+}
+
+/// The command without the shell wrapper and setup it ran behind.
+String? _command(AgentChatItem item) {
+  final command = item.command;
+  if (command == null) return null;
+  final label = agentChatCommandLabel(command);
+  return label.isEmpty ? command : label;
 }
 
 String? _target(AgentChatItem item) {
