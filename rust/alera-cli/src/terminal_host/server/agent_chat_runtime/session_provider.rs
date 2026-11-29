@@ -259,6 +259,11 @@ impl ChatSession {
                     self.header.session.model = session.model;
                 }
                 let running = self.header.session.active_turn_id.is_some();
+                if !running {
+                    // A session that started idle has no turn left to show the
+                    // step for; clear it in the same flush as `ready`.
+                    self.clear_startup_phase();
+                }
                 self.set_status(if running { "running" } else { "ready" });
                 let _ = self.flush().await;
                 if let Some(deferred) = self.deferred_turn.take() {
