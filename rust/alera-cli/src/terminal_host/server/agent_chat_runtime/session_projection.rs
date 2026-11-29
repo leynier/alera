@@ -67,6 +67,8 @@ impl ChatSession {
                     Some(next) => self.end_turn_into_goal(end, next).await,
                     None => self.end_turn(end).await,
                 }
+                // A fresh session holds a name only once its first turn saved it.
+                self.sync_native_title().await;
                 self.drain_queue().await;
                 return;
             }
@@ -138,6 +140,7 @@ impl ChatSession {
                 }
             }
             EventKind::SessionGoalUpdated => self.apply_goal_update(&event),
+            EventKind::ThreadMetadataUpdated => self.adopt_native_title(&event).await,
             EventKind::SessionSkillsUpdated => {
                 if let Ok(update) =
                     serde_json::from_value::<ProviderSkillsUpdate>(event.payload.clone())

@@ -217,17 +217,8 @@ impl ChatSession {
 
     async fn set_generated_title(&mut self, title: String) -> Value {
         self.header.title_source = "generated".into();
-        if title != self.header.title {
-            self.header.title = title.clone();
-            if !self.header.archived {
-                if let Ok(Some(workspace_id)) =
-                    self.deps.tabs.rename_tab(&self.header.tab_id, &title).await
-                {
-                    self.notify_tabs(workspace_id);
-                }
-            }
-            self.notify_chats();
-        }
+        self.apply_title(title.clone()).await;
+        self.sync_native_title().await;
         json!({"applied": true, "title": title})
     }
 }

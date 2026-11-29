@@ -188,6 +188,9 @@ impl Provider for InstructedProvider {
     async fn stop_subagent(&mut self, task_id: &str) -> Result<(), ProviderError> {
         self.inner.stop_subagent(task_id).await
     }
+    async fn rename_session(&mut self, title: &str) -> Result<(), ProviderError> {
+        self.inner.rename_session(title).await
+    }
     async fn interrupt(&mut self, input: InterruptInput) -> Result<(), ProviderError> {
         self.inner.interrupt(input).await
     }

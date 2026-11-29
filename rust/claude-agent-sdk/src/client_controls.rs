@@ -65,6 +65,16 @@ impl ClaudeClient {
         self.control_command(serde_json::json!({ "subtype": "mcp_toggle", "serverName": server_name.into(), "enabled": enabled }), self.options.initialize_timeout).await.map(|_| ())
     }
 
+    /// Names the session, as `/rename` does; `claude --resume` lists it so.
+    pub async fn rename_session(&self, title: impl Into<String>) -> Result<()> {
+        self.control_command(
+            serde_json::json!({ "subtype": "rename_session", "title": title.into(), "source": "host" }),
+            self.options.initialize_timeout,
+        )
+        .await
+        .map(|_| ())
+    }
+
     pub async fn stop_task(&self, task_id: impl Into<String>) -> Result<()> {
         self.control_command(
             serde_json::json!({ "subtype": "stop_task", "task_id": task_id.into() }),

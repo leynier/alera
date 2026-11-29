@@ -45,6 +45,7 @@ mod session_native_history_commit;
 mod session_native_history_recovery;
 #[cfg(test)]
 mod session_native_history_tests;
+mod session_native_title;
 mod session_ops;
 mod session_pending;
 mod session_projection;

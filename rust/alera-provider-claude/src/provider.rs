@@ -38,6 +38,8 @@ mod reasoning_effort;
 mod request_events;
 #[path = "runtime_response.rs"]
 mod runtime_response;
+#[path = "session_title.rs"]
+mod session_title;
 #[path = "slash_commands.rs"]
 mod slash_commands;
 #[path = "startup_phase.rs"]
@@ -137,6 +139,8 @@ pub struct ClaudeProvider {
     attachment_budget: attachments::AttachmentBudget,
     context_usage: context_usage::ContextUsage,
     startup_phase: startup_phase::ClaudeStartupPhase,
+    // The title a `session_title_changed` frame reported, until `/rename` ends.
+    native_title: Option<String>,
 }
 
 #[async_trait]
@@ -304,6 +308,10 @@ impl Provider for ClaudeProvider {
 
     async fn send_turn(&mut self, input: TurnInput) -> Result<TurnStartResult, ProviderError> {
         self.send_native_turn(input).await
+    }
+
+    async fn rename_session(&mut self, title: &str) -> Result<(), ProviderError> {
+        self.rename_native_session(title).await
     }
 
     async fn await_background_tasks(

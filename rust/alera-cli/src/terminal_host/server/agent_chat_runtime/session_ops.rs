@@ -406,17 +406,8 @@ impl ChatSession {
         }
         self.header.title_source = "user".into();
         self.abandon_title_job();
-        if title != self.header.title {
-            self.header.title = title.clone();
-            if !self.header.archived {
-                if let Ok(Some(workspace_id)) =
-                    self.deps.tabs.rename_tab(&self.header.tab_id, &title).await
-                {
-                    self.notify_tabs(workspace_id);
-                }
-            }
-            self.notify_chats();
-        }
+        self.apply_title(title.clone()).await;
+        self.sync_native_title().await;
         Ok(json!({"title": title}))
     }
 

@@ -65,6 +65,7 @@ impl ChatSession {
         self.startup_resume = resume_thread_id.is_some();
         self.process_epoch = process_epoch();
         self.native_ids.clear();
+        self.native_title = None;
         self.set_status("starting");
         self.header.session.error_message = None;
         self.set_recovery(None);

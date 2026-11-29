@@ -106,6 +106,8 @@ pub(crate) struct ChatSession {
     pub(super) startup_resume: bool,
     /// The step the live or starting provider reports (`startupPhase`).
     pub(super) startup_phase: Option<tokio::sync::watch::Receiver<Option<String>>>,
+    /// The title this provider process last gave its native session.
+    pub(super) native_title: Option<String>,
     pub(super) deferred_turn: Option<DeferredTurn>,
     /// The next user turn carries the transcript of earlier sessions.
     pub(super) handoff_pending: bool,
@@ -243,6 +245,7 @@ impl ChatSession {
             startup_task: None,
             startup_resume: false,
             startup_phase: None,
+            native_title: None,
             deferred_turn: None,
             handoff_pending: false,
             handoff_from: None,

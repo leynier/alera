@@ -5,6 +5,13 @@ use claude_agent_sdk::{Message, ResultMessage};
 impl ClaudeProvider {
     pub(crate) fn map_message(&mut self, message: Message) -> Vec<ProviderEvent> {
         self.startup_phase.observe(&message);
+        let renamed = self.native_title_event(&message);
+        let mut events = self.map_any_message(message);
+        events.extend(renamed);
+        events
+    }
+
+    fn map_any_message(&mut self, message: Message) -> Vec<ProviderEvent> {
         if let Message::Assistant(message) = message {
             if self.is_compact_echo(&message) {
                 return Vec::new();
@@ -136,6 +143,8 @@ impl ClaudeProvider {
                 raw(),
             )],
             "informational" => self.map_informational(&payload),
+            // `/rename` reports its title with its result (`session_title.rs`).
+            "session_title_changed" => Vec::new(),
             "api_retry" => self.map_api_retry(&payload),
             _ if subtype.contains("task") => self.map_native_task(&subtype, &payload),
             _ => vec![self.event(

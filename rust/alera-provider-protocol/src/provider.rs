@@ -77,6 +77,15 @@ pub trait Provider: Send {
         Err(ProviderError::Unsupported("feedback upload".into()))
     }
 
+    /// Names the native session, so the agent's own session list shows the
+    /// chat's title. A provider reports a rename it made itself (Claude
+    /// `/rename`) as `thread.metadata.updated` with `nativeTitle`.
+    async fn rename_session(&mut self, _title: &str) -> Result<(), ProviderError> {
+        Err(ProviderError::Unsupported(
+            "renaming the native session".into(),
+        ))
+    }
+
     /// Stops one provider-native sub-agent by the task id its task events
     /// carry, leaving the session's own turn and other sub-agents running.
     async fn stop_subagent(&mut self, _task_id: &str) -> Result<(), ProviderError> {

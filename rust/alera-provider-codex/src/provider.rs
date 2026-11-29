@@ -235,6 +235,21 @@ impl<T: JsonTransport> Provider for CodexProvider<T> {
         self.steer_native(input, expected_turn_id).await
     }
 
+    async fn rename_session(&mut self, title: &str) -> Result<(), ProviderError> {
+        let thread_id = self
+            .session
+            .as_ref()
+            .map(|session| session.native_thread_id.clone())
+            .ok_or_else(|| ProviderError::InvalidState("start a Codex session first".into()))?;
+        // `codex resume` and the Codex app list the thread by this name.
+        self.call(
+            "thread/name/set",
+            json!({ "threadId": thread_id, "name": title.trim() }),
+        )
+        .await
+        .map(|_| ())
+    }
+
     async fn send_turn(&mut self, input: TurnInput) -> Result<TurnStartResult, ProviderError> {
         input.validate()?;
         let session = self

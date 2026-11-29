@@ -33,6 +33,8 @@ pub(crate) struct MockProviderControl {
     pub hang_interrupt: std::sync::atomic::AtomicBool,
     /// The reporter the runtime handed the provider.
     pub startup_phase: Mutex<StartupPhaseReporter>,
+    /// Titles the runtime gave the native session.
+    pub renames: Mutex<Vec<String>>,
     pub changed: Notify,
 }
 
@@ -224,6 +226,7 @@ impl ProviderFactory for MockProviderFactory {
             hang_interrupt: Default::default(),
             responses: Mutex::new(Vec::new()),
             startup_phase: Mutex::default(),
+            renames: Mutex::new(Vec::new()),
             changed: Notify::new(),
         });
         self.launches.lock().unwrap().push(launch.clone());
@@ -315,6 +318,10 @@ impl Provider for MockProvider {
     }
     fn session(&self) -> Option<&ProviderSession> {
         self.session.as_ref()
+    }
+    async fn rename_session(&mut self, title: &str) -> Result<(), ProviderError> {
+        self.control.renames.lock().unwrap().push(title.to_owned());
+        Ok(())
     }
     fn set_startup_phase_reporter(&mut self, reporter: StartupPhaseReporter) {
         *self.control.startup_phase.lock().unwrap() = reporter;

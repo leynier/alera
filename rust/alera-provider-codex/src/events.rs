@@ -86,6 +86,14 @@ fn map_notification<T: JsonTransport>(
         });
     if root {
         classify_root_failure(provider, method, &params, &mut payload);
+        if method == "thread/name/updated" {
+            // `codex` and its app renamed the session's own thread.
+            if let Some(name) =
+                wire::string(&params, "threadName").filter(|name| !name.trim().is_empty())
+            {
+                payload["nativeTitle"] = Value::String(name);
+            }
+        }
     }
     if kind == EventKind::AccountRateLimitsUpdated {
         provider.report_changed_windows(&mut payload);

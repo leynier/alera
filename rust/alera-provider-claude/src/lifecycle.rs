@@ -96,6 +96,7 @@ impl ClaudeProvider {
             command_output: Default::default(),
             attachment_budget: Default::default(),
             startup_phase: Default::default(),
+            native_title: None,
             context_usage,
         })
     }

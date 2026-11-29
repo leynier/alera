@@ -186,6 +186,10 @@ With `agentChatTitleGenerationV1`, AI Assist titles chats the way T3 Code titles
 - A fork without a caller-given title starts as `"<source title> Fork"` with `titleSource: derived` and an idle `titleGeneration`: a pending regeneration of the source is not inherited. Its first turn titles it with the fork variant, which reads the inherited conversation and the source title and names the new direction.
 - `chatOrchestration.updateTitle` `{requestId, chatId?, title? | regenerate: true}` (MCP `chat_update_title`, CLI `alera chat update-title`) lets a chat-bound agent rename or regenerate its own chat, or a chat it owns through delegation. An agent's title counts as `generated`, and an agent can never replace a person's title.
 
+### Native session names
+
+The chat title and the provider's own session name stay in step (`session_native_title.rs`). A rename, a generated title and the end of every turn call `Provider::rename_session` with the chat title (Claude's `rename_session` control, Codex `thread/name/set`), so `claude --resume`, `codex resume` and the Codex app list the chat by its title. A default title is never sent, and a title the live provider process already holds is not sent again; a failed or timed-out rename (5 s) is retried at the next chance, an unsupported one never. A rename the agent reports itself, `thread.metadata.updated` with `nativeTitle`, retitles the chat: Claude `/rename` (`nativeTitleSource: "command"`) does so as the person's own title, while any other native rename (Codex `thread/name/updated`) applies only over a `default` or `derived` title and never replaces one a person set or a generated one.
+
 ## Remote workspaces
 
 For a workspace on a remote host the satellite owns the chat, its store and its providers. The hub forwards `agentChat.*` over the host link, mirrors the tab record and relays `agentChatChanged` / `agentChatsChanged`. No transcript is copied to the hub or the cloud.

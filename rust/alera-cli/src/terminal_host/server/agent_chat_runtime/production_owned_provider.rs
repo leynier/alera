@@ -149,6 +149,9 @@ impl Provider for OwnedProvider {
     ) -> Result<FeedbackUploadResult, ProviderError> {
         self.provider.upload_feedback(input).await
     }
+    async fn rename_session(&mut self, title: &str) -> Result<(), ProviderError> {
+        self.provider.rename_session(title).await
+    }
     async fn interrupt(&mut self, input: InterruptInput) -> Result<(), ProviderError> {
         self.provider.interrupt(input).await
     }
