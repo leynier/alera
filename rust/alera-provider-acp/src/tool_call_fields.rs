@@ -122,37 +122,103 @@ fn query(update: &Value) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// One file change for each `diff` content block of the call.
+/// One file change for each `diff` content block of the call, and for each
+/// file an ACP v2 diff's `changes` names.
 fn changes(update: &Value) -> Vec<Value> {
-    update
+    let diffs = update
         .get("content")
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
-        .filter(|block| block.get("type").and_then(Value::as_str) == Some("diff"))
-        .filter_map(|block| {
-            let path = block.get("path").and_then(Value::as_str)?;
-            let old = block.get("oldText").and_then(Value::as_str);
-            let new = block
-                .get("newText")
-                .and_then(Value::as_str)
-                .unwrap_or_default();
-            let kind = match (
-                old,
-                new.is_empty(),
-                update.get("kind").and_then(Value::as_str),
-            ) {
-                (_, true, Some("delete")) => "delete",
-                (None, _, _) => "add",
+        .filter(|block| block.get("type").and_then(Value::as_str) == Some("diff"));
+    let mut changes = Vec::new();
+    for block in diffs {
+        match block.get("changes").and_then(Value::as_array) {
+            Some(listed) => changes.extend(v2_changes(block, listed)),
+            None => changes.extend(v1_change(update, block)),
+        }
+    }
+    changes
+}
+
+/// A patch the agent marked `omitted` (too large) or `snippet` (no known
+/// line) shows no diff, as in T3 Code.
+fn unpreviewable(block: &Value) -> bool {
+    matches!(
+        block.pointer("/patch/format").and_then(Value::as_str),
+        Some("omitted" | "snippet")
+    )
+}
+
+/// An ACP v2 diff: the files it changes, with its patch when it names one
+/// file. A bare `git_patch` hunk gets the file's headers.
+fn v2_changes(block: &Value, listed: &[Value]) -> Vec<Value> {
+    let patch = block
+        .pointer("/patch/text")
+        .and_then(Value::as_str)
+        .filter(|_| listed.len() == 1 && !unpreviewable(block));
+    let git = block.pointer("/patch/format").and_then(Value::as_str) == Some("git_patch");
+    listed
+        .iter()
+        .filter_map(|change| {
+            let path = change.get("path").and_then(Value::as_str)?;
+            let operation = change.get("operation").and_then(Value::as_str);
+            let kind = match operation {
+                Some("add" | "create") => "add",
+                Some("delete" | "remove") => "delete",
                 _ => "update",
             };
-            let mut change = json!({"path": path, "kind": kind});
-            if let Some(diff) = unified_diff(path, old.unwrap_or_default(), new) {
-                change["diff"] = Value::String(diff);
+            let mut entry = json!({"path": path, "kind": kind});
+            if let Some(text) = patch {
+                let hunk = text.trim_start();
+                entry["diff"] = Value::String(if git && hunk.starts_with("@@ ") {
+                    let old_path = change
+                        .get("oldPath")
+                        .and_then(Value::as_str)
+                        .unwrap_or(path);
+                    let before = if kind == "add" {
+                        "/dev/null".into()
+                    } else {
+                        format!("a/{old_path}")
+                    };
+                    let after = if kind == "delete" {
+                        "/dev/null".into()
+                    } else {
+                        format!("b/{path}")
+                    };
+                    format!("diff --git a/{old_path} b/{path}\n--- {before}\n+++ {after}\n{hunk}")
+                } else {
+                    text.to_owned()
+                });
             }
-            Some(change)
+            Some(entry)
         })
         .collect()
+}
+
+fn v1_change(update: &Value, block: &Value) -> Option<Value> {
+    let path = block.get("path").and_then(Value::as_str)?;
+    let old = block.get("oldText").and_then(Value::as_str);
+    let new = block
+        .get("newText")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let kind = match (
+        old,
+        new.is_empty(),
+        update.get("kind").and_then(Value::as_str),
+    ) {
+        (_, true, Some("delete")) => "delete",
+        (None, _, _) => "add",
+        _ => "update",
+    };
+    let mut change = json!({"path": path, "kind": kind});
+    if !unpreviewable(block) {
+        if let Some(diff) = unified_diff(path, old.unwrap_or_default(), new) {
+            change["diff"] = Value::String(diff);
+        }
+    }
+    Some(change)
 }
 
 fn unified_diff(path: &str, old: &str, new: &str) -> Option<String> {
@@ -188,6 +254,33 @@ mod tests {
         assert_eq!(
             item_type(&json!({"content":update["content"]}), false),
             CanonicalItemType::FileChange
+        );
+    }
+
+    #[test]
+    fn v2_diffs_name_their_files_and_patch() {
+        let update = json!({"kind":"edit","content":[
+            {"type":"diff","changes":[{"operation":"add","path":"/w/a.txt"}],"patch":{"format":"git_patch","text":"@@ -0,0 +1 @@\n+a\n"}},
+            {"type":"diff","changes":[{"operation":"update","path":"/w/b.txt"},{"operation":"delete","path":"/w/c.txt"}],"patch":{"format":"git_patch","text":"P"}},
+            {"type":"diff","changes":[{"operation":"update","path":"/w/d.txt"}],"patch":{"format":"omitted"}},
+            {"type":"diff","path":"/w/e.txt","oldText":"x","newText":"y","patch":{"format":"snippet"}},
+        ]});
+        let changes = data(&update)["changes"].as_array().unwrap().clone();
+        assert_eq!(changes.len(), 5);
+        assert_eq!(changes[0]["kind"], "add");
+        assert_eq!(
+            changes[0]["diff"],
+            "diff --git a//w/a.txt b//w/a.txt\n--- /dev/null\n+++ b//w/a.txt\n@@ -0,0 +1 @@\n+a\n"
+        );
+        assert!(
+            changes[1].get("diff").is_none(),
+            "a patch over two files is not split"
+        );
+        assert_eq!(changes[2]["kind"], "delete");
+        assert!(changes[3].get("diff").is_none());
+        assert!(
+            changes[4].get("diff").is_none(),
+            "a snippet has no known line"
         );
     }
 
