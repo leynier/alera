@@ -84,17 +84,68 @@ fn uses_native_root_order_for_duplicate_names() {
 }
 
 #[test]
-fn loads_a_root_skill_without_scanning_its_children() {
+fn a_root_skill_hides_its_children_except_in_the_agent_collections() {
     let (cwd, home) = workspace("root-skill");
-    let root = cwd.join(".agents/skills");
+    let root = cwd.join(".gemini/skills");
     let path = write_skill(&root, "---\nname: root-skill\n---\n");
     write_skill(&root.join("child"), "---\nname: child-skill\n---\n");
+    let agents = cwd.join(".agents/skills");
+    write_skill(&agents, "---\nname: agents-root\n---\n");
+    let child = write_skill(&agents.join("child"), "---\nname: agents-child\n---\n");
     assert_eq!(
         discover_skills_at(&cwd, &home).unwrap(),
-        vec![skill("root-skill", &path, "project", None)]
+        vec![
+            skill("agents-child", &child, "project", None),
+            skill("root-skill", &path, "project", None),
+        ]
     );
     fs::write(&path, "---\nname: [invalid\n---\n").unwrap();
-    assert_eq!(discover_skills_at(&cwd, &home).unwrap(), Vec::new());
+    assert_eq!(
+        discover_skills_at(&cwd, &home).unwrap(),
+        vec![skill("agents-child", &child, "project", None)]
+    );
+}
+
+#[test]
+fn skills_json_entries_and_plugin_manifests_add_skills() {
+    let (cwd, home) = workspace("skills-config");
+    let shared = cwd.join("shared");
+    let kept = write_skill(&shared.join("kept"), "---\nname: kept\n---\n");
+    write_skill(&shared.join("dropped"), "---\nname: dropped\n---\n");
+    let direct = write_skill(&cwd.join("one"), "---\nname: 42\n---\n");
+    fs::create_dir_all(cwd.join(".agents")).unwrap();
+    fs::write(
+        cwd.join(".agents/skills.json"),
+        r#"{"entries":[{"path":"shared","exclude":["dropped"]},{"path":"one/SKILL.md"}]}"#,
+    )
+    .unwrap();
+    let profile = cwd.join("profile");
+    let plugin = profile.join("config/plugins/tools");
+    let bundled = write_skill(&plugin.join("skills/deploy"), "---\nname: deploy\n---\n");
+    let extra = write_skill(&plugin.join("extra"), "---\nname: extra\n---\n");
+    fs::write(plugin.join("plugin.json"), r#"{"skills":"extra"}"#).unwrap();
+    let off = profile.join("config/plugins/off");
+    write_skill(&off.join("skills/hidden"), "---\nname: hidden\n---\n");
+    fs::write(off.join("plugin.json"), "{}").unwrap();
+    fs::write(
+        profile.join("config/config.json"),
+        r#"{"plugins":{"off":{"enabled":false}}}"#,
+    )
+    .unwrap();
+    let skills =
+        alera_provider_antigravity::discover_skills_in(&cwd, &home, Some(&profile)).unwrap();
+    let plugin_skill = |name: &str, path: &Path| {
+        skill(name, path, "user", None).with_display_name(Some(&format!("tools:{name}")))
+    };
+    assert_eq!(
+        skills,
+        vec![
+            skill("42", &direct, "project", None),
+            plugin_skill("deploy", &bundled),
+            plugin_skill("extra", &extra),
+            skill("kept", &kept, "project", None),
+        ]
+    );
 }
 
 #[test]

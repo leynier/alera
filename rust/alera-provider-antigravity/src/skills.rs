@@ -27,29 +27,85 @@ pub fn discover_skills(config: &AntigravityProviderConfig) -> Result<Vec<Provide
     };
     let user_home = antigravity_user_home(config)
         .ok_or_else(|| "Antigravity could not resolve the user home directory.".to_owned())?;
-    discover_skills_at(&cwd, &user_home)
+    let profile = crate::session_files::profile_root(config);
+    discover_skills_in(&cwd, &user_home, profile.as_deref())
 }
 
-/// [`discover_skills`] for an explicit project directory and user home.
+/// [`discover_skills_in`] without a profile, so without plugin skills.
+pub fn discover_skills_at(cwd: &Path, user_home: &Path) -> Result<Vec<ProviderSkill>, String> {
+    discover_skills_in(cwd, user_home, None)
+}
+
+/// The skills for an explicit project directory, user home and profile
+/// (the `GEMINI_HOME` agy loads plugins from), after T3 Code `1c379b63ba`
+/// and `d389f8b3ac`: the skill folders, then the `skills.json` configs, then
+/// each enabled plugin's `skills/` folder and the paths its manifest adds.
 ///
 /// User skills are always read from `<user_home>/.gemini`, never from
 /// `GEMINI_HOME`: a private profile links its skill folders back there.
-pub fn discover_skills_at(cwd: &Path, user_home: &Path) -> Result<Vec<ProviderSkill>, String> {
+pub fn discover_skills_in(
+    cwd: &Path,
+    user_home: &Path,
+    profile: Option<&Path>,
+) -> Result<Vec<ProviderSkill>, String> {
     let gemini = user_home.join(".gemini");
     let roots = [
-        (gemini.join("config").join("skills"), "user"),
-        (cwd.join(".gemini").join("skills"), "project"),
-        (gemini.join("antigravity-cli").join("skills"), "user"),
-        (cwd.join(".agents").join("skills"), "project"),
-        (cwd.join(".agent").join("skills"), "project"),
+        (
+            gemini.join("config").join("skills"),
+            "user",
+            Mode::Directory,
+        ),
+        (
+            cwd.join(".gemini").join("skills"),
+            "project",
+            Mode::Directory,
+        ),
+        (
+            gemini.join("antigravity-cli").join("skills"),
+            "user",
+            Mode::Directory,
+        ),
+        // agy treats the automatic .agent(s)/skills roots as collections.
+        (
+            cwd.join(".agents").join("skills"),
+            "project",
+            Mode::AgentRoot,
+        ),
+        (
+            cwd.join(".agent").join("skills"),
+            "project",
+            Mode::AgentRoot,
+        ),
     ];
     let mut scan = Scan {
         remaining_bytes: MAX_SCAN_BYTES,
         remaining_entries: MAX_SCAN_ENTRIES,
         skills: Vec::new(),
     };
-    for (directory, scope) in roots {
-        scan.directory(&directory, scope, true)?;
+    for (directory, scope, mode) in roots {
+        scan.directory(&directory, scope, mode, &Filter::default(), None)?;
+    }
+    for (config, base, scope) in [
+        (
+            cwd.join(".agents").join("skills.json"),
+            cwd.to_owned(),
+            "project",
+        ),
+        (
+            cwd.join(".agent").join("skills.json"),
+            cwd.to_owned(),
+            "project",
+        ),
+        (
+            gemini.join("config").join("skills.json"),
+            gemini.join("config"),
+            "user",
+        ),
+    ] {
+        scan.config(&config, &base, scope, &Filter::default(), &[], 0)?;
+    }
+    if let Some(profile) = profile {
+        scan.plugins(profile)?;
     }
     let mut skills = scan.skills;
     skills.sort_by(|left, right| compare_skill_names(&left.name, &right.name));
@@ -83,7 +139,7 @@ pub fn antigravity_user_home(config: &AntigravityProviderConfig) -> Option<PathB
     std::env::home_dir()
 }
 
-fn budget_exhausted(path: &Path) -> String {
+pub(crate) fn budget_exhausted(path: &Path) -> String {
     format!(
         "Antigravity skill discovery exceeded its scan limit at '{}'.",
         path.display()
@@ -91,7 +147,7 @@ fn budget_exhausted(path: &Path) -> String {
 }
 
 /// The value, `None` for a missing path, or `Err` for any other failure.
-fn present<T>(result: io::Result<T>, path: &Path) -> Result<Option<T>, String> {
+pub(crate) fn present<T>(result: io::Result<T>, path: &Path) -> Result<Option<T>, String> {
     match result {
         Ok(value) => Ok(Some(value)),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
@@ -102,24 +158,69 @@ fn present<T>(result: io::Result<T>, path: &Path) -> Result<Option<T>, String> {
     }
 }
 
-struct Scan {
-    remaining_bytes: u64,
-    remaining_entries: usize,
-    skills: Vec<ProviderSkill>,
+/// How a folder is read: a root (a `SKILL.md` is one skill, otherwise each
+/// child is), an automatic collection root (only children), a child (only
+/// its own `SKILL.md`), or a `skills.json` entry, which may name the file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Mode {
+    Directory,
+    AgentRoot,
+    Child,
+    Manifest,
+}
+
+/// A `skills.json` entry's `include_only` groups and `exclude` names, which
+/// match folder names literally.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Filter {
+    pub include_groups: Vec<Vec<String>>,
+    pub exclude: Vec<String>,
+}
+
+impl Filter {
+    pub(crate) fn matches(&self, entry: &str) -> bool {
+        self.include_groups
+            .iter()
+            .all(|group| group.iter().any(|name| name == entry))
+            && !self.exclude.iter().any(|name| name == entry)
+    }
+}
+
+pub(crate) struct Scan {
+    pub remaining_bytes: u64,
+    pub remaining_entries: usize,
+    pub skills: Vec<ProviderSkill>,
+}
+
+fn base_name(path: &Path) -> String {
+    path.file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default()
 }
 
 impl Scan {
-    /// A folder holding `SKILL.md` is one skill and its children are not
-    /// read; a root's children are each scanned one level deep.
-    fn directory(
+    pub(crate) fn directory(
         &mut self,
         directory: &Path,
         scope: &str,
-        scan_children: bool,
+        mode: Mode,
+        filter: &Filter,
+        plugin: Option<&str>,
     ) -> Result<(), String> {
         let Some(info) = present(fs::metadata(directory), directory)? else {
             return Ok(());
         };
+        if info.is_file() && mode == Mode::Manifest {
+            if self.remaining_entries == 0 {
+                return Err(budget_exhausted(directory));
+            }
+            self.remaining_entries -= 1;
+            let parent = directory.parent().map(base_name).unwrap_or_default();
+            if filter.matches(&parent) {
+                self.add_skill(directory, scope, plugin)?;
+            }
+            return Ok(());
+        }
         if !info.is_dir() {
             return Ok(());
         }
@@ -131,50 +232,68 @@ impl Scan {
         }
         self.remaining_entries -= entries.len();
         entries.sort();
-
         let skill_file = entries
             .iter()
             .find(|entry| entry.to_string_lossy().to_lowercase() == "skill.md");
-        if let Some(skill_file) = skill_file {
-            let file_name = skill_file.to_string_lossy().into_owned();
-            if !file_name.ends_with(".md") {
-                return Ok(());
-            }
-            let skill_path = directory.join(skill_file);
-            let Some(contents) = self.read_skill(&skill_path)? else {
-                return Ok(());
-            };
-            let Some((name, description)) = parse_skill_frontmatter(&contents, &file_name) else {
-                return Ok(());
-            };
-            if self.skills.iter().any(|skill| skill.name == name) {
-                return Ok(());
-            }
-            if let Some(skill) =
-                ProviderSkill::from_native(&name, &skill_path.to_string_lossy(), true)
-            {
-                self.skills.push(
-                    skill
-                        .with_scope(Some(scope))
-                        .with_description(description.as_deref()),
-                );
+        if let (Some(skill_file), false) = (skill_file, mode == Mode::AgentRoot) {
+            if filter.matches(&base_name(directory)) {
+                self.add_skill(&directory.join(skill_file), scope, plugin)?;
             }
             return Ok(());
         }
-        if scan_children {
+        if mode != Mode::Child {
             let mut children: Vec<(String, OsString)> = entries
                 .into_iter()
+                .filter(|entry| filter.matches(&entry.to_string_lossy()))
                 .map(|entry| (escaped_path_sort_key(&entry.to_string_lossy()), entry))
                 .collect();
             children.sort_by(|left, right| left.0.cmp(&right.0));
             for (_, entry) in children {
-                self.directory(&directory.join(entry), scope, false)?;
+                self.directory(
+                    &directory.join(entry),
+                    scope,
+                    Mode::Child,
+                    &Filter::default(),
+                    plugin,
+                )?;
             }
         }
         Ok(())
     }
 
-    fn read_skill(&mut self, skill_path: &Path) -> Result<Option<String>, String> {
+    fn add_skill(
+        &mut self,
+        skill_path: &Path,
+        scope: &str,
+        plugin: Option<&str>,
+    ) -> Result<(), String> {
+        let file_name = base_name(skill_path);
+        if file_name.to_lowercase() != "skill.md" || !file_name.ends_with(".md") {
+            return Ok(());
+        }
+        let Some(contents) = self.read_skill(skill_path)? else {
+            return Ok(());
+        };
+        let Some((name, description)) = parse_skill_frontmatter(&contents, &file_name) else {
+            return Ok(());
+        };
+        if self.skills.iter().any(|skill| skill.name == name) {
+            return Ok(());
+        }
+        if let Some(skill) = ProviderSkill::from_native(&name, &skill_path.to_string_lossy(), true)
+        {
+            let display = plugin.map(|plugin| format!("{plugin}:{name}"));
+            self.skills.push(
+                skill
+                    .with_scope(Some(scope))
+                    .with_description(description.as_deref())
+                    .with_display_name(display.as_deref()),
+            );
+        }
+        Ok(())
+    }
+
+    pub(crate) fn read_skill(&mut self, skill_path: &Path) -> Result<Option<String>, String> {
         let Some(info) = present(fs::metadata(skill_path), skill_path)? else {
             return Ok(None);
         };
@@ -219,9 +338,12 @@ fn parse_skill_frontmatter(contents: &str, file_name: &str) -> Option<(String, O
         Value::Object(record) => record,
         _ => return None,
     };
+    // Antigravity reads plain scalar names and descriptions as text.
     let optional_text = |key: &str| match record.get(key) {
         None | Some(Value::Null) => Some(None),
         Some(Value::String(text)) => Some(Some(text.clone())),
+        Some(Value::Number(number)) => Some(Some(number.to_string())),
+        Some(Value::Bool(flag)) => Some(Some(flag.to_string())),
         Some(_) => None,
     };
     let name = optional_text("name")?;

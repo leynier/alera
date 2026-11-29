@@ -14,6 +14,7 @@ mod provider;
 mod session_db;
 mod session_files;
 mod skills;
+mod skills_config;
 mod turn_failure;
 mod turn_outcome;
 
@@ -30,4 +31,4 @@ pub use probe::{discover_models, probe_cwd, probe_models};
 pub use profile_links::{link_user_config, link_user_config_at};
 pub use provider::{spawn_error, AntigravityProvider};
 pub use session_files::{profile_root, remove_session_files};
-pub use skills::{antigravity_user_home, discover_skills, discover_skills_at};
+pub use skills::{antigravity_user_home, discover_skills, discover_skills_at, discover_skills_in};
