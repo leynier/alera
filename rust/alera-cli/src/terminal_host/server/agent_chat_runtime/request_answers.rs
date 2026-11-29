@@ -3,7 +3,7 @@
 //! agent. A rejected answer leaves the request open for another try.
 
 use alera_provider_protocol::UserInputAnswers;
-use serde_json::{Map, Value};
+use serde_json::{json, Map, Value};
 
 use crate::terminal_host::host_error::{HostError, HostResult};
 
@@ -41,6 +41,22 @@ fn answer_values(question_id: &str, answer: &Value) -> HostResult<Vec<String>> {
             })
         })
         .collect()
+}
+
+/// What a multi-select answered with nothing checked says, as T3 Code
+/// 72e7e8b044.
+const NONE_SELECTED: &str = "None selected";
+
+/// A multi-select answered with an empty list: "none of these", unless the
+/// question requires a choice.
+fn none_selected(question: &Value, answer: Option<&Value>) -> bool {
+    let list = match answer {
+        Some(Value::Object(object)) => object.get("answers"),
+        other => other,
+    };
+    question.get("multiSelect") == Some(&Value::Bool(true))
+        && question.get("required") != Some(&Value::Bool(true))
+        && list.and_then(Value::as_array).is_some_and(Vec::is_empty)
 }
 
 /// The answers to pass to the provider. Every key names a question; every
@@ -83,6 +99,10 @@ pub(super) fn validated_answers(
             .iter()
             .filter(|value| !value.trim().is_empty())
             .collect();
+        if none_selected(question, answers.get(&id)) {
+            validated.insert(id, json!([NONE_SELECTED]));
+            continue;
+        }
         if given.is_empty() {
             if question.get("required") == Some(&Value::Bool(false)) {
                 if let Some(answer) = answers.get(&id) {
@@ -161,7 +181,10 @@ pub(super) fn message_answer_text(
             Some(answer) => answer_values(&id, answer)?,
             None => Vec::new(),
         };
-        let given: Vec<&str> = values.iter().map(|value| value.trim()).collect();
+        let mut given: Vec<&str> = values.iter().map(|value| value.trim()).collect();
+        if none_selected(question, answers.get(&id)) {
+            given = vec![NONE_SELECTED];
+        }
         if given.iter().all(|value| value.is_empty()) {
             if question.get("required") == Some(&Value::Bool(false)) && given.len() <= 1 {
                 continue;
@@ -255,6 +278,30 @@ mod tests {
             let error = check(answers.clone()).unwrap_err();
             assert_eq!(code(error), "invalidAnswers", "{answers}");
         }
+    }
+
+    #[test]
+    fn an_unchecked_multi_select_answers_none_selected_unless_required() {
+        let answers = check(json!({"target": "Staging", "checks": [], "note": "x"})).unwrap();
+        assert_eq!(answers["checks"], json!(["None selected"]));
+        let answers =
+            check(json!({"target": "Staging", "checks": {"answers": []}, "note": "x"})).unwrap();
+        assert_eq!(answers["checks"], json!(["None selected"]));
+        let required = vec![
+            json!({"id": "checks", "question": "Which?", "multiSelect": true,
+            "required": true, "options": [{"label": "Lint", "description": ""}]}),
+        ];
+        let error =
+            validated_answers(&required, json!({"checks": []}).as_object().unwrap()).unwrap_err();
+        assert_eq!(code(error), "invalidAnswers");
+        let text = message_answer_text(&questions(), json!({"checks": []}).as_object().unwrap());
+        assert!(text.is_err(), "the other questions still need answers");
+        let text = message_answer_text(
+            &questions()[1..2],
+            json!({"checks": []}).as_object().unwrap(),
+        )
+        .unwrap();
+        assert_eq!(text, "Which checks?\nNone selected");
     }
 
     #[test]

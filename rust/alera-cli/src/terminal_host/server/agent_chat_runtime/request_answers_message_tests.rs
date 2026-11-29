@@ -42,7 +42,7 @@ fn blank_unknown_and_partial_answers_are_rejected() {
     for answers in [
         json!({"target": "Staging", "checks": ["Lint"], "other": "x"}),
         json!({"target": "", "checks": ["Lint"]}),
-        json!({"target": "Staging", "checks": []}),
+        json!({"target": "Staging", "checks": [" "]}),
         json!({"target": "Staging", "checks": ["Lint", " "]}),
         json!({"target": "Staging"}),
         json!({"target": 3, "checks": ["Lint"]}),
