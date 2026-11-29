@@ -9,8 +9,11 @@ import 'package:alera/src/features/agent_chat/presentation/agent_chat_message_vi
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_partial_text.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_subagent_row.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_timeline_context.dart';
+import 'package:alera/src/features/agent_chat/presentation/agent_chat_worked_action_icon.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
 import 'package:flutter/material.dart';
+
+export 'package:alera/src/features/agent_chat/presentation/agent_chat_worked_action_icon.dart';
 
 /// A row under "Worked for": a folded group of actions or a single item.
 class const AgentChatActivityRowView({
@@ -492,18 +495,3 @@ class const _RowHeader({
     );
   }
 }
-
-IconData agentChatWorkedActionIcon(AgentChatWorkedActionKind kind) =>
-    switch (kind) {
-      AgentChatWorkedActionKind.review => AleraIcons.review,
-      AgentChatWorkedActionKind.edit => AleraIcons.edit,
-      AgentChatWorkedActionKind.read => AleraIcons.read,
-      AgentChatWorkedActionKind.viewImage => AleraIcons.viewImage,
-      AgentChatWorkedActionKind.generateImage => AleraIcons.viewImage,
-      AgentChatWorkedActionKind.listFiles => AleraIcons.file,
-      AgentChatWorkedActionKind.search => AleraIcons.search,
-      AgentChatWorkedActionKind.webSearch => AleraIcons.public,
-      AgentChatWorkedActionKind.delegate => AleraIcons.agent,
-      AgentChatWorkedActionKind.tool => AleraIcons.devTools,
-      AgentChatWorkedActionKind.ran => AleraIcons.terminal,
-    };
