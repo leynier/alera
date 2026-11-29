@@ -108,8 +108,8 @@ variable "enable_previous_edge_origin_token" {
   default     = false
 }
 
-variable "neon_project_id" {
-  description = "Existing Neon Free project id. The connection URL is injected through Secret Manager and is never read by OpenTofu."
+variable "supabase_project_ref" {
+  description = "Existing Supabase project reference. The connection URL is injected through Secret Manager and is never read by OpenTofu."
   type        = string
 }
 
