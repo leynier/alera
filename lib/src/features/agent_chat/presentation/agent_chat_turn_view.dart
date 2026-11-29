@@ -224,6 +224,7 @@ class const _AnswerView({
       AgentChatItemType.assistantMessage => AgentChatAssistantMessageView(
         item: item,
         onOpenLink: actions.onOpenLink,
+        onReply: actions.onReplyTo,
       ),
       AgentChatItemType.plan => AgentChatProposedPlanView(
         item: item,

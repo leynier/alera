@@ -31,6 +31,9 @@ class const AgentChatMarkdown({
 
   /// Skills whose mentions draw as chips, for the person's own messages.
   final List<AgentChatProviderSkill> skills = const <AgentChatProviderSkill>[],
+
+  /// Block quotes draw as inset cards, for the person's own messages.
+  final bool quoteCards = false,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -43,6 +46,7 @@ class const AgentChatMarkdown({
       data: agentChatDollarMath(data),
       style: style,
       inlineTokens: <AleraMarkdownInlineToken>[?skillToken],
+      quoteCards: quoteCards,
       onLinkTap: onOpenLink,
       imageBuilder: (context, source, width, height) => Tooltip(
         message: source,

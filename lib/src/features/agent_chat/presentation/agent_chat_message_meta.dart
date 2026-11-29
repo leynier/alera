@@ -18,6 +18,9 @@ class const AgentChatMessageMeta({
   required final DateTime? timestamp,
   required final WidgetBuilder builder,
   final String? caption,
+
+  /// Starts a reply to this message; null hides Reply.
+  final VoidCallback? onReply,
 }) extends StatefulWidget {
   @override
   State<AgentChatMessageMeta> createState() => _AgentChatMessageMetaState();
@@ -72,6 +75,15 @@ class _AgentChatMessageMetaState extends State<AgentChatMessageMeta> {
                     children: <Widget>[
                       if (details.isNotEmpty)
                         Text(details, style: AleraTokens.labelMicroFaintStyle),
+                      if (widget.onReply case final reply?)
+                        AleraIconButton(
+                          key: const ValueKey<String>('agent-chat-reply'),
+                          tooltip: 'Reply',
+                          icon: AleraIcons.comment,
+                          iconSize: AleraTokens.iconSm,
+                          minSize: AleraTokens.iconButtonSm,
+                          onPressed: reply,
+                        ),
                       AleraIconButton(
                         tooltip: 'Copy Message',
                         icon: AleraIcons.copy,

@@ -45,6 +45,10 @@ class const AleraMarkdownView({
   /// outside code and link labels.
   final List<AleraMarkdownInlineToken> inlineTokens =
       const <AleraMarkdownInlineToken>[],
+
+  /// Draws each block quote as an inset card, as a sent message shows the
+  /// response it quotes.
+  final bool quoteCards = false,
 }) extends StatefulWidget {
   @override
   State<AleraMarkdownView> createState() => _AleraMarkdownViewState();
@@ -120,6 +124,7 @@ class _AleraMarkdownViewState extends State<AleraMarkdownView> {
           imageBuilder: _buildImage,
           codeBuilder: _buildCode,
           tableBuilder: _buildTable,
+          blockQuoteBuilder: widget.quoteCards ? _buildQuoteCard : null,
           inlinePatterns: widget.inlineTokens.isEmpty
               ? null
               : <InlinePattern>[
@@ -156,6 +161,29 @@ class _AleraMarkdownViewState extends State<AleraMarkdownView> {
       semanticLabel: 'Image',
     );
   }
+
+  Widget _buildQuoteCard(
+    BuildContext context,
+    Widget content,
+    BlockQuoteStyle style,
+  ) => Container(
+    key: const ValueKey<String>('alera-markdown-quote-card'),
+    width: double.infinity,
+    margin: const EdgeInsets.symmetric(vertical: AleraTokens.space4),
+    padding: const EdgeInsets.symmetric(
+      horizontal: AleraTokens.space8,
+      vertical: AleraTokens.space6,
+    ),
+    decoration: BoxDecoration(
+      color: AleraTokens.bg,
+      borderRadius: BorderRadius.circular(AleraTokens.radiusSm),
+      border: Border.all(color: AleraTokens.borderSubtle),
+    ),
+    child: DefaultTextStyle.merge(
+      style: const TextStyle(color: AleraTokens.foregroundMuted),
+      child: content,
+    ),
+  );
 
   Widget _buildTable(
     BuildContext context,

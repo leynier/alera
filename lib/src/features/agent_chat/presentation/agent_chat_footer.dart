@@ -17,6 +17,7 @@ import 'package:alera/src/features/agent_chat/presentation/agent_chat_goal_banne
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_native_history_notice.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_plan_views.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_queued_edit.dart';
+import 'package:alera/src/features/agent_chat/presentation/agent_chat_reply.dart';
 import 'package:alera/src/features/agent_chat/application/agent_chat_timeline_sessions.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_request_dock.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_shortcut_target.dart';
@@ -48,6 +49,9 @@ class const AgentChatFooter({
 
   /// A queued message being edited in [composer].
   final AgentChatQueuedEdit? queuedEdit,
+
+  /// The response the next message replies to.
+  final AgentChatReply? reply,
   final VoidCallback? onOpenArchived,
   final double? requestDockMaxHeight,
 
@@ -353,6 +357,7 @@ class const AgentChatFooter({
                     const <String>[],
                 pickerController: pickerController,
                 queuedEdit: queuedEdit,
+                reply: reply,
                 onSaveQueuedEdit: controller.editQueued,
                 onSteerQueued: controller.steerQueued,
                 onSend: (text, attachments, {steer = false}) {

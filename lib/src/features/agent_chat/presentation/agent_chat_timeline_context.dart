@@ -33,6 +33,9 @@ final class const AgentChatTimelineActions({
   /// rewind to the provider's checkpoint.
   final ValueChanged<String>? onNativeRewindTurn,
   final ValueChanged<String>? onRewindFilesTurn,
+
+  /// Starts a reply to an agent response in the composer.
+  final ValueChanged<AgentChatItem>? onReplyTo,
 }) {
   /// The chat, when its workspace is known.
   AgentChatRef? get chat => switch (workspaceId) {

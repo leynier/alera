@@ -18,6 +18,7 @@ import 'package:alera/src/features/agent_chat/presentation/agent_chat_full_data.
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_plan_views.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_pending_approval_row.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_queued_edit.dart';
+import 'package:alera/src/features/agent_chat/presentation/agent_chat_reply.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_skills_binding.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_status_views.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_surface_history.dart';
@@ -57,6 +58,7 @@ class _AgentChatSurfaceState extends ConsumerState<AgentChatSurface>
   );
   final AleraPopoverController _picker = AleraPopoverController();
   late final AgentChatQueuedEdit _queuedEdit = AgentChatQueuedEdit(_composer);
+  final AgentChatReply _reply = AgentChatReply();
   late final AgentChatComposerDrafts _drafts;
   late AgentChatTimelineActions _actions;
   bool _restoringDraft = false;
@@ -212,6 +214,7 @@ class _AgentChatSurfaceState extends ConsumerState<AgentChatSurface>
     _composer.removeListener(_saveCurrentDraft);
     _composer.textController.removeListener(_saveCurrentDraft);
     _queuedEdit.dispose();
+    _reply.dispose();
     _skills.dispose();
     _composer.dispose();
     _picker.dispose();
@@ -278,6 +281,7 @@ class _AgentChatSurfaceState extends ConsumerState<AgentChatSurface>
     onImplementPlan: () => unawaited(_implementPlan()),
     implementablePlanId: implementablePlanId,
     onRefinePlan: _composer.focusNode.requestFocus,
+    onReplyTo: (item) => _reply.replyTo(item, focus: _composer.focusNode),
     onForkTurn: _historySupport.fork
         ? (turnId) => unawaited(_history.fork(context, ref, turnId))
         : null,
@@ -398,6 +402,7 @@ class _AgentChatSurfaceState extends ConsumerState<AgentChatSurface>
               skills: _skills.loader,
               pickerController: _picker,
               queuedEdit: _queuedEdit,
+              reply: _reply,
               requestDockMaxHeight: constraints.maxHeight.isFinite
                   ? constraints.maxHeight *
                         AleraTokens.agentChatRequestDockHeightFraction

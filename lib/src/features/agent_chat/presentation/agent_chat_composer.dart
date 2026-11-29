@@ -13,6 +13,7 @@ import 'package:alera/src/features/agent_chat/presentation/agent_chat_composer_c
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_composer_menu.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_composer_paste.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_queued_edit.dart';
+import 'package:alera/src/features/agent_chat/presentation/agent_chat_reply.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_send_button.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_usage_popover.dart';
 import 'package:alera/src/features/ai_dictation/presentation/ai_dictation_control.dart';
@@ -94,6 +95,10 @@ class const AgentChatComposer({
   /// through [onSteerQueued], and Escape cancels it.
   final AgentChatQueuedEdit? queuedEdit,
   final AgentChatQueuedEditSave? onSaveQueuedEdit,
+
+  /// The response the next message replies to; sending leads with a quote
+  /// of it, and Escape cancels it.
+  final AgentChatReply? reply,
   final Future<void> Function(String queueId)? onSteerQueued,
   final TerminalClipboard clipboard = const NativeTerminalClipboard(),
   final Future<List<String>> Function() pickFiles = _pickFiles,
@@ -290,8 +295,13 @@ class _AgentChatComposerState extends State<AgentChatComposer> {
           sizeBytes: attachment.sizeBytes,
         ),
     ];
-    final text = _composer.textController.text;
+    final typed = _composer.textController.text;
+    final replyTo = widget.reply?.value;
+    final text = replyTo == null
+        ? typed
+        : agentChatReplyMessage(replyTo, typed);
     if (!widget.onSend(text, attachments, steer: steer)) return;
+    widget.reply?.cancel();
     _historyIndex = null;
     _composer.textController.clear();
     _composer.removeAttachments(
@@ -303,6 +313,8 @@ class _AgentChatComposerState extends State<AgentChatComposer> {
   void _escape() {
     if (widget.queuedEdit?.isEditing ?? false) {
       widget.queuedEdit!.cancel();
+    } else if (widget.reply?.value != null) {
+      widget.reply!.cancel();
     } else if (widget.canInterrupt) {
       widget.onInterrupt();
     } else {
@@ -352,6 +364,7 @@ class _AgentChatComposerState extends State<AgentChatComposer> {
             _composer,
             _composer.textController,
             ?widget.queuedEdit,
+            ?widget.reply,
           ]),
           builder: (context, _) => AleraComposer(
             controller: _composer.textController,
@@ -359,7 +372,9 @@ class _AgentChatComposerState extends State<AgentChatComposer> {
             enabled: widget.canSend,
             hasAttachments: _composer.attachments.isNotEmpty || _editing,
             hintText: widget.hintText,
-            header: agentChatQueuedEditBanner(widget.queuedEdit),
+            header:
+                agentChatQueuedEditBanner(widget.queuedEdit) ??
+                agentChatReplyBanner(widget.reply),
             attachmentBar: TerminalComposerAttachmentBar(
               attachments: _composer.attachments,
               onRemove: _composer.removeAttachment,

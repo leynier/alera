@@ -133,7 +133,7 @@ class _CollapsibleTextState extends State<_CollapsibleText> {
     final text = widget.item.text;
     final skills = AgentChatSkillsScope.of(context);
     if (!agentChatMessageCollapses(text)) {
-      return AgentChatMarkdown(data: text, skills: skills);
+      return AgentChatMarkdown(data: text, skills: skills, quoteCards: true);
     }
     final expansion = widget.expansion;
     final expanded =
@@ -150,7 +150,7 @@ class _CollapsibleTextState extends State<_CollapsibleText> {
       crossAxisAlignment: CrossAxisAlignment.end,
       children: <Widget>[
         if (expanded)
-          AgentChatMarkdown(data: text, skills: skills)
+          AgentChatMarkdown(data: text, skills: skills, quoteCards: true)
         else
           Text.rich(
             TextSpan(children: agentChatSkillTextSpans(text, skills)),
@@ -287,6 +287,9 @@ class const AgentChatAssistantMessageView({
   super.key,
   required final AgentChatItem item,
   required final ValueChanged<String> onOpenLink,
+
+  /// Starts a reply to this response from its meta row.
+  final ValueChanged<AgentChatItem>? onReply,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -307,6 +310,10 @@ class const AgentChatAssistantMessageView({
       alignment: CrossAxisAlignment.start,
       copyText: text,
       timestamp: item.isInProgress ? null : item.updatedAt,
+      onReply: switch (onReply) {
+        final reply? when !item.isInProgress => () => reply(item),
+        _ => null,
+      },
       builder: (context) => Padding(
         padding: const EdgeInsets.only(top: AleraTokens.space6),
         child: Column(
