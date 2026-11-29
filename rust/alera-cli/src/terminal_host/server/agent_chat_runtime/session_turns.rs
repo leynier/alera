@@ -40,6 +40,16 @@ impl TurnEnd {
     }
 }
 
+/// The status an item still running at the turn's end takes: work a Stop
+/// cut off is stopped, not failed.
+pub(super) fn open_item_end_status(turn_status: &str) -> &'static str {
+    match turn_status {
+        "completed" => "completed",
+        "interrupted" => "stopped",
+        _ => "failed",
+    }
+}
+
 impl ChatSession {
     pub(super) async fn start_turn(
         &mut self,
@@ -325,12 +335,7 @@ impl ChatSession {
             if let Some(item) = self.items.get_mut(&item_id) {
                 item.streaming = false;
                 if item.status == "inProgress" {
-                    item.status = if status == "completed" {
-                        "completed"
-                    } else {
-                        "failed"
-                    }
-                    .into();
+                    item.status = open_item_end_status(status).into();
                 }
                 item.updated_at = now();
             }

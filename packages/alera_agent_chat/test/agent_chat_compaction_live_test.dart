@@ -177,5 +177,10 @@ void main() {
       ),
       'Compaction stopped',
     );
+    final stopped = _parsed(_compaction('stopped'));
+    expect(agentChatCompactionLabel(stopped), 'Compaction stopped');
+    expect(stopped.isStopped, isTrue);
+    expect(stopped.isFailed, isFalse);
+    expect(stopped.isInProgress, isFalse);
   });
 }

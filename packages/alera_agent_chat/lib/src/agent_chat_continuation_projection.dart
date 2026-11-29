@@ -165,19 +165,12 @@ final class _ContinuationRun {
       output.write(source.output);
       if (source.updatedAt.isAfter(updatedAt)) updatedAt = source.updatedAt;
       streaming = streaming || source.isInProgress;
-      if (source.status == AgentChatItemStatus.failed ||
-          (status != AgentChatItemStatus.failed &&
-              source.status == AgentChatItemStatus.declined)) {
-        status = source.status;
-      }
+      if (_endRank(source.status) > _endRank(status)) status = source.status;
     }
     if (status == AgentChatItemStatus.completed && streaming) {
       status = AgentChatItemStatus.inProgress;
     }
-    if (status == AgentChatItemStatus.failed ||
-        status == AgentChatItemStatus.declined) {
-      streaming = false;
-    }
+    if (_endRank(status) > 0) streaming = false;
     return first.copyWith(
       text: text.toString(),
       reasoningText: reasoning.toString(),
@@ -281,3 +274,11 @@ bool _sameValue(Object? first, Object? next) {
   }
   return first == next;
 }
+
+/// Which end a merged item shows: failed over declined over stopped.
+int _endRank(AgentChatItemStatus status) => switch (status) {
+  AgentChatItemStatus.failed => 3,
+  AgentChatItemStatus.declined => 2,
+  AgentChatItemStatus.stopped => 1,
+  AgentChatItemStatus.inProgress || AgentChatItemStatus.completed => 0,
+};

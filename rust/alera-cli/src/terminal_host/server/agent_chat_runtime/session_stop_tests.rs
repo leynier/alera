@@ -171,3 +171,58 @@ async fn a_plain_subagent_settles_when_its_provider_stops() {
     runtime.shutdown().await;
     harness.finish().await;
 }
+
+fn item_status(snapshot: &Value, item_type: &str, title: &str) -> Value {
+    snapshot["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["type"] == item_type && item["title"] == title)
+        .map(|item| item["status"].clone())
+        .unwrap_or(Value::Null)
+}
+
+#[tokio::test]
+async fn tools_a_stop_cut_off_end_stopped_not_failed() {
+    let (harness, runtime, factory) = fixture().await;
+    let chat = create(&runtime, None).await;
+    send(&runtime, &chat, "first", "Run two tools").await;
+    let control = provider_control(&factory, &chat).await;
+    control.wait_turns(1).await;
+    for call in ["open", "errored"] {
+        control.item_event(
+            EventKind::ItemStarted,
+            1,
+            call,
+            json!({"itemType": "command_execution", "status": "inProgress", "title": call}),
+        );
+    }
+    factory
+        .recorded
+        .hold_interrupt
+        .store(true, Ordering::SeqCst);
+    let stopped = command(&runtime, &chat, ChatOp::Interrupt { turn_id: None }).await;
+    assert_eq!(stopped["interrupted"], true);
+    // The Stop's cancelled tool reports an error result.
+    control.item_event(
+        EventKind::ItemCompleted,
+        1,
+        "errored",
+        json!({"itemType": "command_execution", "status": "failed", "title": "errored"}),
+    );
+    control.event(EventKind::TurnAborted, 1, json!({"reason": "interrupted"}));
+    wait_for_session(&runtime, &chat, idle_with("ready")).await;
+
+    let snapshot = runtime.snapshot(&chat).await.unwrap();
+    assert_eq!(snapshot["turns"][0]["status"], "interrupted");
+    assert_eq!(
+        item_status(&snapshot, "command_execution", "open"),
+        "stopped"
+    );
+    assert_eq!(
+        item_status(&snapshot, "command_execution", "errored"),
+        "stopped"
+    );
+    runtime.shutdown().await;
+    harness.finish().await;
+}

@@ -80,8 +80,9 @@ final class AgentChatLiveWork {
       }
     }
     final last = actions.lastOrNull;
-    final lastFailed = last?.item.isFailed ?? false;
-    // A failed action is not what the agent is doing now, and reasoning
+    final lastFailed =
+        (last?.item.isFailed ?? false) || (last?.item.isStopped ?? false);
+    // A failed or stopped action is not what the agent is doing now, and reasoning
     // after a finished action means it moved on to thinking.
     final thinkingAfter =
         last != null &&
@@ -247,10 +248,11 @@ String agentChatCompactingLabel(DateTime? since, {required DateTime now}) =>
 
 /// The row of a context compaction item: "Compacting context" while it
 /// runs, "Compacted context (1.5k → 400 tokens)" once done, and why it ended
-/// otherwise. A stopped compaction arrives as failed with
-/// `data.outcome: stopped`, since items have no interrupted status.
+/// otherwise. A stopped compaction arrives as stopped, or from older
+/// runtimes as failed with `data.outcome: stopped`.
 String agentChatCompactionLabel(AgentChatItem item) {
   if (item.isInProgress) return 'Compacting context';
+  if (item.isStopped) return 'Compaction stopped';
   if (item.isFailed) {
     return agentChatWireToken(item.data['outcome']) == 'stopped'
         ? 'Compaction stopped'

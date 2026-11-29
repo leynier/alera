@@ -31,6 +31,8 @@ class const AgentChatItemRowView({super.key, required final AgentChatItem item})
       icon: AleraIcons.contextCompact,
       label: item.isFailed
           ? 'Compaction failed'
+          : item.isStopped
+          ? 'Compaction stopped'
           : item.isInProgress
           ? 'Compacting context'
           : 'Compacted context',

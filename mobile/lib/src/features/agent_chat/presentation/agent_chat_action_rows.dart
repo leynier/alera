@@ -158,6 +158,13 @@ class _AgentChatActionRowViewState extends State<AgentChatActionRowView> {
                           overflow: .ellipsis,
                         ),
                 ),
+                if (item.isStopped && !item.isInProgress) ...<Widget>[
+                  const SizedBox(width: AleraTokens.space8),
+                  Text(
+                    'Stopped',
+                    style: style?.copyWith(color: AleraTokens.foregroundFaint),
+                  ),
+                ],
               ],
             ),
           ),

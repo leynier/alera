@@ -292,11 +292,17 @@ impl ChatSession {
             .flatten();
         let mut projected_payload = None;
         let mut has_data = false;
+        let stopping =
+            turn_id.is_some() && self.stopping_turn.is_some() && self.stopping_turn == turn_id;
         let (set_text, set_output) = {
             let item = self.item_entry(&item_id, &item_type, turn_id.clone());
             item.item_type = item_type.clone();
             if let Some(status) = payload.status {
                 item.status = json(&status).as_str().unwrap_or("inProgress").to_string();
+                // A tool the Stop cut off reports an error result.
+                if item.status == "failed" && stopping {
+                    item.status = "stopped".into();
+                }
             } else if completed {
                 item.status = "completed".into();
             }

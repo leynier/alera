@@ -129,5 +129,7 @@ extension AgentChatSubagentItem on AgentChatItem {
           ? AgentChatSubagentStatus.running
           : isFailed
           ? AgentChatSubagentStatus.failed
+          : isStopped
+          ? AgentChatSubagentStatus.stopped
           : AgentChatSubagentStatus.completed);
 }

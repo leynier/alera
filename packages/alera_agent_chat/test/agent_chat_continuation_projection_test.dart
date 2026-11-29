@@ -388,6 +388,25 @@ void main() {
     });
   }
 
+  test('stopped segments end neutral, and a failure outranks them', () {
+    AgentChatItem answerOf(List<Map<String, Object?>> items) =>
+        _section(AgentChatTimelineProjection.build(_thread(items)))
+            .answers
+            .single;
+    final stopped = answerOf(<Map<String, Object?>>[
+      _item('a', text: 'First '),
+      _segment('a', 1, text: 'last', status: 'stopped', streaming: true),
+    ]);
+    expect(stopped.status, AgentChatItemStatus.stopped);
+    expect(stopped.isFailed, isFalse);
+    expect(stopped.isInProgress, isFalse);
+    final failed = answerOf(<Map<String, Object?>>[
+      _item('a', text: 'First ', status: 'failed'),
+      _segment('a', 1, text: 'last', status: 'stopped'),
+    ]);
+    expect(failed.status, AgentChatItemStatus.failed);
+  });
+
   test('reasoning and command output retain one worked row per item', () {
     final section = _section(
       AgentChatTimelineProjection.build(

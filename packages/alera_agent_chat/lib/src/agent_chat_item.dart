@@ -53,7 +53,10 @@ enum AgentChatItemStatus {
   inProgress,
   completed,
   failed,
-  declined;
+  declined,
+
+  /// Work a Stop cut off before it finished; neither a success nor an error.
+  stopped;
 
   static AgentChatItemStatus fromJson(Object? value) => agentChatWireEnum(
     value,
@@ -391,6 +394,9 @@ class const AgentChatItem({
   bool get isFailed =>
       status == AgentChatItemStatus.failed ||
       status == AgentChatItemStatus.declined;
+
+  /// Cut off by a Stop: shown neutral, never as an error.
+  bool get isStopped => status == AgentChatItemStatus.stopped;
 
   /// Whether a details panel has anything to show beyond the row label.
   bool get hasDetails =>

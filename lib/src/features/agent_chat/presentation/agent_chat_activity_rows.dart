@@ -108,6 +108,8 @@ class const AgentChatItemRowView({
         icon: AleraIcons.contextCompact,
         message: item.isFailed
             ? 'Compaction failed'
+            : item.isStopped
+            ? 'Compaction stopped'
             : item.isInProgress
             ? 'Compacting context'
             : 'Compacted context',
@@ -355,6 +357,7 @@ class _ActionRowState extends State<_ActionRow> {
           icon: agentChatWorkedActionIcon(action.kind),
           label: action.label,
           failed: item.isFailed,
+          stopped: item.isStopped,
           streaming: item.isInProgress,
           expandable: hasDetails,
           expanded: expanded,
@@ -436,6 +439,7 @@ class const _RowHeader({
   required final IconData icon,
   required final String label,
   required final bool failed,
+  final bool stopped = false,
   required final bool streaming,
   required final bool expandable,
   required final bool expanded,
@@ -467,6 +471,14 @@ class const _RowHeader({
                     overflow: TextOverflow.ellipsis,
                   ),
           ),
+          if (stopped && !failed && !streaming) ...<Widget>[
+            const SizedBox(width: AleraTokens.space8),
+            Text(
+              'Stopped',
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: AleraTokens.foregroundFaint),
+            ),
+          ],
           if (expandable && !streaming) ...<Widget>[
             const SizedBox(width: AleraTokens.space4),
             Icon(
