@@ -13,6 +13,7 @@ use crate::terminal_host::host_error::{HostError, HostResult};
 use crate::terminal_host::server::agent_chat_runtime::commands::{
     CallerCtx, SendInput as RuntimeSendInput,
 };
+use crate::terminal_host::server::agent_chat_runtime::ids::one_line_title;
 use crate::terminal_host::server::agent_chat_runtime::CreateChatInput;
 use alera_core::runtime::{
     chat_orchestration_request_digest, new_chat_orchestration_task_id,
@@ -27,6 +28,11 @@ impl ChatOrchestrationService {
         mut input: DelegateInput,
         caller: &OrchestrationCaller,
     ) -> HostResult<Value> {
+        input.title = input
+            .title
+            .as_deref()
+            .map(one_line_title)
+            .filter(|title| !title.is_empty());
         let mut payload = json!({
             "task": input.task,
             "title": input.title,

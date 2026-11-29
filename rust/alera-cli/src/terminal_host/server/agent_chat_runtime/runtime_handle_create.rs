@@ -115,7 +115,9 @@ impl AgentChatRuntime {
         let title = input
             .title
             .clone()
-            .map(|title| title.trim().chars().take(200).collect())
+            .map(|title| {
+                crate::terminal_host::server::agent_chat_runtime::ids::one_line_title(&title)
+            })
             .filter(|title: &String| !title.is_empty())
             .unwrap_or_else(|| {
                 self.inner
@@ -131,11 +133,9 @@ impl AgentChatRuntime {
                             .into()
                     })
             });
-        let title_source = if input
-            .title
-            .as_ref()
-            .is_some_and(|title| !title.trim().is_empty())
-        {
+        let title_source = if input.title.as_ref().is_some_and(|title| {
+            !crate::terminal_host::server::agent_chat_runtime::ids::one_line_title(title).is_empty()
+        }) {
             "user"
         } else {
             "default"

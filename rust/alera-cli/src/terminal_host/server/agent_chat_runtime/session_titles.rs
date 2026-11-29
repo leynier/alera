@@ -207,7 +207,7 @@ impl ChatSession {
                 "A person set this chat's title. Only a person can change it.",
             ));
         }
-        let title = title.trim().chars().take(200).collect::<String>();
+        let title = super::ids::one_line_title(&title);
         if title.is_empty() {
             return Err(HostError::format("title must not be empty"));
         }

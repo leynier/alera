@@ -120,7 +120,8 @@ pub(crate) fn spawn_chat_title_job(
     tokio::spawn(async move {
         let result = async {
             let messages = conversation(&store, &job.chat_id).await?;
-            let request = title_request(&messages, job.previous_title, job.fork)?;
+            let mut request = title_request(&messages, job.previous_title, job.fork)?;
+            request.project_title = project_title(&store, &job.chat_id).await;
             generator.generate(request, cancel_rx).await
         }
         .await;
@@ -141,6 +142,14 @@ pub(crate) fn spawn_chat_title_job(
             .await;
     });
     cancel_tx
+}
+
+/// The name of the project the chat's workspace belongs to, when known.
+async fn project_title(store: &RuntimeStore, chat_id: &str) -> Option<String> {
+    let chat = store.agent_chat(chat_id).await.ok()??;
+    let workspace = store.find_workspace(&chat.workspace_id).await.ok()??;
+    let project = store.find_project(&workspace.project_id).await.ok()??;
+    Some(project.name).filter(|name| !name.trim().is_empty())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -225,6 +234,7 @@ pub(crate) fn title_request(
             history: format_messages(before),
         }),
         conversation,
+        project_title: None,
     })
 }
 

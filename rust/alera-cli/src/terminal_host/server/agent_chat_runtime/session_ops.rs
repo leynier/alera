@@ -400,7 +400,7 @@ impl ChatSession {
     }
 
     async fn rename(&mut self, title: String) -> HostResult<Value> {
-        let title = title.trim().chars().take(200).collect::<String>();
+        let title = super::ids::one_line_title(&title);
         if title.is_empty() {
             return Err(HostError::format("title must not be empty"));
         }

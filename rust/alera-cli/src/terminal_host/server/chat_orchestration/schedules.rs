@@ -16,6 +16,7 @@ use chrono::Utc;
 use serde_json::{json, Value};
 
 use crate::terminal_host::host_error::{HostError, HostResult};
+use crate::terminal_host::server::agent_chat_runtime::ids::one_line_title;
 
 use super::authorization::{mode_rank, OrchestrationCaller};
 use super::schedule_input::{automation_schedule, ScheduleTaskInput};
@@ -73,8 +74,8 @@ fn actor(caller: &OrchestrationCaller) -> AutomationActor {
 
 /// The task's title: given, or the prompt's first line.
 fn title_for(title: Option<&str>, prompt: &str) -> String {
-    if let Some(title) = title {
-        return title.to_owned();
+    if let Some(title) = title.map(one_line_title).filter(|title| !title.is_empty()) {
+        return title;
     }
     let line = prompt.lines().next().unwrap_or("Scheduled task").trim();
     let mut title: String = line.chars().take(60).collect();
@@ -221,8 +222,10 @@ impl ChatOrchestrationService {
                 if let Some(prompt) = &input.prompt {
                     definition.prompt_template = prompt.clone();
                 }
-                if let Some(title) = &input.title {
-                    definition.name = title.clone();
+                if let Some(title) = input.title.as_deref().map(one_line_title) {
+                    if !title.is_empty() {
+                        definition.name = title;
+                    }
                 }
                 if let Some(schedule) = &input.schedule {
                     definition.schedule = automation_schedule(schedule, now)?;
@@ -384,6 +387,8 @@ mod tests {
             "Check the deploy"
         );
         assert_eq!(title_for(Some("Nightly"), "x"), "Nightly");
+        assert_eq!(title_for(Some("Nightly\nwith notes"), "x"), "Nightly");
+        assert_eq!(title_for(Some(" \n"), "Run it"), "Run it");
         assert!(title_for(None, &"a".repeat(80)).ends_with("..."));
     }
 }

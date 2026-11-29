@@ -10,6 +10,18 @@ pub(crate) fn now() -> String {
     chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
 }
 
+/// An explicit title as one line, as T3 Code 0ac1453a39: its first nonblank
+/// line, trimmed, at most 200 characters; empty when it has none.
+pub(crate) fn one_line_title(text: &str) -> String {
+    text.lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .unwrap_or_default()
+        .chars()
+        .take(200)
+        .collect()
+}
+
 /// A short token naming one provider process of a chat.
 pub(crate) fn process_epoch() -> String {
     uuid::Uuid::new_v4().simple().to_string()[..12].to_string()
@@ -57,5 +69,13 @@ mod tests {
             native_key("request", &json!(7)),
             native_key("request", &json!("7"))
         );
+    }
+
+    #[test]
+    fn explicit_titles_keep_only_their_first_line() {
+        assert_eq!(one_line_title("\n  Fix login  \nDetails here"), "Fix login");
+        assert_eq!(one_line_title("Ship it\r\nmore"), "Ship it");
+        assert_eq!(one_line_title(" \n "), "");
+        assert_eq!(one_line_title(&"é".repeat(300)).chars().count(), 200);
     }
 }
