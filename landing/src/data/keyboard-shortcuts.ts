@@ -73,6 +73,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { id: 'stopAgentChatTurn', label: 'Stop Agent Turn', description: 'Stop the running turn of the focused agent chat.', bindings: uniform(), inTerminal: false },
       { id: 'editLastQueuedMessage', label: 'Edit Last Queued Message', description: 'Edit the newest queued message of the focused agent chat in its composer, from the start of the composer.', bindings: uniform('Alt+ArrowUp'), inTerminal: false },
       { id: 'steerNextQueuedMessage', label: 'Steer Next Queued Message', description: 'Move the first queued message of the focused agent chat into its running turn.', bindings: uniform('Mod+Alt+Enter'), inTerminal: false },
+      { id: 'regenerateAgentChatTitle', label: 'Regenerate Title', description: 'Ask the AI for a new title for the focused agent chat, or the active chat tab.', bindings: uniform(), inTerminal: false },
       { id: 'findInAgentChat', label: 'Find in Chat', description: 'Search the loaded messages of the focused agent chat.', bindings: uniform('Mod+F'), inTerminal: false },
       { id: 'closeTab', label: 'Close Tab', description: 'Close the active tab.', bindings: uniform('Mod+W'), inTerminal: false },
       { id: 'nextTab', label: 'Next Tab', description: 'Select the next tab in the active pane.', bindings: { macos: ['Mod+Shift+BracketRight', 'Ctrl+Tab'], windows: ['Ctrl+Tab'], linux: ['Ctrl+Tab'] }, inTerminal: true },
