@@ -2,6 +2,7 @@ import 'package:alera_agent_chat/src/agent_chat_attachment_bytes.dart';
 import 'package:alera_agent_chat/src/agent_chat_generated_image.dart';
 import 'package:alera_agent_chat/src/agent_chat_inputs.dart';
 import 'package:alera_agent_chat/src/agent_chat_lifecycle_inputs.dart';
+import 'package:alera_agent_chat/src/agent_chat_mcp_sign_in.dart';
 import 'package:alera_agent_chat/src/agent_chat_provider_skill.dart';
 import 'package:alera_agent_chat/src/agent_chat_repository.dart';
 import 'package:alera_agent_chat/src/agent_chat_timeline_projection.dart';
@@ -81,6 +82,14 @@ abstract class AgentChatLifecycleRepository {
     required String requestId,
     String? reason,
   }) => Future.error(UnsupportedError('Agent feedback is unavailable.'));
+
+  /// Starts the sign-in of [chat]'s agent to its MCP server [server], the one
+  /// a notice named (`agentChatMcpSignInV1`).
+  Future<AgentChatMcpSignInStart> mcpSignIn(
+    AgentChatRef chat, {
+    required String requestId,
+    required String server,
+  }) => Future.error(UnsupportedError('MCP sign-in is unavailable.'));
 
   /// What the composer's `$` menu offers for [chat]. [refresh] asks the
   /// runtime to discover them again instead of answering from its cache.

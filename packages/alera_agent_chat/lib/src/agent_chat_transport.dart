@@ -24,6 +24,10 @@ abstract final class AgentChatWire {
 
   /// `agentChat.feedback`: Codex `/feedback` uploads the thread and logs.
   static const String feedbackCapability = 'agentChatFeedbackV1';
+
+  /// `agentChat.mcpSignIn` starts the agent's own sign-in for the MCP server
+  /// a notice names, and notices carry `data.mcpSignIn`.
+  static const String mcpSignInCapability = 'agentChatMcpSignInV1';
   static const String deleteCapability = 'agentChatDeleteV1';
   static const String approvalHistoryCapability = 'agentChatApprovalHistoryV1';
   static const String turnDiffCapability = 'agentChatTurnDiffV1';
@@ -146,6 +150,7 @@ abstract final class AgentChatWire {
   static const String forceStop = 'agentChat.forceStop';
   static const String respond = 'agentChat.respond';
   static const String feedback = 'agentChat.feedback';
+  static const String mcpSignIn = 'agentChat.mcpSignIn';
   static const String configure = 'agentChat.configure';
   static const String rename = 'agentChat.rename';
   static const String regenerateTitle = 'agentChat.regenerateTitle';

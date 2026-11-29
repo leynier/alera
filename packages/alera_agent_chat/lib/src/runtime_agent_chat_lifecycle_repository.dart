@@ -4,6 +4,7 @@ import 'package:alera_agent_chat/src/agent_chat_inputs.dart';
 import 'package:alera_agent_chat/src/agent_chat_json.dart';
 import 'package:alera_agent_chat/src/agent_chat_lifecycle_inputs.dart';
 import 'package:alera_agent_chat/src/agent_chat_lifecycle_repository.dart';
+import 'package:alera_agent_chat/src/agent_chat_mcp_sign_in.dart';
 import 'package:alera_agent_chat/src/agent_chat_native_history_repository.dart';
 import 'package:alera_agent_chat/src/agent_chat_provider_skill.dart';
 import 'package:alera_agent_chat/src/runtime_agent_chat_native_history_repository.dart';
@@ -219,6 +220,22 @@ final class RuntimeAgentChatLifecycleRepository
     }
     return feedbackId;
   }
+
+  @override
+  Future<AgentChatMcpSignInStart> mcpSignIn(
+    AgentChatRef chat, {
+    required String requestId,
+    required String server,
+  }) async => AgentChatMcpSignInStart.fromJson(
+    await _request(
+      AgentChatWire.mcpSignInCapability,
+      AgentChatWire.mcpSignIn,
+      _scoped(chat, <String, Object?>{
+        'requestId': requestId,
+        'server': server,
+      }),
+    ),
+  );
 
   @override
   Future<AgentChatSkillList> skills(
