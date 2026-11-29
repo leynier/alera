@@ -42,6 +42,8 @@ mod runtime_response;
 mod session_title;
 #[path = "slash_commands.rs"]
 mod slash_commands;
+#[path = "startup.rs"]
+mod startup;
 #[path = "startup_phase.rs"]
 mod startup_phase;
 #[path = "subagent_result.rs"]
@@ -269,16 +271,9 @@ impl Provider for ClaudeProvider {
         *self.thread_id.lock().await = Some(input.thread_id.clone());
         // The CLI loads the conversation it resumes before it answers.
         self.startup_phase.resuming(options.resume.is_some());
-        let client = if let Some(transport) = self.transport.take() {
-            match ClaudeClient::with_transport(lifecycle::BoxedTransport(transport), options) {
-                Ok(client) => client.initialize().await.map(|_| client),
-                Err(error) => Err(error),
-            }
-        } else {
-            ClaudeClient::connect(options).await
-        };
+        let client = self.connect_client(options).await;
         self.startup_phase.resuming(false);
-        let client = client.map_err(sdk_error)?;
+        let client = client?;
         self.client = Some(client);
         let native_thread_id = if self.fork_source_native_thread_id.is_some() || replaced {
             format!("pending:{}", input.thread_id)

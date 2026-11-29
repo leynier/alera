@@ -32,8 +32,9 @@ pub(super) fn install_elicitation_callback(
         let thread_id = Arc::clone(&thread_id);
         let turn_id = Arc::clone(&turn_id);
         Box::pin(async move {
+            // Nothing can show it outside a turn; cancel leaves the server free to ask again.
             let Some(turn) = turn_id.lock().await.clone() else {
-                return Ok(ElicitationResult::decline());
+                return Ok(ElicitationResult::cancel());
             };
             let request_id = format!(
                 "claude-request-{}",

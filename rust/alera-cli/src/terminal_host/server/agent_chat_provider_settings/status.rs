@@ -73,6 +73,7 @@ fn version(output: &str) -> Option<String> {
 }
 
 const CUSTOM_ENDPOINT_LABEL: &str = "Custom API endpoint";
+const CLAUDE_API_KEY_LABEL: &str = "Claude API Key";
 
 /// Claude's sign-in from `claude auth status --json`, and its label. A
 /// first-party CLI pointed at a non-Anthropic endpoint reads as signed in
@@ -96,7 +97,18 @@ pub(crate) fn claude_auth_status(
     if first_party && base_url.is_some_and(custom_api_endpoint) {
         return ("signedIn", Some(CUSTOM_ENDPOINT_LABEL));
     }
+    if logged_in && first_party && claude_api_key_login(&status) {
+        return ("signedIn", Some(CLAUDE_API_KEY_LABEL));
+    }
     (if logged_in { "signedIn" } else { "signedOut" }, None)
+}
+
+/// An API-key login, as T3 Code 1fcb24518a: the method says so, or the
+/// CLI names where the key came from.
+fn claude_api_key_login(status: &Value) -> bool {
+    let method = status["authMethod"].as_str().unwrap_or_default();
+    let source = status["apiKeySource"].as_str().unwrap_or_default();
+    matches!(method, "api_key" | "apiKey") || !matches!(source, "" | "none")
 }
 
 fn custom_api_endpoint(url: &str) -> bool {
@@ -312,6 +324,31 @@ mod tests {
             super::super::setup::verified_recipes("codex", Path::new("codex"))
                 .iter()
                 .any(|recipe| recipe.action == "signIn")
+        );
+    }
+
+    #[test]
+    fn claude_api_key_logins_are_named() {
+        let key = ("signedIn", Some(CLAUDE_API_KEY_LABEL));
+        for output in [
+            r#"{"loggedIn":true,"authMethod":"api_key"}"#,
+            r#"{"loggedIn":true,"apiKeySource":"ANTHROPIC_API_KEY"}"#,
+        ] {
+            assert_eq!(claude_auth_status(output, None), key, "{output}");
+        }
+        for output in [
+            r#"{"loggedIn":true,"authMethod":"oauth_token","apiKeySource":"none"}"#,
+            r#"{"loggedIn":true,"authMethod":"api_key","apiProvider":"bedrock"}"#,
+        ] {
+            assert_eq!(
+                claude_auth_status(output, None),
+                ("signedIn", None),
+                "{output}"
+            );
+        }
+        assert_eq!(
+            claude_auth_status(r#"{"loggedIn":false,"authMethod":"api_key"}"#, None),
+            ("signedOut", None)
         );
     }
 }
