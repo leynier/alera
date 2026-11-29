@@ -24,8 +24,8 @@ pub(crate) struct RuntimeRequestInput {
     pub kind: String,
     pub title: String,
     pub detail: Option<String>,
-    /// The masked question the card shows.
-    pub question: Value,
+    /// The questions the card shows: one masked value, or one per field.
+    pub questions: Vec<Value>,
 }
 
 impl ChatSession {
@@ -48,7 +48,7 @@ impl ChatSession {
             command: None,
             cwd: None,
             path: None,
-            questions: vec![input.question],
+            questions: input.questions,
             decisions: Vec::new(),
             elicitation: None,
             expires_at: None,

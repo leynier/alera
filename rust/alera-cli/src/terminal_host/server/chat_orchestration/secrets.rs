@@ -1,9 +1,11 @@
 //! `chatOrchestration.requestSecret` and `agentChat.secret.provide`
-//! (`agentChatSecretRequestsV1`): an agent asks for a secret in a masked
-//! card; only a person answers it, from desktop or mobile. The value goes
-//! straight from the provide verb to its delivery (a one-use ref or an
-//! owner-only file) and never passes through the chat actor, its history,
-//! its snapshots or a receipt.
+//! (`agentChatSecretRequestsV1`): an agent asks for a secret, or up to 8
+//! named values (`fields`), in a card; only a person answers it, from
+//! desktop or mobile. A value the person already pasted in the chat
+//! (`value`) goes straight to a file with no card. Every value goes straight
+//! from its verb to its delivery (a one-use ref or an owner-only file) and
+//! never passes through the chat actor, its history, its snapshots or a
+//! receipt.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -20,6 +22,7 @@ use crate::terminal_host::server::agent_chat_runtime::session_runtime_requests::
 };
 
 use super::authorization::OrchestrationCaller;
+use super::secret_fields::{questions, unsaved, PastedValue, SecretField};
 use super::secret_store::{SecretDelivery, SecretVault};
 use super::service::ChatOrchestrationService;
 
@@ -41,6 +44,8 @@ pub(crate) struct ChatSecretBroker {
 struct SecretWait {
     chat_id: String,
     delivery: SecretDelivery,
+    /// The field names of a multi-value card, in card order.
+    fields: Option<Vec<String>>,
     outcome: watch::Sender<Option<Value>>,
 }
 
@@ -86,6 +91,10 @@ pub(super) struct SecretAsk {
     pub reason: Option<String>,
     pub placeholder: Option<String>,
     pub delivery: Option<String>,
+    pub fields: Option<Vec<SecretField>>,
+    pub url: Option<String>,
+    /// A value the person already pasted in the chat: saved to a file, no card.
+    pub value: Option<PastedValue>,
 }
 
 impl ChatOrchestrationService {
@@ -109,6 +118,23 @@ impl ChatOrchestrationService {
             return Err(denied("Only an agent in a chat asks for a secret."));
         };
         broker.vault.sweep().await;
+        if let Some(PastedValue(value)) = ask.value.as_ref() {
+            if ask.fields.is_some() {
+                return Err(HostError::format(
+                    "fields values come from the person's card; leave out value",
+                ));
+            }
+            if SecretDelivery::parse(ask.delivery.as_deref())? == SecretDelivery::Ref {
+                return Err(HostError::format(
+                    "A pasted value is saved as a file. Leave out delivery \"ref\".",
+                ));
+            }
+            let value = checked(value)?;
+            return broker
+                .vault
+                .deliver(&bound.chat_id, SecretDelivery::File, value)
+                .await;
+        }
         let request_id = match ask.request_id {
             Some(request_id) => {
                 let wait = broker.get(&request_id).ok_or_else(gone)?;
@@ -146,7 +172,7 @@ impl ChatOrchestrationService {
             .await?;
         if state["pending"] != true {
             broker.forget(&request_id);
-            return Ok(json!({"status": "cancelled"}));
+            return Ok(unsaved("cancelled"));
         }
         Ok(json!({
             "status": "pending",
@@ -164,16 +190,23 @@ impl ChatOrchestrationService {
         let bound = caller.bound.as_ref().expect("bound secret caller");
         let label = bounded(ask.label, "label", MAX_LABEL_CHARS)?;
         let reason = bounded(ask.reason, "reason", MAX_REASON_CHARS)?;
-        let delivery = SecretDelivery::parse(ask.delivery.as_deref())?;
-        let mut question = json!({
-            "id": "value",
-            "header": label,
-            "question": reason,
-            "masked": true,
-        });
-        if let Some(placeholder) = ask.placeholder.filter(|text| !text.trim().is_empty()) {
-            question["placeholder"] = json!(placeholder);
+        let mut delivery = SecretDelivery::parse(ask.delivery.as_deref())?;
+        if ask.fields.is_some() {
+            if delivery == SecretDelivery::Ref {
+                return Err(HostError::format(
+                    "fields values are saved as files. Leave out delivery \"ref\".",
+                ));
+            }
+            delivery = SecretDelivery::File;
         }
+        let placeholder = ask.placeholder.filter(|text| !text.trim().is_empty());
+        let questions = questions(
+            &label,
+            &reason,
+            placeholder,
+            ask.fields.as_deref(),
+            ask.url.as_deref(),
+        );
         let opened = self
             .runtime
             .command(
@@ -182,7 +215,7 @@ impl ChatOrchestrationService {
                     kind: SECRET_INPUT_KIND.into(),
                     title: label,
                     detail: Some(reason),
-                    question,
+                    questions,
                 }),
                 caller.ctx.clone(),
                 None,
@@ -198,14 +231,18 @@ impl ChatOrchestrationService {
             Arc::new(SecretWait {
                 chat_id: bound.chat_id.clone(),
                 delivery,
+                fields: ask
+                    .fields
+                    .map(|fields| fields.into_iter().map(|field| field.name).collect()),
                 outcome,
             }),
         );
         Ok(request_id)
     }
 
-    /// `agentChat.secret.provide {chatId, runtimeRequestId, action, value?}`
-    /// from a person. `action` is `save` (with `value`) or `decline`.
+    /// `agentChat.secret.provide {chatId, runtimeRequestId, action, value?,
+    /// values?}` from a person. `action` is `save` (with `value`, or `values`
+    /// by field name for a multi-value card) or `decline`.
     pub(crate) async fn provide_secret(
         &self,
         payload: &Value,
@@ -215,28 +252,21 @@ impl ChatOrchestrationService {
         let chat_id = text(payload, "chatId")?;
         let request_id = text(payload, "runtimeRequestId")?;
         let action = payload["action"].as_str().unwrap_or("save");
-        let value = match action {
-            "save" => {
-                let value = payload["value"]
-                    .as_str()
-                    .filter(|value| !value.is_empty())
-                    .ok_or_else(|| HostError::format("value is required"))?;
-                if value.len() > MAX_SECRET_BYTES {
-                    return Err(HostError::format("value is too long"));
-                }
-                register_secret(value);
-                Some(value)
-            }
-            "decline" => None,
-            _ => return Err(HostError::format("action must be save or decline")),
-        };
+        if !matches!(action, "save" | "decline") {
+            return Err(HostError::format("action must be save or decline"));
+        }
         let wait = broker.get(&request_id).ok_or_else(gone)?;
         if wait.chat_id != chat_id {
             return Err(gone());
         }
+        let values = if action == "save" {
+            Some(answer_values(payload, wait.fields.as_deref())?)
+        } else {
+            None
+        };
         broker.vault.sweep().await;
-        let saved = match value {
-            Some(value) => Some(broker.vault.deliver(&chat_id, wait.delivery, value).await?),
+        let saved = match values {
+            Some(values) => Some(deliver_values(&broker.vault, &chat_id, &wait, values).await?),
             None => None,
         };
         let outcome = if saved.is_some() {
@@ -263,7 +293,7 @@ impl ChatOrchestrationService {
             broker.forget(&request_id);
             return Err(error);
         }
-        let result = saved.unwrap_or_else(|| json!({"status": "declined"}));
+        let result = saved.unwrap_or_else(|| unsaved("declined"));
         wait.outcome.send_replace(Some(result.clone()));
         Ok(json!({"status": result["status"]}))
     }
@@ -284,6 +314,74 @@ impl ChatOrchestrationService {
         register_secret(&value);
         Ok(json!({"value": value}))
     }
+}
+
+/// A value the person gave: nonempty and at most 64 KiB, registered for log
+/// redaction before anything else sees it.
+fn checked(value: &str) -> HostResult<&str> {
+    if value.is_empty() {
+        return Err(HostError::format("value is required"));
+    }
+    if value.len() > MAX_SECRET_BYTES {
+        return Err(HostError::format("value is too long"));
+    }
+    register_secret(value);
+    Ok(value)
+}
+
+/// `value` for a single card; `values[name]` for each field of a
+/// multi-value card, all required.
+fn answer_values<'a>(
+    payload: &'a Value,
+    fields: Option<&[String]>,
+) -> HostResult<Vec<(Option<String>, &'a str)>> {
+    let Some(fields) = fields else {
+        let value = payload["value"].as_str().unwrap_or("");
+        return Ok(vec![(None, checked(value)?)]);
+    };
+    let values = payload["values"]
+        .as_object()
+        .ok_or_else(|| HostError::format("values is required"))?;
+    if values.keys().any(|name| !fields.contains(name)) {
+        return Err(HostError::format(
+            "values names a field the card does not have",
+        ));
+    }
+    fields
+        .iter()
+        .map(|name| {
+            let value = values
+                .get(name)
+                .and_then(Value::as_str)
+                .ok_or_else(|| HostError::format(format!("values.{name} is required")))?;
+            Ok((Some(name.clone()), checked(value)?))
+        })
+        .collect()
+}
+
+/// Saves one value, or one file per field (`files` by name).
+async fn deliver_values(
+    vault: &SecretVault,
+    chat_id: &str,
+    wait: &SecretWait,
+    values: Vec<(Option<String>, &str)>,
+) -> HostResult<Value> {
+    if wait.fields.is_none() {
+        return vault.deliver(chat_id, wait.delivery, values[0].1).await;
+    }
+    let mut files = serde_json::Map::new();
+    for (name, value) in values {
+        match vault.deliver(chat_id, SecretDelivery::File, value).await {
+            Ok(saved) => {
+                files.insert(name.unwrap_or_default(), saved["file"].clone());
+            }
+            Err(error) => {
+                vault.discard(&json!({"files": files})).await;
+                return Err(error);
+            }
+        }
+    }
+    Ok(json!({"status": "saved", "delivery": "file", "files": files}))
 }
 
 fn text(payload: &Value, key: &str) -> HostResult<String> {

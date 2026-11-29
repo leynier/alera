@@ -43,7 +43,7 @@ Every mutation carries a client `requestId` (string, unique per caller). The rec
 | `agentChat.feedback` | `{requestId, chatId, reason?}` | `{feedbackId}` (`agentChatFeedbackV1`; see below) |
 | `agentChat.configure` | `{requestId, chatId, provider?, providerInstanceId?, model?, reasoningEffort?, runtimeMode?, interactionMode?}` | `{snapshot}` |
 | `agentChat.rename` | `{requestId, chatId, title}` | `{title}` (`tab.rename` of the chat's tab does the same) |
-| `agentChat.secret.provide` | `{chatId, runtimeRequestId, action: save\|decline, value?}` | `{status}` (`agentChatSecretRequestsV1`; a person's answer to a `secret_input` card, sent to the secret broker; no receipt, so a repeat fails with `request_resolved`) |
+| `agentChat.secret.provide` | `{chatId, runtimeRequestId, action: save\|decline, value?, values?}` (`values` by field name answers a multi-value card; every field is required) | `{status}` (`agentChatSecretRequestsV1`; a person's answer to a `secret_input` card, sent to the secret broker; no receipt, so a repeat fails with `request_resolved`) |
 | `agentChat.regenerateTitle` | `{requestId, chatId, replaceUserTitle?}` | `{titleGeneration}` (`agentChatTitleGenerationV1`; the job runs in the background, see [AI titles](#ai-titles)) |
 | `agentChat.recover` | `{requestId, chatId, mode?: resume\|restart}` | `{snapshot}` |
 | `agentChat.close` | `{requestId, chatId}` | `{archived: bool, discarded?: bool}` |

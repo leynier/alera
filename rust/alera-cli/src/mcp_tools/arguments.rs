@@ -85,6 +85,11 @@ impl ToolArguments {
         self.values.get(name).and_then(Value::as_object)
     }
 
+    /// A JSON list argument as given, such as a list of objects.
+    pub(crate) fn array(&self, name: &str) -> Option<&Vec<Value>> {
+        self.values.get(name).and_then(Value::as_array)
+    }
+
     pub(crate) fn list(&self, name: &str) -> Option<Vec<String>> {
         self.values
             .get(name)

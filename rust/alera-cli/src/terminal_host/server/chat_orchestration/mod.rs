@@ -39,6 +39,7 @@ mod runtime;
 pub(crate) mod schedule_input;
 mod schedule_views;
 pub(crate) mod schedules;
+mod secret_fields;
 mod secret_store;
 pub(crate) mod secrets;
 mod service;
@@ -131,6 +132,8 @@ mod restart_recovery_tests;
 mod satellite_fixture;
 #[cfg(test)]
 mod schedule_tests;
+#[cfg(test)]
+mod secret_fields_tests;
 #[cfg(test)]
 mod secret_request_tests;
 #[cfg(test)]

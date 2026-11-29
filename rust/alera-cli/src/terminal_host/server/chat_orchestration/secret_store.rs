@@ -136,6 +136,15 @@ impl SecretVault {
         if let Some(file) = saved["file"].as_str() {
             let _ = std::fs::remove_file(file);
         }
+        for file in saved["files"]
+            .as_object()
+            .into_iter()
+            .flat_map(|files| files.values())
+        {
+            if let Some(file) = file.as_str() {
+                let _ = std::fs::remove_file(file);
+            }
+        }
     }
 
     /// Hands out a ref's value once. `chat_id` is the reading agent's chat;

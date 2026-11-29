@@ -33,6 +33,17 @@ pub struct ChatRequestSecretArgs {
     /// Keep waiting on a request a `pending` answer named.
     #[arg(long = "secret-request-id")]
     pub secret_request_id: Option<String>,
+    /// Up to 8 named values in one card, as a JSON list of
+    /// `{name, label, placeholder?, secret?}`; each is saved to its own file.
+    #[arg(long)]
+    pub fields: Option<String>,
+    /// A sign-in or setup page for the value, shown as a button.
+    #[arg(long)]
+    pub url: Option<String>,
+    /// Save a value the person already pasted in the chat, read from stdin,
+    /// to a file with no card. Never pass a secret on the command line.
+    #[arg(long = "value-stdin")]
+    pub value_stdin: bool,
 }
 
 #[derive(Debug, Args)]
@@ -70,10 +81,24 @@ pub(crate) async fn request_secret(
         ("placeholder", optional(args.placeholder)),
         ("delivery", optional(args.delivery)),
         ("secretRequestId", optional(args.secret_request_id)),
+        ("url", optional(args.url)),
     ] {
         if let Some(value) = value {
             payload[key] = json!(value);
         }
+    }
+    if let Some(fields) = optional(args.fields) {
+        payload["fields"] = serde_json::from_str(&fields)
+            .map_err(|_| anyhow::anyhow!("--fields must be a JSON list"))?;
+    }
+    if args.value_stdin {
+        use std::io::Read as _;
+        let mut value = String::new();
+        std::io::stdin().read_to_string(&mut value)?;
+        // A trailing newline from echo or a heredoc is not part of the value.
+        let value = value.strip_suffix('\n').unwrap_or(&value);
+        let value = value.strip_suffix('\r').unwrap_or(value);
+        payload["value"] = json!(value);
     }
     crate::chat_orchestration_request::request(
         runtime,

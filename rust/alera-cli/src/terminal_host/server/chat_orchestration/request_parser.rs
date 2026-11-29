@@ -396,6 +396,16 @@ impl OrchestrationRequest {
                 reason: optional_string(payload, "reason")?,
                 placeholder: optional_string(payload, "placeholder")?,
                 delivery: optional_string(payload, "delivery")?,
+                fields: super::secret_fields::parse_fields(payload.get("fields"))?,
+                url: super::secret_fields::parse_url(optional_string(payload, "url")?)?,
+                // Not trimmed: whitespace in a password matters.
+                value: match payload.get("value") {
+                    None | Some(Value::Null) => None,
+                    Some(Value::String(value)) => {
+                        Some(super::secret_fields::PastedValue(value.clone()))
+                    }
+                    Some(_) => return Err(HostError::format("value must be a string")),
+                },
             }),
             "linkPullRequest" | "unlinkPullRequest" | "listPullRequests" | "watchPullRequest"
             | "unwatchPullRequest" => {

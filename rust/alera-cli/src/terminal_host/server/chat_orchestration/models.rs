@@ -185,6 +185,10 @@ pub(crate) enum OrchestrationRequest {
         reason: Option<String>,
         placeholder: Option<String>,
         delivery: Option<String>,
+        fields: Option<Vec<super::secret_fields::SecretField>>,
+        url: Option<String>,
+        /// A value the person pasted in the chat; never logged.
+        value: Option<super::secret_fields::PastedValue>,
     },
     /// Spend a one-use `secretRef` (`alera chat secret read`).
     ReadSecret {

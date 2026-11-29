@@ -339,6 +339,9 @@ impl ChatOrchestrationService {
                 reason,
                 placeholder,
                 delivery,
+                fields,
+                url,
+                value,
             } => {
                 self.request_secret(
                     super::secrets::SecretAsk {
@@ -347,6 +350,9 @@ impl ChatOrchestrationService {
                         reason,
                         placeholder,
                         delivery,
+                        fields,
+                        url,
+                        value,
                     },
                     caller,
                 )

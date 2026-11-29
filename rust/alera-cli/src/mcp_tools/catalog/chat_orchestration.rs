@@ -91,7 +91,7 @@ pub(super) fn tools() -> Vec<ToolSpec> {
         execute(
             "chat_delegate",
             "Delegate To Agent Chat",
-            "Delegate a brief to an existing child chat, an existing workspace, or a new workspace. The child receives only this brief. With mode async the task's completion wakes this chat with its result: follow next and end your turn instead of waiting or polling.",
+            "Delegate a brief to an existing child chat, an existing workspace, or a new workspace. The child receives only this brief; no secrets in it (save a pasted one with request_secret value and pass the file path). With mode async the task's completion wakes this chat with its result: follow next and end your turn instead of waiting or polling.",
             || {
                 object(
                     &[
