@@ -88,6 +88,7 @@ pub struct JsonLineProcess {
     closed: bool,
     exit_success: Option<bool>,
     exit_code: Option<i32>,
+    exit_signal: Option<i32>,
     max_frame_bytes: usize,
     shutdown_timeout: Duration,
 }
@@ -197,6 +198,7 @@ impl JsonLineProcess {
             closed: false,
             exit_success: None,
             exit_code: None,
+            exit_signal: None,
             max_frame_bytes: config.max_frame_bytes,
             shutdown_timeout: config.shutdown_timeout,
         })
@@ -219,11 +221,17 @@ impl JsonLineProcess {
     fn record_status(&mut self, status: std::process::ExitStatus) {
         self.exit_success = Some(status.success());
         self.exit_code = status.code();
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::ExitStatusExt;
+            self.exit_signal = status.signal();
+        }
     }
 
     fn process_exit_error(&self) -> TransportError {
         TransportError::ProcessExited {
             code: self.exit_code,
+            signal: self.exit_signal,
             stderr: self.stderr_text(),
         }
     }

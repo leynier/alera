@@ -33,6 +33,7 @@ async fn cancelled_failure_cleanup_retains_the_original_receive_error() {
         closed: false,
         exit_success: None,
         exit_code: None,
+        exit_signal: None,
         max_frame_bytes: 1024,
         shutdown_timeout: Duration::from_secs(1),
     };

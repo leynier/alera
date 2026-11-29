@@ -57,8 +57,18 @@ pub enum TransportError {
 
     /// The child closed the protocol unexpectedly or exited unsuccessfully.
     /// `stderr` is the bounded tail of its stderr with credentials masked.
-    #[error("provider process exited{}{}", format_exit_code(*code), format_stderr(stderr))]
-    ProcessExited { code: Option<i32>, stderr: String },
+    /// `signal` names the Unix signal that killed it, when one did.
+    #[error(
+        "provider process exited{}{}{}",
+        format_exit_status(*code, *signal),
+        format_stderr(stderr),
+        exit_guidance(stderr)
+    )]
+    ProcessExited {
+        code: Option<i32>,
+        signal: Option<i32>,
+        stderr: String,
+    },
 
     /// The transport was used after it was closed.
     #[error("transport is closed")]
@@ -76,8 +86,51 @@ pub enum TransportError {
     },
 }
 
-fn format_exit_code(code: Option<i32>) -> String {
-    code.map_or_else(String::new, |code| format!(" with exit code {code}"))
+fn format_exit_status(code: Option<i32>, signal: Option<i32>) -> String {
+    match (code, signal) {
+        (Some(code), _) => format!(" with exit code {code}"),
+        (None, Some(signal)) => match signal_name(signal) {
+            Some(name) => format!(" after signal {signal} ({name})"),
+            None => format!(" after signal {signal}"),
+        },
+        (None, None) => String::new(),
+    }
+}
+
+/// The name of a common POSIX signal; numbers match Linux and macOS.
+pub(crate) fn signal_name(signal: i32) -> Option<&'static str> {
+    Some(match signal {
+        1 => "SIGHUP",
+        2 => "SIGINT",
+        3 => "SIGQUIT",
+        4 => "SIGILL",
+        5 => "SIGTRAP",
+        6 => "SIGABRT",
+        8 => "SIGFPE",
+        9 => "SIGKILL",
+        11 => "SIGSEGV",
+        13 => "SIGPIPE",
+        14 => "SIGALRM",
+        15 => "SIGTERM",
+        _ => return None,
+    })
+}
+
+/// What to do after an exit whose output shows a refused file access, as
+/// macOS privacy protection does to a CLI in Desktop, Documents or
+/// Downloads. Only the output is recognised; nothing more of it is quoted.
+fn exit_guidance(stderr: &str) -> &'static str {
+    let denied = stderr.contains("Operation not permitted")
+        || stderr
+            .split(|c: char| !c.is_ascii_alphanumeric())
+            .any(|word| word == "EPERM");
+    if denied {
+        ". It was denied access to a file or folder (EPERM). On macOS, allow Alera under \
+         System Settings > Privacy & Security > Files and Folders, or move the project \
+         out of Desktop, Documents or Downloads, then retry"
+    } else {
+        ""
+    }
 }
 
 fn format_stderr(stderr: &str) -> String {

@@ -28,8 +28,13 @@ impl JsonTransport for CodexProcess {
 
 fn excerpted(error: TransportError) -> TransportError {
     match error {
-        TransportError::ProcessExited { code, stderr } => TransportError::ProcessExited {
+        TransportError::ProcessExited {
             code,
+            signal,
+            stderr,
+        } => TransportError::ProcessExited {
+            code,
+            signal,
             stderr: stderr_excerpt(&stderr).unwrap_or_default(),
         },
         other => other,

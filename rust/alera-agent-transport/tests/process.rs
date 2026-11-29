@@ -248,7 +248,7 @@ async fn exit_error_masks_credentials_in_the_stderr_tail() {
         .unwrap();
 
     let error = transport.recv().await.unwrap_err();
-    let TransportError::ProcessExited { code, stderr } = &error else {
+    let TransportError::ProcessExited { code, stderr, .. } = &error else {
         panic!("expected a process exit, got {error:?}");
     };
     assert_eq!(*code, Some(7));
