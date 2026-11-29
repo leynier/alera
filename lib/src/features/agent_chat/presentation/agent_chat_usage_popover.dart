@@ -74,6 +74,9 @@ class _AgentChatUsageButtonState extends State<AgentChatUsageButton> {
 class const AgentChatUsageDetails({
   super.key,
   required final AgentChatUsage usage,
+
+  /// The time pace is read against; the current time when null.
+  final DateTime? now,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -82,6 +85,7 @@ class const AgentChatUsageDetails({
     final fraction = usage.contextFraction;
     final used = usage.contextTokens;
     final window = usage.contextWindow;
+    final clock = now ?? DateTime.now();
     return Padding(
       padding: const EdgeInsets.all(AleraTokens.space12),
       child: Column(
@@ -119,6 +123,11 @@ class const AgentChatUsageDetails({
                   '${limit.usedPercent.round()}% used, resets '
                       '${_resetLabel(localizations, resetsAt)}',
               },
+              // The tick marks the time gone by, so a fill past it runs
+              // ahead of pace.
+              tick: limit.elapsedShare(clock),
+              tickKey: const ValueKey<String>('agent-chat-usage-pace-tick'),
+              note: agentChatUsagePaceNote(limit, clock),
             ),
         ],
       ),
@@ -139,8 +148,12 @@ class const _UsageMeter({
   required final String label,
   required final double fraction,
   required final String detail,
-  // Where the provider compacts on its own, as a fraction of the bar.
+  // Where the provider compacts on its own, or how much of a usage window
+  // has gone by, as a fraction of the bar.
   final double? tick,
+  final Key tickKey = const ValueKey<String>(
+    'agent-chat-usage-auto-compact-tick',
+  ),
   final String? note,
 }) extends StatelessWidget {
   @override
@@ -174,9 +187,7 @@ class const _UsageMeter({
                 ),
                 if (tick != null)
                   Positioned(
-                    key: const ValueKey<String>(
-                      'agent-chat-usage-auto-compact-tick',
-                    ),
+                    key: tickKey,
                     left: (constraints.maxWidth * tick).clamp(
                       0,
                       constraints.maxWidth - 1,
@@ -206,4 +217,13 @@ class const _UsageMeter({
       ),
     );
   }
+}
+
+/// "Ahead of pace · 40% of the window left", or null when the window's
+/// timing is unknown.
+String? agentChatUsagePaceNote(AgentChatUsageWindow window, DateTime now) {
+  final pace = window.pace(now);
+  final elapsed = window.elapsedShare(now);
+  if (pace == null || elapsed == null) return null;
+  return '${pace.label} · ${((1 - elapsed) * 100).round()}% of the window left';
 }

@@ -214,6 +214,9 @@ class const AgentChatUsageWindow({
   required final String label,
   required final double usedPercent,
   final DateTime? resetsAt,
+
+  /// How long the window lasts, when the provider says.
+  final int? windowMinutes,
 }) {
   factory fromJson(Object? value) {
     final json = agentChatJsonMap(value);
@@ -226,8 +229,44 @@ class const AgentChatUsageWindow({
         100,
       ),
       resetsAt: agentChatJsonDate(json['resetsAt']),
+      windowMinutes: agentChatJsonInt(json['windowDurationMins']),
     );
   }
+
+  /// The share of the window gone by at [now], from 0 to 1; null without
+  /// both its length and its reset time.
+  double? elapsedShare(DateTime now) {
+    final resetsAt = this.resetsAt;
+    final minutes = windowMinutes;
+    if (resetsAt == null || minutes == null || minutes <= 0) return null;
+    final length = Duration(minutes: minutes).inMilliseconds;
+    final left = resetsAt.difference(now).inMilliseconds;
+    return ((length - left) / length).clamp(0.0, 1.0);
+  }
+
+  /// Whether usage runs ahead of, on or under the time gone by, within five
+  /// points; null when the window's timing is unknown.
+  AgentChatUsagePace? pace(DateTime now) {
+    final elapsed = elapsedShare(now);
+    if (elapsed == null) return null;
+    final gap = usedPercent - elapsed * 100;
+    return gap > 5
+        ? AgentChatUsagePace.ahead
+        : gap < -5
+        ? AgentChatUsagePace.under
+        : AgentChatUsagePace.on;
+  }
+}
+
+/// How usage keeps up with the time a usage window has run.
+enum AgentChatUsagePace {
+  ahead('Ahead of pace'),
+  on('On pace'),
+  under('Under pace');
+
+  const AgentChatUsagePace(this.label);
+
+  final String label;
 }
 
 class const AgentChatUsage({
