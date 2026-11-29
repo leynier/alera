@@ -119,7 +119,11 @@ async fn v2_known_commands_run_through_the_command_route() {
         .await
         .unwrap();
     assert!(turn.native_turn_id.is_none());
-    let sent = requests(&provider);
+    assert_eq!(
+        provider.next_event().await.unwrap().unwrap().kind,
+        EventKind::TurnStarted
+    );
+    let sent = sent_after_command(&provider).await;
     assert_eq!(sent[3].1, "http://127.0.0.1:4096/api/command");
     assert_eq!(
         (sent[4].0.as_str(), sent[4].1.as_str()),
@@ -129,10 +133,20 @@ async fn v2_known_commands_run_through_the_command_route() {
         sent[4].2,
         json!({"name":"review","text":"main\nthen fix it"})
     );
-    assert_eq!(
-        provider.next_event().await.unwrap().unwrap().kind,
-        EventKind::TurnStarted
-    );
+}
+
+/// The requests once the command, which runs beside the stream, is sent.
+async fn sent_after_command(
+    provider: &OpenCodeProvider<MockHttpTransport>,
+) -> Vec<(String, String, Value)> {
+    for _ in 0..100 {
+        let sent = requests(provider);
+        if sent.len() > 4 {
+            return sent;
+        }
+        tokio::task::yield_now().await;
+    }
+    panic!("the command was never sent");
 }
 
 #[tokio::test]
@@ -191,4 +205,23 @@ async fn v2_bare_compact_compacts_under_the_turn_prompt_id() {
     let id = sent[3].2["id"].as_str().unwrap();
     assert!(id.starts_with("msg_"));
     assert_eq!(turn.native_turn_id.as_deref(), Some(id));
+}
+
+#[tokio::test]
+async fn v2_nested_custom_commands_run_through_the_command_route() {
+    let mut provider = started(HttpResponse::new(404, Vec::new()), b"").await;
+    provider.client().transport().push_response(response(
+        json!({"location":{"directory":"/work"},"data":[{"name":"git/commit","description":"Commit"}]}),
+    ));
+    provider
+        .client()
+        .transport()
+        .push_response(response(json!({})));
+    provider
+        .send_turn(TurnInput::text("thread", "/git/commit the fix"))
+        .await
+        .unwrap();
+    let sent = sent_after_command(&provider).await;
+    assert_eq!(sent[4].1, "http://127.0.0.1:4096/api/session/s1/command");
+    assert_eq!(sent[4].2, json!({"name":"git/commit","text":"the fix"}));
 }

@@ -65,23 +65,17 @@ fn v2_commands(entries: &[Value]) -> Vec<ProviderSlashCommand> {
 }
 
 /// The command name and arguments of a text that opens with `/name`, the
-/// reference's `^\/([^\s/]+)(?:\s+([\s\S]*))?$` over the trimmed text.
+/// reference's `^\/(\S+)(?:\s+([\s\S]*))?$` over the trimmed text. A name
+/// may nest, as in `/git/commit`.
 pub(crate) fn command_of(text: &str) -> Option<(String, String)> {
-    let text = text.trim();
-    let rest = text.strip_prefix('/')?;
-    let name_end = rest
-        .find(|character: char| is_mention_space(character) || character == '/')
-        .unwrap_or(rest.len());
+    let rest = text.trim().strip_prefix('/')?;
+    let name_end = rest.find(is_mention_space).unwrap_or(rest.len());
     let (name, after) = rest.split_at(name_end);
     if name.is_empty() {
         return None;
     }
-    if after.is_empty() {
-        return Some((name.to_owned(), String::new()));
-    }
     let arguments = after.trim_start_matches(is_mention_space);
-    // Only white space may follow the name; a slash ends the match.
-    (arguments.len() < after.len()).then(|| (name.to_owned(), arguments.to_owned()))
+    Some((name.to_owned(), arguments.to_owned()))
 }
 
 impl<T: HttpTransport> OpenCodeProvider<T> {
@@ -137,7 +131,11 @@ mod tests {
             command_of("/review  main\n\nthen fix"),
             pair("review", "main\n\nthen fix")
         );
-        assert_eq!(command_of("/a/b"), None);
+        assert_eq!(command_of("/git/commit"), pair("git/commit", ""));
+        assert_eq!(
+            command_of("/git/commit fix it"),
+            pair("git/commit", "fix it")
+        );
         assert_eq!(command_of("/"), None);
         assert_eq!(command_of("review"), None);
         assert_eq!(command_of("/init /tmp/x"), pair("init", "/tmp/x"));

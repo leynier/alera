@@ -119,6 +119,9 @@ pub(crate) fn map_event<T: HttpTransport>(
             map_terminal(provider, terminal_type, &props, &thread_id, raw)?
         }
         "session.execution.started" | "unreadable.execution.started" => {
+            if let Some(active) = provider.active_turn.as_mut() {
+                active.execution_started = true;
+            }
             map_thread_state(&props, &thread_id, "active", raw)?
         }
         "session.idle" => {
@@ -141,7 +144,12 @@ pub(crate) fn map_event<T: HttpTransport>(
             }
         }
         "session.error" => map_error(provider, &props, &thread_id, raw)?,
-        "session.compacted" => map_compaction(&props, &thread_id, app_turn_id.clone(), raw)?,
+        "session.compacted" => {
+            if let Some(active) = provider.active_turn.as_mut() {
+                active.context_overflow = None;
+            }
+            map_compaction(&props, &thread_id, app_turn_id.clone(), raw)?
+        }
         "session.retry.scheduled" => crate::retry_events::map_retry(
             provider,
             &event.payload,
@@ -244,9 +252,10 @@ fn map_terminal<T: HttpTransport>(
     let Some(active) = provider.active_turn.take() else {
         return map_thread_state(props, thread_id, "idle", raw);
     };
+    let overflow = active.context_overflow.clone();
     let state = if active.interrupted || event_type.ends_with("interrupted") {
         TurnStatus::Interrupted
-    } else if event_type.ends_with("failed") {
+    } else if event_type.ends_with("failed") || overflow.is_some() {
         TurnStatus::Failed
     } else {
         TurnStatus::Completed
@@ -260,7 +269,7 @@ fn map_terminal<T: HttpTransport>(
         session.active_turn_id = None;
     }
     let mut payload = json!({ "state": state });
-    let error = props.get("error");
+    let error = props.get("error").or(overflow.as_ref());
     if let Some(message) = error.and_then(crate::failure::error_message) {
         payload["errorMessage"] = Value::String(message.to_owned());
     }
@@ -287,7 +296,21 @@ fn map_error<T: HttpTransport>(
     thread_id: &str,
     raw: Option<RawEvent>,
 ) -> Result<ProviderEvent, ProviderError> {
-    if provider.active_turn.is_some() {
+    if let Some(active) = provider.active_turn.as_mut() {
+        if is_context_overflow(props) {
+            // OpenCode stays busy and compacts the context on its own.
+            active.context_overflow = props.get("error").cloned();
+            let mut event = ProviderEvent::new(
+                opencode_kind(),
+                provider.config.provider_instance_id.clone(),
+                thread_id,
+                EventKind::Unknown("session.error".into()),
+                props.clone(),
+                raw,
+            );
+            event.turn_id = Some(active.id.clone());
+            return Ok(event);
+        }
         let aborted = props
             .get("error")
             .and_then(|error| {
@@ -332,6 +355,14 @@ fn map_error<T: HttpTransport>(
         payload,
         raw,
     ))
+}
+
+fn is_context_overflow(props: &Value) -> bool {
+    props
+        .get("error")
+        .and_then(|error| error.get("name"))
+        .and_then(Value::as_str)
+        == Some("ContextOverflowError")
 }
 
 fn map_compaction(

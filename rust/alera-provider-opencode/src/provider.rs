@@ -49,6 +49,12 @@ pub(crate) struct ActiveTurn {
     pub id: String,
     pub native_message_id: Option<String>,
     pub interrupted: bool,
+    /// A context overflow OpenCode is compacting away; the turn fails with
+    /// it only if it idles before the compaction lands.
+    pub context_overflow: Option<serde_json::Value>,
+    /// Whether OpenCode started an execution for the turn; a 2.x command
+    /// that never calls the model starts none.
+    pub execution_started: bool,
 }
 
 /// OpenCode HTTP/SSE provider adapter.
@@ -68,6 +74,9 @@ pub struct OpenCodeProvider<T: HttpTransport> {
     pub(crate) tool_names: HashMap<String, String>,
     pub(crate) native_parts: crate::native_parts::NativeParts,
     pub(crate) background: Option<crate::background::BackgroundCall>,
+    /// A 2.x command turn whose command answered before any execution
+    /// started, and when it ends unless one starts.
+    pub(crate) idle_command: Option<(String, tokio::time::Instant)>,
     /// The runtime mode the session's permission rules enforce.
     pub(crate) runtime_mode: alera_provider_protocol::RuntimeMode,
     /// The root session and the 1.x sub-agent sessions under it.
@@ -92,6 +101,7 @@ impl<T: HttpTransport> OpenCodeProvider<T> {
             tool_names: HashMap::new(),
             native_parts: Default::default(),
             background: None,
+            idle_command: None,
             runtime_mode: Default::default(),
             session_family: HashSet::new(),
         }
@@ -361,6 +371,12 @@ impl<T: HttpTransport + Clone + 'static> Provider for OpenCodeProvider<T> {
                 ));
             }
         }
+        let idle_command = !active.execution_started
+            && (self.idle_command.is_some()
+                || self
+                    .background
+                    .as_ref()
+                    .is_some_and(crate::background::BackgroundCall::ends_if_idle));
         if let Some(call) = self.background.take() {
             call.abort();
         }
@@ -371,6 +387,19 @@ impl<T: HttpTransport + Clone + 'static> Provider for OpenCodeProvider<T> {
         )
         .await?;
         active.interrupted = true;
+        if idle_command {
+            // No execution runs, so no native event ends the turn.
+            let turn_id = active.id.clone();
+            self.idle_command = None;
+            if let Some(event) = self.end_turn(
+                &turn_id,
+                alera_provider_protocol::TurnStatus::Interrupted,
+                None,
+            ) {
+                self.queued_events.push_back(event);
+            }
+            return Ok(());
+        }
         let mut deferred = std::mem::take(&mut self.queued_events);
         if deferred.iter().any(|event| {
             matches!(

@@ -1,5 +1,6 @@
 //! An OpenCode transport whose event stream the test feeds, and a started
 //! session with one turn.
+#![allow(dead_code)]
 
 use alera_provider_opencode::opencode_agent_sdk::HttpError;
 use alera_provider_opencode::{
@@ -10,15 +11,22 @@ use alera_provider_protocol::{EventKind, Provider, SessionStartInput, TurnInput}
 use async_trait::async_trait;
 use serde_json::Value;
 use std::collections::VecDeque;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 #[derive(Clone, Default)]
 pub struct EventTransport {
     pub http: MockHttpTransport,
     events: Arc<Mutex<VecDeque<Vec<u8>>>>,
+    held_open: Arc<AtomicBool>,
 }
 
 impl EventTransport {
+    /// Keeps the stream open once its events run out, as a server's does.
+    pub fn hold_open(&self) {
+        self.held_open.store(true, Ordering::SeqCst);
+    }
+
     pub fn push(&self, event: &Value) {
         self.events
             .lock()
@@ -41,7 +49,11 @@ impl HttpTransport for EventTransport {
 #[async_trait]
 impl ByteStream for EventTransport {
     async fn next_chunk(&mut self) -> Result<Option<Vec<u8>>, HttpError> {
-        Ok(self.events.lock().unwrap().pop_front())
+        let next = self.events.lock().unwrap().pop_front();
+        if next.is_none() && self.held_open.load(Ordering::SeqCst) {
+            std::future::pending::<()>().await;
+        }
+        Ok(next)
     }
 
     async fn close(&mut self) -> Result<(), HttpError> {

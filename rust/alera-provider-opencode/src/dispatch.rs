@@ -105,6 +105,8 @@ impl<T: HttpTransport + Clone + 'static> OpenCodeProvider<T> {
             id: turn_id.clone(),
             native_message_id: requested.clone(),
             interrupted: false,
+            context_overflow: None,
+            execution_started: false,
         });
         if let Some(session) = self.session.as_mut() {
             session.status = SessionStatus::Running;
@@ -135,13 +137,11 @@ impl<T: HttpTransport + Clone + 'static> OpenCodeProvider<T> {
                     model: model.clone().filter(|_| legacy),
                     files: if legacy { files } else { Vec::new() },
                 };
-                if legacy {
-                    self.run_in_background(&turn_id, native, requested.clone(), request);
-                    Ok(None)
-                } else {
-                    let command = self.client.run_command(native, request);
-                    timed(timeout, "session.command", command).await.map(Some)
-                }
+                // The reply waits for the whole execution, which may wait
+                // on a question this turn must answer.
+                let admission = requested.clone().filter(|_| legacy);
+                self.run_in_background(&turn_id, native, admission, request, !legacy);
+                Ok(None)
             }
             Dispatch::Compact if legacy => {
                 self.compact_in_background(&turn_id, native, model.clone());
@@ -203,11 +203,17 @@ impl<T: HttpTransport + Clone + 'static> OpenCodeProvider<T> {
         session_id: &str,
         message_id: Option<String>,
         request: CommandRequest,
+        ends_if_idle: bool,
     ) {
         let mut client = self.detached_client();
         let session_id = session_id.to_owned();
         let handle = tokio::spawn(async move { client.run_command(&session_id, request).await });
-        self.background = Some(BackgroundCall::command(turn_id, handle, message_id));
+        self.background = Some(BackgroundCall::command(
+            turn_id,
+            handle,
+            message_id,
+            ends_if_idle,
+        ));
     }
 
     fn compact_in_background(&mut self, turn_id: &str, session_id: &str, model: Option<String>) {

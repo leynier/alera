@@ -1,7 +1,8 @@
-//! A 1.x command or compaction request that runs while the event stream is
+//! A command or 1.x compaction request that runs while the event stream is
 //! read. T3 Code ends a compaction turn when its request answers, fails a
-//! turn whose request fails, and fails a command the server has not admitted
-//! within ten seconds.
+//! turn whose request fails, fails a 1.x command the server has not admitted
+//! within ten seconds, and ends a 2.x command turn whose command answered
+//! without starting an execution.
 
 use crate::provider::{opencode_kind, OpenCodeProvider};
 use alera_provider_protocol::{EventKind, ProviderError, ProviderEvent, SessionStatus, TurnStatus};
@@ -12,6 +13,8 @@ use tokio::task::{JoinError, JoinHandle};
 use tokio::time::Instant;
 
 const ADMISSION_TIMEOUT: Duration = Duration::from_secs(10);
+/// How long a 2.x command's execution events may trail its reply.
+const IDLE_GRACE: Duration = Duration::from_millis(500);
 
 type CallResult = Result<Value, OpenCodeError>;
 
@@ -19,6 +22,8 @@ pub(crate) struct BackgroundCall {
     turn_id: String,
     handle: JoinHandle<CallResult>,
     completes_turn: bool,
+    /// A 2.x command: its turn ends with the reply when no execution started.
+    ends_if_idle: bool,
     /// The user message a command creates, until the stream reports it.
     admission: Option<(String, Instant)>,
 }
@@ -28,11 +33,13 @@ impl BackgroundCall {
         turn_id: &str,
         handle: JoinHandle<CallResult>,
         message_id: Option<String>,
+        ends_if_idle: bool,
     ) -> Self {
         Self {
             turn_id: turn_id.to_owned(),
             handle,
             completes_turn: false,
+            ends_if_idle,
             admission: message_id.map(|id| (id, Instant::now() + ADMISSION_TIMEOUT)),
         }
     }
@@ -42,8 +49,13 @@ impl BackgroundCall {
             turn_id: turn_id.to_owned(),
             handle,
             completes_turn: true,
+            ends_if_idle: false,
             admission: None,
         }
+    }
+
+    pub(crate) fn ends_if_idle(&self) -> bool {
+        self.ends_if_idle
     }
 
     /// Cancels the request, which makes OpenCode stop the command.
@@ -72,6 +84,7 @@ impl BackgroundCall {
 enum Next {
     Finished(Result<CallResult, JoinError>),
     AdmissionExpired,
+    IdleCommandExpired,
     Event(Result<Option<OpenCodeEvent>, OpenCodeError>),
 }
 
@@ -85,8 +98,14 @@ impl<T: HttpTransport> OpenCodeProvider<T> {
             if let Some(event) = self.queued_events.pop_front() {
                 return Ok(Some(event));
             }
+            let idle = self.idle_command.as_ref().map(|(_, deadline)| *deadline);
             let next = match self.background.as_mut() {
-                None => Next::Event(self.client.next_event().await),
+                None => tokio::select! {
+                    biased;
+                    event = self.client.next_event() => Next::Event(event),
+                    _ = tokio::time::sleep_until(idle.unwrap_or_else(Instant::now)),
+                        if idle.is_some() => Next::IdleCommandExpired,
+                },
                 Some(call) => {
                     let deadline = call.admission.as_ref().map(|(_, deadline)| *deadline);
                     tokio::select! {
@@ -116,6 +135,26 @@ impl<T: HttpTransport> OpenCodeProvider<T> {
                     let message = "OpenCode command admission did not complete within 10 seconds.";
                     if let Some(event) = self.end_turn(&turn_id, TurnStatus::Failed, Some(message))
                     {
+                        return Ok(Some(event));
+                    }
+                }
+                Next::IdleCommandExpired => {
+                    let Some((turn_id, _)) = self.idle_command.take() else {
+                        continue;
+                    };
+                    let Some(active) = self
+                        .active_turn
+                        .as_ref()
+                        .filter(|turn| turn.id == turn_id && !turn.execution_started)
+                    else {
+                        continue;
+                    };
+                    let state = if active.interrupted {
+                        TurnStatus::Interrupted
+                    } else {
+                        TurnStatus::Completed
+                    };
+                    if let Some(event) = self.end_turn(&turn_id, state, None) {
                         return Ok(Some(event));
                     }
                 }
@@ -169,6 +208,18 @@ impl<T: HttpTransport> OpenCodeProvider<T> {
                 };
                 self.end_turn(&call.turn_id, state, None)
             }
+            Ok(Ok(_)) if call.ends_if_idle => {
+                // A command that never prompts the model starts no
+                // execution, so no event ends its turn.
+                let started = self
+                    .active_turn
+                    .as_ref()
+                    .is_some_and(|turn| turn.execution_started);
+                if !started {
+                    self.idle_command = Some((call.turn_id, Instant::now() + IDLE_GRACE));
+                }
+                None
+            }
             Ok(Ok(_)) => None,
             // The transport bounds a request in time, while OpenCode answers
             // these only when they are done; the stream reports the outcome.
@@ -186,7 +237,7 @@ impl<T: HttpTransport> OpenCodeProvider<T> {
         }
     }
 
-    fn end_turn(
+    pub(crate) fn end_turn(
         &mut self,
         turn_id: &str,
         state: TurnStatus,
