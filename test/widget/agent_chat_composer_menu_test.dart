@@ -296,6 +296,38 @@ void main() {
     expect(harness.text.text, '/default');
   });
 
+  testWidgets('@ names a model for the agent', (tester) async {
+    final harness = await _pump(
+      tester,
+      settings: AgentChatComposerSettings(
+        provider: 'codex',
+        providerInstanceId: 'codex',
+        session: const AgentChatSession(status: AgentChatSessionStatus.ready),
+        providers: <AgentChatProviderInstance>[
+          AgentChatProviderInstance.fromJson(<String, Object?>{
+            'providerInstanceId': 'codex',
+            'provider': 'codex',
+            'label': 'Codex',
+            'models': <Object?>[
+              <String, Object?>{'id': 'gpt-5.5', 'label': 'GPT-5.5'},
+              <String, Object?>{'id': 'o4-mini', 'label': 'o4 mini'},
+            ],
+          }),
+        ],
+        canSwitchProvider: true,
+        configuring: false,
+      ),
+    );
+
+    await _type(tester, 'delegate to @gpt');
+    expect(find.text('GPT-5.5'), findsOneWidget);
+    expect(find.text('o4 mini'), findsNothing);
+    await _press(tester, LogicalKeyboardKey.enter);
+
+    expect(harness.sent, isEmpty);
+    expect(harness.text.text, 'delegate to [GPT-5.5](model:codex/gpt-5.5) ');
+  });
+
   testWidgets('/model opens the model picker', (tester) async {
     final harness = await _pump(tester);
 

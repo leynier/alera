@@ -7,6 +7,7 @@ import 'package:alera/src/design_system/icons/alera_file_icon.dart';
 import 'package:alera/src/design_system/icons/alera_icons.dart';
 import 'package:alera/src/design_system/surfaces/alera_popover.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_composer_controls.dart';
+import 'package:alera/src/features/agent_chat/presentation/agent_chat_composer_model_mentions.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_composer_triggers.dart';
 import 'package:alera/src/features/error_reporting/application/user_facing_error_message.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
@@ -20,6 +21,11 @@ sealed class AgentChatComposerMenuEntry {
 
 final class const AgentChatComposerFileEntry(final String relativePath)
     extends AgentChatComposerMenuEntry;
+
+/// A model `@` names for the agent.
+final class const AgentChatComposerModelEntry(
+  final AgentChatModelMention mention,
+) extends AgentChatComposerMenuEntry;
 
 final class const AgentChatComposerCommandEntry(
   final AgentChatSlashCommandOption option,
@@ -61,6 +67,7 @@ class AgentChatComposerMenuController extends ChangeNotifier {
     required this.onCommand,
     AgentChatComposerMentionSearch? mentions,
     this.skills,
+    this.models,
   }) : mentions = mentions ?? AgentChatComposerMentionSearch() {
     text.addListener(_sync);
     focusNode.addListener(_sync);
@@ -75,6 +82,9 @@ class AgentChatComposerMenuController extends ChangeNotifier {
   final ValueChanged<String> onAttach;
   final ValueChanged<AgentChatSlashCommand> onCommand;
   final AgentChatComposerMentionSearch mentions;
+
+  /// The provider catalog whose models `@` also offers.
+  final List<AgentChatProviderInstance> Function()? models;
 
   /// The chat's skills; without it, or on a runtime without them, `$` stays
   /// plain text.
@@ -92,13 +102,16 @@ class AgentChatComposerMenuController extends ChangeNotifier {
 
   List<AgentChatComposerMenuEntry> get entries => switch (_trigger) {
     null => const <AgentChatComposerMenuEntry>[],
-    AgentChatComposerTrigger(kind: .mention) =>
-      fileSearch() == null
-          ? const <AgentChatComposerMenuEntry>[]
-          : <AgentChatComposerMenuEntry>[
-              for (final path in mentions.results)
-                AgentChatComposerFileEntry(path),
-            ],
+    AgentChatComposerTrigger(kind: .mention, :final query) =>
+      <AgentChatComposerMenuEntry>[
+        if (fileSearch() != null)
+          for (final path in mentions.results) AgentChatComposerFileEntry(path),
+        for (final mention in agentChatModelMentions(
+          models?.call() ?? const <AgentChatProviderInstance>[],
+          query,
+        ))
+          AgentChatComposerModelEntry(mention),
+      ],
     AgentChatComposerTrigger(kind: .command, :final query, :final start) =>
       <AgentChatComposerMenuEntry>[
         for (final entry in agentChatSlashMenuEntries(
@@ -238,6 +251,12 @@ class AgentChatComposerMenuController extends ChangeNotifier {
         if (source == null) return;
         text.value = replaceAgentChatComposerTrigger(text.value, trigger);
         onAttach(source.attachmentPath(relativePath));
+      case AgentChatComposerModelEntry(:final mention):
+        text.value = replaceAgentChatComposerTrigger(
+          text.value,
+          trigger,
+          replacement: agentChatModelMentionInsertion(mention),
+        );
       case AgentChatComposerCommandEntry(:final option):
         if (!option.enabled) return;
         text.value = replaceAgentChatComposerTrigger(text.value, trigger);
@@ -306,7 +325,9 @@ class const AgentChatComposerMenuOverlay({
           ? 'Skills'
           : 'Commands',
       title: mention
-          ? 'Files'
+          ? entries.any((entry) => entry is AgentChatComposerModelEntry)
+                ? 'Files and Models'
+                : 'Files'
           : skill
           ? 'Skills'
           : 'Commands',
@@ -339,6 +360,8 @@ class const AgentChatComposerMenuOverlay({
         AgentChatComposerFileEntry(:final relativePath) => _fileItem(
           relativePath,
         ),
+        AgentChatComposerModelEntry(:final mention) =>
+          agentChatModelMentionItem(mention),
         AgentChatComposerCommandEntry(:final option) => AleraComposerMenuItem(
           id: 'command:${option.command.name}',
           label: option.command.label,

@@ -27,6 +27,11 @@ Future<void> openAgentChatMessageLink(
   final uri = Uri.tryParse(link.trim());
   if (uri == null) return;
   if (!uri.hasScheme) return openFile(uri.path);
+  // An `@` model mention names a provider instance and model for the agent.
+  if (uri.scheme == 'model') {
+    AleraToast.publish(message: 'Names the model ${uri.path} for the agent.');
+    return;
+  }
   if (!const <String>{'http', 'https', 'mailto'}.contains(uri.scheme)) {
     AleraToast.publish(message: 'This link cannot be opened from a chat.');
     return;

@@ -123,6 +123,7 @@ class _AgentChatComposerState extends State<AgentChatComposer> {
         focusNode: _composer.focusNode,
         fileSearch: () => widget.fileSearch,
         skills: widget.skills,
+        models: () => widget.settings.providers,
         commandState: () => agentChatSlashCommandState(
           widget.settings,
           widget.usage,
