@@ -368,6 +368,19 @@ pub(super) async fn dispatch(
                 )
                 .await
         }
+        "agentChat.mcpSignIn" => {
+            let request_id = required_string(payload, "requestId")?;
+            runtime
+                .command(
+                    &required_string(payload, "chatId")?,
+                    ChatOp::McpSignIn {
+                        server: required_string(payload, "server")?,
+                    },
+                    ctx,
+                    Some(receipt(&request_id, request_type, payload)),
+                )
+                .await
+        }
         "agentChat.respond" => {
             let request_id = required_string(payload, "requestId")?;
             runtime

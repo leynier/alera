@@ -47,6 +47,10 @@ pub(super) struct Recorded {
     pub(super) feedback: Mutex<Vec<FeedbackUploadInput>>,
     /// The next feedback upload fails with this instead of answering.
     pub(super) feedback_error: Mutex<Option<ProviderError>>,
+    /// Servers each MCP sign-in started for.
+    pub(super) mcp_sign_ins: Mutex<Vec<String>>,
+    /// What the next MCP sign-in answers; `None` signs in without a page.
+    pub(super) mcp_sign_in_url: Mutex<Option<String>>,
     /// `(provider, cwd, refresh)` of each skill discovery.
     pub(super) skill_discoveries: Mutex<Vec<(String, Option<PathBuf>, bool)>>,
 }
@@ -232,6 +236,16 @@ impl Provider for RecordingProvider {
 
     async fn stop_subagent(&mut self, task_id: &str) -> Result<(), ProviderError> {
         self.inner.stop_subagent(task_id).await
+    }
+    async fn start_mcp_sign_in(&mut self, server: &str) -> Result<McpSignInStart, ProviderError> {
+        self.recorded
+            .mcp_sign_ins
+            .lock()
+            .unwrap()
+            .push(server.into());
+        Ok(McpSignInStart {
+            authorization_url: self.recorded.mcp_sign_in_url.lock().unwrap().clone(),
+        })
     }
     async fn interrupt(&mut self, input: InterruptInput) -> Result<(), ProviderError> {
         if self.recorded.hang_interrupt.load(Ordering::SeqCst) {

@@ -251,6 +251,11 @@ pub(crate) enum ChatOp {
     Feedback {
         reason: Option<String>,
     },
+    /// Start the agent's own OAuth sign-in for one of its MCP servers, the
+    /// one a notice named (`agentChat.mcpSignIn`).
+    McpSignIn {
+        server: String,
+    },
     Configure(ConfigureInput),
     Rename {
         title: String,

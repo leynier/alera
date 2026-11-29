@@ -18,6 +18,8 @@ mod background_work;
 mod feedback;
 #[path = "session_goal_tests.rs"]
 mod goal;
+#[path = "session_mcp_sign_in_tests.rs"]
+mod mcp_sign_in;
 #[path = "session_parent_resume_tests.rs"]
 mod parent_resume;
 #[path = "session_commands_tests.rs"]

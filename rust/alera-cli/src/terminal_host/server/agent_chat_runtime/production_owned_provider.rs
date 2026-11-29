@@ -2,8 +2,8 @@
 
 use alera_agent_http::{HttpClientConfig, ReqwestTransport};
 use alera_provider_protocol::{
-    FeedbackUploadInput, FeedbackUploadResult, InterruptInput, NativeForkInput, NativeForkResult,
-    NativeHistoryCapabilities, NativeRewindFilesInput, NativeRewindFilesResult,
+    FeedbackUploadInput, FeedbackUploadResult, InterruptInput, McpSignInStart, NativeForkInput,
+    NativeForkResult, NativeHistoryCapabilities, NativeRewindFilesInput, NativeRewindFilesResult,
     NativeRollbackInput, NativeRollbackResult, Provider, ProviderCapabilities, ProviderError,
     ProviderEvent, ProviderKind, ProviderSession, ReasoningEffortCapabilities, RuntimeResponse,
     SessionStartInput, TurnInput, TurnStartResult,
@@ -151,6 +151,9 @@ impl Provider for OwnedProvider {
     }
     async fn rename_session(&mut self, title: &str) -> Result<(), ProviderError> {
         self.provider.rename_session(title).await
+    }
+    async fn start_mcp_sign_in(&mut self, server: &str) -> Result<McpSignInStart, ProviderError> {
+        self.provider.start_mcp_sign_in(server).await
     }
     async fn interrupt(&mut self, input: InterruptInput) -> Result<(), ProviderError> {
         self.provider.interrupt(input).await

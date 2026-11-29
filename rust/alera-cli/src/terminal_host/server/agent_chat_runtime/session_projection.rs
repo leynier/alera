@@ -164,8 +164,14 @@ impl ChatSession {
                     .as_str()
                     .map(str::to_string)
                     .unwrap_or_else(|| event.kind.as_str().to_string());
-                self.add_notice("notice", &message, None);
+                let sign_in = (event.kind == EventKind::RuntimeWarning
+                    && super::session_mcp_sign_in::signs_in_mcp_servers(&self.header.provider))
+                .then(|| alera_provider_protocol::mcp_sign_in_server(&event.payload))
+                .flatten()
+                .map(super::session_mcp_sign_in::notice_data);
+                self.add_notice("notice", &message, sign_in.as_ref());
             }
+            EventKind::McpOauthCompleted => self.apply_mcp_sign_in_completed(&event.payload).await,
             _ => {}
         }
         self.schedule_flush().await;

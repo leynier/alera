@@ -36,6 +36,7 @@ mod session_feedback;
 mod session_goal;
 mod session_history;
 mod session_history_mutations;
+mod session_mcp_sign_in;
 mod session_merge_back;
 mod session_native_checkpoints;
 mod session_native_dispatch;

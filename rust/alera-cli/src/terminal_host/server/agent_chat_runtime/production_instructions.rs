@@ -188,6 +188,12 @@ impl Provider for InstructedProvider {
     async fn stop_subagent(&mut self, task_id: &str) -> Result<(), ProviderError> {
         self.inner.stop_subagent(task_id).await
     }
+    async fn start_mcp_sign_in(
+        &mut self,
+        server: &str,
+    ) -> Result<alera_provider_protocol::McpSignInStart, ProviderError> {
+        self.inner.start_mcp_sign_in(server).await
+    }
     async fn rename_session(&mut self, title: &str) -> Result<(), ProviderError> {
         self.inner.rename_session(title).await
     }

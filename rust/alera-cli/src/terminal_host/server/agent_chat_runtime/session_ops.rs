@@ -314,6 +314,7 @@ impl ChatSession {
                 Ok(self.runtime_request_state(&runtime_request_id))
             }
             ChatOp::Feedback { reason } => self.upload_feedback(reason).await,
+            ChatOp::McpSignIn { server } => self.start_mcp_sign_in(server).await,
             ChatOp::Configure(input) => self.configure(input).await,
             ChatOp::Rename { title } => self.rename(title).await,
             ChatOp::RenameByAgent { title } => self.rename_by_agent(title).await,

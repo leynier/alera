@@ -79,6 +79,7 @@ pub(super) const MOBILE_HELLO_CAPABILITIES: &[&str] = &[
     "agentChatNativeHistoryV1",
     "agentChatApprovalRedirectV1",
     "agentChatFeedbackV1",
+    "agentChatMcpSignInV1",
     "agentChatSubagentThreadsV1",
     "agentChatMergeBackV1",
     "agentChatGoalV1",
@@ -204,6 +205,7 @@ pub(super) fn mobile_request_allowed(request_type: &str) -> bool {
             | "agentChat.interrupt"
             | "agentChat.forceStop"
             | "agentChat.feedback"
+            | "agentChat.mcpSignIn"
             | "agentChat.respond"
             | "agentChat.configure"
             | "agentChat.rename"
