@@ -10,6 +10,7 @@ fn task(id: &str, status: Status, result: Option<&str>) -> WakeTask {
         child_chat_id: Some(format!("chat-{id}")),
         result: result.map(ToOwned::to_owned),
         error: None,
+        output: None,
     }
 }
 
@@ -90,6 +91,7 @@ fn a_missing_task_points_to_chat_task_status() {
         child_chat_id: None,
         result: None,
         error: None,
+        output: None,
     };
     assert_eq!(
         wake_text(&[missing]),
@@ -115,4 +117,56 @@ fn a_task_without_a_result_says_where_to_read_it() {
         text,
         "Delegated task t1 (Title t1) [needs_input]. Read it with chat_task_status and taskId t1."
     );
+}
+
+fn typed(id: &str, result: Option<&str>, output: &str) -> WakeTask {
+    WakeTask {
+        output: Some(output.into()),
+        ..task(id, Status::Completed, result)
+    }
+}
+
+#[test]
+fn a_typed_output_is_inlined_as_json_before_the_result() {
+    let text = wake_text(&[typed("t1", Some("Done."), r#"{"ok":true}"#)]);
+    assert_eq!(
+        text,
+        "Delegated task t1 (Title t1) [completed]:\nOutput (JSON):\n```json\n{\"ok\":true}\n```\nDone."
+    );
+    let alone = wake_text(&[typed("t1", None, "[1,2]")]);
+    assert_eq!(
+        alone,
+        "Delegated task t1 (Title t1) [completed]:\nOutput (JSON):\n```json\n[1,2]\n```"
+    );
+}
+
+#[test]
+fn a_long_result_is_cut_but_the_output_stays_whole_json() {
+    let output = format!(r#"{{"notes":"{}"}}"#, "n".repeat(2_000));
+    let text = wake_text(&[typed("t1", Some(&"r".repeat(30_000)), &output)]);
+    assert!(text.len() <= WAKE_TEXT_MAX_BYTES, "{}", text.len());
+    let json = text
+        .split("```json\n")
+        .nth(1)
+        .and_then(|rest| rest.split("\n```").next())
+        .unwrap();
+    assert_eq!(json, output);
+    serde_json::from_str::<serde_json::Value>(json).unwrap();
+    assert!(text.contains("[Truncated to fit this message."));
+}
+
+#[test]
+fn an_output_larger_than_its_share_is_left_out_with_where_to_read_it() {
+    let output = format!(r#"{{"notes":"{}"}}"#, "x".repeat(40_000));
+    let text = wake_text(&[
+        typed("t1", Some("Short notes."), &output),
+        task("t2", Status::Completed, Some("Other result.")),
+    ]);
+    assert!(text.len() <= WAKE_TEXT_MAX_BYTES, "{}", text.len());
+    assert!(!text.contains("```json"));
+    assert!(text.contains(
+        "Output: the typed output did not fit in this message. Read it with chat_task_status and taskId t1."
+    ));
+    assert!(text.contains("Short notes."));
+    assert!(text.contains("[completed]:\nOther result."));
 }

@@ -1,5 +1,7 @@
 //! The text of a parent wake: one block per delegated task, with each
-//! settled result inlined within a shared byte budget.
+//! settled result and validated typed output inlined within a shared byte
+//! budget. A typed output is JSON a program reads, so it is inlined whole or
+//! left out with where to read it, never cut.
 //!
 //! The text depends only on the sealed cohort and the task rows it names, so
 //! a resend after a restart is byte-identical and replays the send receipt.
@@ -7,6 +9,7 @@
 use alera_core::runtime::{
     ChatOrchestrationTask, ChatOrchestrationTaskStatus, ChatOrchestrationWakeEntry,
 };
+use serde_json::Value;
 
 /// The budget for every task block together (T3 Code's inline budget).
 pub(super) const WAKE_TEXT_MAX_BYTES: usize = 16_000;
@@ -26,6 +29,9 @@ pub(super) struct WakeTask {
     pub child_chat_id: Option<String>,
     pub result: Option<String>,
     pub error: Option<(Option<String>, String)>,
+    /// The validated output the task asked for with `outputSchema`, as
+    /// compact JSON.
+    pub output: Option<String>,
 }
 
 impl WakeTask {
@@ -43,6 +49,7 @@ impl WakeTask {
             child_chat_id: None,
             result: None,
             error: None,
+            output: None,
         };
         let Some(task) = task else {
             return wake;
@@ -54,6 +61,17 @@ impl WakeTask {
                 .result_text
                 .clone()
                 .filter(|text| !text.trim().is_empty());
+            // Only an output the task settled with: a completed task may take
+            // its owed output later, which would change a resend's text.
+            let settled_with = match (task.output_submitted_at, task.settled_at) {
+                (Some(submitted), Some(settled)) => submitted <= settled,
+                _ => true,
+            };
+            wake.output = task
+                .output
+                .as_ref()
+                .filter(|_| settled_with)
+                .map(Value::to_string);
             if task.error.is_some() || task.error_code.is_some() {
                 wake.error = Some((
                     task.error_code.clone(),
@@ -82,8 +100,58 @@ impl WakeTask {
         }
     }
 
-    /// The full body, or `None` when there is nothing to inline.
+    /// The full body, or `None` when there is nothing to inline: the typed
+    /// output first, then the error and result text.
     fn body(&self) -> Option<String> {
+        match (self.output_block(), self.text()) {
+            (Some(block), Some(text)) => Some(format!("{block}\n{text}")),
+            (block, text) => block.or(text),
+        }
+    }
+
+    fn output_block(&self) -> Option<String> {
+        self.output
+            .as_ref()
+            .map(|json| format!("Output (JSON):\n{FENCE}json\n{json}\n{FENCE}"))
+    }
+
+    fn output_omission(&self) -> String {
+        format!(
+            "Output: the typed output did not fit in this message. Read it with \
+             chat_task_status and taskId {}.",
+            self.task_id
+        )
+    }
+
+    /// The body within `share` bytes: the output whole or replaced by where
+    /// to read it, then the text cut with a note.
+    fn fit(&self, share: usize) -> String {
+        let note = self.truncation_note();
+        let text = self.text();
+        let mut fitted = String::new();
+        if let Some(block) = self.output_block() {
+            let reserve = text
+                .as_ref()
+                .map_or(0, |_| 1 + note.len() + FENCE.len() + 1);
+            if block.len() + reserve <= share {
+                fitted.push_str(&block);
+            } else {
+                fitted.push_str(&self.output_omission());
+            }
+        }
+        if let Some(text) = text {
+            if !fitted.is_empty() {
+                fitted.push('\n');
+            }
+            let room = share.saturating_sub(fitted.len() + note.len() + FENCE.len() + 1);
+            fitted.push_str(&cut(&text, room));
+            fitted.push_str(&note);
+        }
+        fitted
+    }
+
+    /// The error and result text, or `None` when neither is set.
+    fn text(&self) -> Option<String> {
         let failed = matches!(
             self.status,
             Some(
@@ -212,11 +280,7 @@ pub(super) fn wake_text(tasks: &[WakeTask]) -> String {
             None => task.bare(),
             Some(_) if omitted[index] => task.omission(),
             Some(body) if body.len() <= shares[index] => format!("{}{body}", headers[index]),
-            Some(body) => {
-                let note = task.truncation_note();
-                let room = shares[index].saturating_sub(note.len() + FENCE.len() + 1);
-                format!("{}{}{note}", headers[index], cut(body, room))
-            }
+            Some(_) => format!("{}{}", headers[index], task.fit(shares[index])),
         })
         .collect::<Vec<_>>()
         .join(SEPARATOR)

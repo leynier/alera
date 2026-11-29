@@ -171,3 +171,107 @@ async fn a_cohort_sent_with_older_text_counts_as_delivered() {
     assert_eq!(parent_control.turns.lock().unwrap().len(), 2);
     harness.finish().await;
 }
+
+#[tokio::test]
+async fn a_wake_carries_the_typed_output_the_child_submitted() {
+    let harness = TestHarness::new().await;
+    let parent = harness.create_chat("ws-a", "auto").await;
+    harness
+        .send_human(&parent, "parent", "Delegate a typed task.")
+        .await;
+    let caller = harness.agent(&parent).await;
+    let mut payload = super::delegation_tests::delegate_payload(
+        "typed-wake",
+        json!({"workspace": {"workspaceId": "ws-a"}}),
+    );
+    payload["notify"] = json!("always");
+    payload["outputSchema"] = json!({
+        "type": "object",
+        "properties": {"ok": {"type": "boolean"}},
+        "required": ["ok"]
+    });
+    let task = harness
+        .service
+        .handle("delegate", &payload, &caller)
+        .await
+        .unwrap();
+    let task_id = task["taskId"].as_str().unwrap().to_owned();
+    let child = task["childChatId"].as_str().unwrap().to_owned();
+    let agent = harness.agent(&child).await;
+    harness
+        .service
+        .handle("submitOutput", &json!({"json": r#"{"ok": true}"#}), &agent)
+        .await
+        .unwrap();
+    let control = harness.control(&child).await;
+    tokio::time::timeout(TEST_DEADLINE, control.wait_turns(1))
+        .await
+        .unwrap();
+    control.complete(1, "Checked.");
+    harness.task_status(&task_id, Status::Completed).await;
+    harness.control(&parent).await.complete(1, "Waiting.");
+    wait_idle(&harness, &parent).await;
+
+    assert!(deliver(&harness, &parent).await);
+    let snapshot = harness.runtime.snapshot(&parent).await.unwrap();
+    let text = wakes(&snapshot)[0]["text"].as_str().unwrap().to_owned();
+    assert!(
+        text.ends_with("[completed]:\nOutput (JSON):\n```json\n{\"ok\":true}\n```\nChecked."),
+        "{text}"
+    );
+    harness.finish().await;
+}
+
+#[tokio::test]
+async fn an_output_submitted_after_the_task_settled_stays_out_of_the_wake() {
+    let harness = TestHarness::new().await;
+    let parent = harness.create_chat("ws-a", "auto").await;
+    harness
+        .send_human(&parent, "parent", "Delegate a typed task.")
+        .await;
+    let caller = harness.agent(&parent).await;
+    let mut payload = super::delegation_tests::delegate_payload(
+        "late-output",
+        json!({"workspace": {"workspaceId": "ws-a"}}),
+    );
+    payload["notify"] = json!("always");
+    payload["outputSchema"] = json!({"type": "object"});
+    let task = harness
+        .service
+        .handle("delegate", &payload, &caller)
+        .await
+        .unwrap();
+    let task_id = task["taskId"].as_str().unwrap().to_owned();
+    let child = task["childChatId"].as_str().unwrap().to_owned();
+    let control = harness.control(&child).await;
+    tokio::time::timeout(TEST_DEADLINE, control.wait_turns(1))
+        .await
+        .unwrap();
+    control.complete(1, "Forgot the output.");
+    harness.task_status(&task_id, Status::Completed).await;
+    harness
+        .send_human(&child, "child", "Submit the output.")
+        .await;
+    tokio::time::timeout(TEST_DEADLINE, control.wait_turns(2))
+        .await
+        .unwrap();
+    let agent = harness.agent(&child).await;
+    harness
+        .service
+        .handle(
+            "submitOutput",
+            &json!({"json": r#"{"late": true}"#}),
+            &agent,
+        )
+        .await
+        .unwrap();
+    control.complete(2, "Submitted.");
+    harness.control(&parent).await.complete(1, "Waiting.");
+    wait_idle(&harness, &parent).await;
+
+    assert!(deliver(&harness, &parent).await);
+    let snapshot = harness.runtime.snapshot(&parent).await.unwrap();
+    let text = wakes(&snapshot)[0]["text"].as_str().unwrap().to_owned();
+    assert!(text.ends_with("[completed]:\nForgot the output."), "{text}");
+    harness.finish().await;
+}
