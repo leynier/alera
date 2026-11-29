@@ -29,7 +29,7 @@ impl<T> PiProvider<T> {
             mcp_extension: None,
             commands_pending: false,
             compact_pending: false,
-            compaction_seen: false,
+            compaction_cancelled: false,
             startup_phase: Default::default(),
         }
     }

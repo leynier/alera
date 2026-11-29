@@ -172,8 +172,8 @@ impl<T: JsonTransport> PiProvider<T> {
     }
 
     /// Settles the `/compact` turn when [message] answers it. A rejection
-    /// fails the turn unless a compaction already started, whose own end
-    /// reports the outcome, or a stop was requested.
+    /// fails the turn unless the compaction was cancelled, which Pi rejects
+    /// too, or a stop was requested.
     pub(crate) fn consume_compact_response(&mut self, message: &Value) -> bool {
         if !self.compact_pending
             || message.get("command").and_then(Value::as_str) != Some("compact")
@@ -182,7 +182,7 @@ impl<T: JsonTransport> PiProvider<T> {
         }
         self.compact_pending = false;
         let succeeded = message.get("success").and_then(Value::as_bool) == Some(true);
-        if succeeded || self.compaction_seen || self.interrupt_requested {
+        if succeeded || self.compaction_cancelled || self.interrupt_requested {
             // The response has none of the agent fields a settle reads, so it
             // settles as completed or, after a stop request, interrupted.
             self.settle_message = Some(message.clone());
@@ -200,10 +200,11 @@ impl<T: JsonTransport> PiProvider<T> {
         if self.compact_pending
             && matches!(
                 rpc::record_type(message),
-                Some("compaction_start" | "auto_compaction_start")
+                Some("compaction_end" | "auto_compaction_end")
             )
+            && message.get("aborted").and_then(Value::as_bool) == Some(true)
         {
-            self.compaction_seen = true;
+            self.compaction_cancelled = true;
         }
     }
 

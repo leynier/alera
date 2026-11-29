@@ -55,7 +55,7 @@ pub struct PiProvider<T> {
     pub(crate) mcp_extension: Option<McpExtensionLease>,
     pub(crate) commands_pending: bool,
     pub(crate) compact_pending: bool,
-    pub(crate) compaction_seen: bool,
+    pub(crate) compaction_cancelled: bool,
     pub(crate) startup_phase: alera_provider_protocol::StartupPhaseReporter,
 }
 
@@ -260,7 +260,7 @@ impl<T: JsonTransport> Provider for PiProvider<T> {
             None => Some(prompt_input(&input, self.config.max_frame_bytes / 2).await?),
         };
         let turn_id = self.next_turn();
-        self.compaction_seen = false;
+        self.compaction_cancelled = false;
         if let Some(instructions) = compact {
             self.send_compact(instructions).await?;
         } else if let Some(PromptInput { message, images }) = prompt {

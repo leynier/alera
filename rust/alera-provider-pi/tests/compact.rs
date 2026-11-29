@@ -159,10 +159,35 @@ async fn a_rejected_compact_fails_the_turn_with_pi_error() {
 }
 
 #[tokio::test]
-async fn a_rejection_after_compaction_started_settles_through_pi_state() {
+async fn a_rejection_after_compaction_started_fails_the_turn() {
     let mut provider = started(vec![
         json!({ "type": "compaction_start", "reason": "manual" }),
+        json!({ "type": "compaction_end", "reason": "manual", "aborted": false }),
         compact_response(false, Some("Compaction failed")),
+    ])
+    .await;
+    provider
+        .send_turn(TurnInput::text("thread", "/compact"))
+        .await
+        .unwrap();
+    for kind in ["compaction_start", "compaction_end"] {
+        assert_eq!(
+            next(&mut provider).await.kind,
+            EventKind::Unknown(kind.into())
+        );
+    }
+    let completed = next(&mut provider).await;
+    assert_eq!(completed.kind, EventKind::TurnCompleted);
+    assert_eq!(completed.payload["state"], "failed");
+    assert_eq!(completed.payload["errorMessage"], "Compaction failed");
+}
+
+#[tokio::test]
+async fn a_rejection_of_a_cancelled_compaction_settles_through_pi_state() {
+    let mut provider = started(vec![
+        json!({ "type": "compaction_start", "reason": "manual" }),
+        json!({ "type": "compaction_end", "reason": "manual", "aborted": true }),
+        compact_response(false, Some("Compaction cancelled")),
         state_response("alera-pi-2"),
     ])
     .await;
@@ -170,10 +195,12 @@ async fn a_rejection_after_compaction_started_settles_through_pi_state() {
         .send_turn(TurnInput::text("thread", "/compact"))
         .await
         .unwrap();
-    assert_eq!(
-        next(&mut provider).await.kind,
-        EventKind::Unknown("compaction_start".into())
-    );
+    for kind in ["compaction_start", "compaction_end"] {
+        assert_eq!(
+            next(&mut provider).await.kind,
+            EventKind::Unknown(kind.into())
+        );
+    }
     let completed = next(&mut provider).await;
     assert_eq!(completed.kind, EventKind::TurnCompleted);
     assert_eq!(completed.payload["state"], "completed");
