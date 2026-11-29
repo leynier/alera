@@ -45,7 +45,7 @@ pub async fn discover_models(
         Err(error) => Err(error),
     };
     if let (Some(root), Ok((_, Some(session)))) = (&root, &result) {
-        remove_session_files(root, session, &cwd);
+        remove_session_files(root, session, &cwd).await;
     }
     let _ = std::fs::remove_dir_all(&cwd);
     result.map(|(models, _)| models)

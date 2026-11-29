@@ -253,9 +253,11 @@ dependencies = [
  "async-trait",
  "serde",
  "serde_json",
+ "sqlx",
  "tempfile",
  "thiserror 2.0.20",
  "tokio",
+ "url",
 ]
 
 [[package]]

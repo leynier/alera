@@ -8,7 +8,9 @@ mod config;
 mod models;
 mod probe;
 mod profile_links;
+mod proto;
 mod provider;
+mod session_db;
 mod session_files;
 mod skills;
 

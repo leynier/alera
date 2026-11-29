@@ -82,19 +82,20 @@ fn session_files(root: &std::path::Path, cwd: &str) -> Vec<PathBuf> {
     files
 }
 
-#[test]
-fn probe_session_files_are_removed_only_when_the_probe_owns_them() {
+#[tokio::test]
+async fn probe_session_files_are_removed_only_when_the_probe_owns_them() {
     let root = tempfile::tempdir().unwrap();
     let files = session_files(root.path(), "/tmp/probe-a");
-    remove_session_files(root.path(), SESSION, std::path::Path::new("/tmp/other"));
+    remove_session_files(root.path(), SESSION, std::path::Path::new("/tmp/other")).await;
     assert!(files.iter().all(|file| file.exists()));
     remove_session_files(
         root.path(),
         "not-a-uuid",
         std::path::Path::new("/tmp/probe-a"),
-    );
+    )
+    .await;
     assert!(files.iter().all(|file| file.exists()));
-    remove_session_files(root.path(), SESSION, std::path::Path::new("/tmp/probe-a"));
+    remove_session_files(root.path(), SESSION, std::path::Path::new("/tmp/probe-a")).await;
     assert!(files.iter().all(|file| !file.exists()));
 }
 
