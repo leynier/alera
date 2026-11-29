@@ -5,6 +5,7 @@ import 'package:alera/src/features/agent_chat/presentation/agent_chat_disclosure
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_generated_image_preview.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_item_details.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_markdown.dart';
+import 'package:alera/src/features/agent_chat/presentation/agent_chat_mcp_sign_in_row.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_message_views.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_partial_text.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_subagent_row.dart';
@@ -103,6 +104,12 @@ class const AgentChatItemRowView({
         message: _message(item, fallback: 'The agent reported an error.'),
         tone: AgentChatNoticeTone.error,
       ),
+      AgentChatItemType.notice when AgentChatMcpSignIn.fromItem(item) != null =>
+        AgentChatMcpSignInRow(
+          item: item,
+          message: _message(item, fallback: 'Notice'),
+          actions: actions,
+        ),
       AgentChatItemType.notice => AgentChatNoticeRow(
         icon: AleraIcons.info,
         message: _message(item, fallback: 'Notice'),
