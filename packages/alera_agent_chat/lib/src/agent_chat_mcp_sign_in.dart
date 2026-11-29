@@ -3,6 +3,7 @@ import 'package:alera_agent_chat/src/agent_chat_item.dart';
 import 'package:alera_agent_chat/src/agent_chat_json.dart';
 import 'package:alera_agent_chat/src/agent_chat_lifecycle_repository.dart';
 import 'package:alera_agent_chat/src/agent_chat_repository.dart';
+import 'package:alera_agent_chat/src/agent_chat_transport.dart';
 
 /// Where a notice's MCP server sign-in stands (`agentChatMcpSignInV1`).
 enum AgentChatMcpSignInStatus {
@@ -113,5 +114,76 @@ Future<AgentChatMcpSignInOutcome> startAgentChatMcpSignIn({
     return (start: start, error: null);
   } on Object catch (error) {
     return (start: null, error: agentChatErrorMessage(error));
+  }
+}
+
+/// The longest pasted callback address the runtime accepts.
+const int agentChatMcpSignInMaxCallbackLength = 16384;
+
+/// Tells the person what to do after approving in the browser.
+const String agentChatMcpSignInPasteHint =
+    'Approve access in your browser. It then opens a page that may not '
+    "load: copy that page's address and paste it here.";
+
+/// How [finishAgentChatMcpSignIn] ended.
+enum AgentChatMcpSignInFinishStatus {
+  /// The agent took the address and the server is signed in.
+  signedIn,
+
+  /// The address was not taken, but the sign-in still waits: paste again.
+  retry,
+
+  /// The sign-in failed, expired or the agent session ended: start again.
+  ended,
+}
+
+typedef AgentChatMcpSignInFinish = ({
+  AgentChatMcpSignInFinishStatus status,
+  String? error,
+});
+
+/// The runtime codes that end a sign-in rather than ask for another paste.
+const Set<String> _endingCodes = <String>{
+  'mcpSignInExpired',
+  'mcpSignInFailed',
+  'providerUnavailable',
+  'unsupported',
+};
+
+/// Hands [callbackUrl] to [chat]'s live agent to finish [server]'s pending
+/// sign-in. It never throws.
+Future<AgentChatMcpSignInFinish> finishAgentChatMcpSignIn({
+  required AgentChatLifecycleRepository lifecycle,
+  required AgentChatRef chat,
+  required String requestId,
+  required String server,
+  required String callbackUrl,
+}) async {
+  final pasted = callbackUrl.trim();
+  if (pasted.isEmpty || pasted.length > agentChatMcpSignInMaxCallbackLength) {
+    return (
+      status: AgentChatMcpSignInFinishStatus.retry,
+      error: 'Paste the whole address your browser went to after you approved.',
+    );
+  }
+  try {
+    await lifecycle.completeMcpSignIn(
+      chat,
+      requestId: requestId,
+      server: server,
+      callbackUrl: pasted,
+    );
+    return (status: AgentChatMcpSignInFinishStatus.signedIn, error: null);
+  } on Object catch (error) {
+    final ends =
+        error is AgentChatCapabilityRequired ||
+        (error is AgentChatRequestException &&
+            _endingCodes.contains(error.code));
+    return (
+      status: ends
+          ? AgentChatMcpSignInFinishStatus.ended
+          : AgentChatMcpSignInFinishStatus.retry,
+      error: agentChatErrorMessage(error),
+    );
   }
 }

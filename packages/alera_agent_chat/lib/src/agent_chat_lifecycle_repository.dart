@@ -91,6 +91,15 @@ abstract class AgentChatLifecycleRepository {
     required String server,
   }) => Future.error(UnsupportedError('MCP sign-in is unavailable.'));
 
+  /// Finishes [server]'s pending sign-in with [callbackUrl], the address the
+  /// browser landed on after approval (`agentChatMcpSignInCompleteV1`).
+  Future<void> completeMcpSignIn(
+    AgentChatRef chat, {
+    required String requestId,
+    required String server,
+    required String callbackUrl,
+  }) => Future.error(UnsupportedError('MCP sign-in is unavailable.'));
+
   /// What the composer's `$` menu offers for [chat]. [refresh] asks the
   /// runtime to discover them again instead of answering from its cache.
   Future<AgentChatSkillList> skills(

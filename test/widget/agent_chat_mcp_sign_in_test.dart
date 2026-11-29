@@ -12,15 +12,31 @@ import 'package:material_ui/material_ui.dart';
 const _authorize = 'https://auth.example/authorize?state=s';
 
 final class _SignInLifecycle extends AgentChatLifecycleRepository {
-  _SignInLifecycle({this.supported = true});
+  _SignInLifecycle({this.supported = true, this.pastes = false});
 
   final bool supported;
+  final bool pastes;
   final List<(String, String)> starts = <(String, String)>[];
+  final List<String> callbacks = <String>[];
   Completer<AgentChatMcpSignInStart>? answer;
+  Completer<void>? finished;
 
   @override
   Future<bool> supports(String capability) async =>
-      supported && capability == AgentChatWire.mcpSignInCapability;
+      supported &&
+      (capability == AgentChatWire.mcpSignInCapability ||
+          (pastes && capability == AgentChatWire.mcpSignInCompleteCapability));
+
+  @override
+  Future<void> completeMcpSignIn(
+    AgentChatRef chat, {
+    required String requestId,
+    required String server,
+    required String callbackUrl,
+  }) {
+    callbacks.add(callbackUrl);
+    return (finished = Completer<void>()).future;
+  }
 
   @override
   Future<AgentChatMcpSignInStart> mcpSignIn(
@@ -138,5 +154,96 @@ void main() {
 
     expect(find.text('MCP server docs failed to start.'), findsOneWidget);
     expect(find.text('Sign In Again'), findsNothing);
+  });
+
+  group('pasting the address back', () {
+    const callback = 'http://127.0.0.1:4567/callback?code=c&state=s';
+    final field = find.byKey(
+      const ValueKey<String>('agent-chat-mcp-sign-in-callback-notice-1'),
+    );
+    final finish = find.byKey(
+      const ValueKey<String>('agent-chat-mcp-sign-in-finish-notice-1'),
+    );
+
+    Future<_SignInLifecycle> started(WidgetTester tester) async {
+      final lifecycle = _SignInLifecycle(pastes: true);
+      await _pump(tester, lifecycle, _notice('required'));
+      await tester.tap(find.text('Sign In'));
+      await tester.pump();
+      lifecycle.answer!.complete(
+        AgentChatMcpSignInStart(authorizationUrl: Uri.parse(_authorize)),
+      );
+      await tester.pumpAndSettle();
+      return lifecycle;
+    }
+
+    testWidgets('the address the browser opened finishes the sign-in', (
+      tester,
+    ) async {
+      final lifecycle = await started(tester);
+      expect(field, findsOneWidget);
+      expect(find.textContaining("copy that page's address"), findsOneWidget);
+      expect(tester.widget<FilledButton>(finish).onPressed, isNull);
+
+      await tester.enterText(field, '  $callback ');
+      await tester.pump();
+      await tester.tap(finish);
+      await tester.pump();
+      expect(lifecycle.callbacks, <String>[callback]);
+      expect(find.textContaining('Finishing the sign-in'), findsOneWidget);
+      lifecycle.finished!.complete();
+      await tester.pumpAndSettle();
+
+      expect(field, findsNothing);
+      expect(find.textContaining('Finishing the sign-in'), findsNothing);
+    });
+
+    testWidgets('a wrong address says why and keeps the field', (tester) async {
+      final lifecycle = await started(tester);
+      await tester.enterText(field, 'http://elsewhere.example/');
+      await tester.pump();
+      await tester.tap(finish);
+      await tester.pump();
+      lifecycle.finished!.completeError(
+        const AgentChatRequestException(
+          code: 'mcpSignInWrongAddress',
+          message: "That isn't the address from this sign-in.",
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining("isn't the address"), findsOneWidget);
+      expect(field, findsOneWidget);
+    });
+
+    testWidgets('an expired sign-in asks to start again', (tester) async {
+      final lifecycle = await started(tester);
+      await tester.enterText(field, callback);
+      await tester.pump();
+      await tester.tap(finish);
+      await tester.pump();
+      lifecycle.finished!.completeError(
+        const AgentChatRequestException(
+          code: 'mcpSignInExpired',
+          message: 'This sign-in to docs has ended. Start it again.',
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('has ended'), findsOneWidget);
+      expect(field, findsNothing);
+      expect(find.text('Sign In'), findsOneWidget);
+    });
+
+    testWidgets('a sign-in finished elsewhere drops the field', (tester) async {
+      final lifecycle = await started(tester);
+      await _pump(tester, lifecycle, _notice('pending'));
+      expect(field, findsOneWidget);
+
+      await _pump(tester, lifecycle, _notice('signedIn'));
+
+      expect(field, findsNothing);
+      expect(find.text('Signed in to docs.'), findsOneWidget);
+    });
   });
 }

@@ -31,11 +31,12 @@ final class RuntimeAgentChatLifecycleRepository
   Future<AgentChatJson> _request(
     String capability,
     String verb,
-    AgentChatJson payload,
-  ) async {
+    AgentChatJson payload, {
+    Duration? timeout,
+  }) async {
     if (!await supports(capability))
       throw AgentChatCapabilityRequired(capability);
-    return _transport.request(verb, payload);
+    return _transport.request(verb, payload, timeout: timeout);
   }
 
   AgentChatJson _scoped(AgentChatRef chat, AgentChatJson payload) =>
@@ -236,6 +237,29 @@ final class RuntimeAgentChatLifecycleRepository
       }),
     ),
   );
+
+  @override
+  Future<void> completeMcpSignIn(
+    AgentChatRef chat, {
+    required String requestId,
+    required String server,
+    required String callbackUrl,
+  }) async {
+    final json = await _request(
+      AgentChatWire.mcpSignInCompleteCapability,
+      AgentChatWire.mcpSignInComplete,
+      _scoped(chat, <String, Object?>{
+        'requestId': requestId,
+        'server': server,
+        'callbackUrl': callbackUrl,
+      }),
+      // Codex may take up to 40 seconds to report the outcome.
+      timeout: const Duration(seconds: 75),
+    );
+    if (!agentChatJsonBool(json['signedIn'])) {
+      throw const FormatException('The runtime did not finish the sign-in.');
+    }
+  }
 
   @override
   Future<AgentChatSkillList> skills(

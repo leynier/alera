@@ -6,6 +6,7 @@ import 'package:alera_mobile/src/design_system/icons/alera_icons.dart';
 import 'package:alera_mobile/src/features/agent_chat/application/agent_chat_providers.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_item_rows.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_markdown.dart';
+import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_mcp_sign_in_sheet.dart';
 import 'package:alera_mobile/src/features/updater/infra/mobile_external_browser.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,7 +18,9 @@ const Uuid _uuid = Uuid();
 /// T3 Code 669d8941e2's MCP warning on the phone: Sign In has the agent start
 /// its own sign-in. The page opens here only when the address it returns to
 /// after approval is reachable from the phone; a page on the agent's machine
-/// is offered as a link to copy and open there instead.
+/// is offered as a link to copy and open there instead. A runtime with
+/// `agentChat.mcpSignIn.complete` opens [AgentChatMcpSignInSheet] instead,
+/// which takes back the address the phone's browser lands on.
 class const AgentChatMcpSignInCard({
   super.key,
   required final AgentChatItem item,
@@ -52,6 +55,17 @@ class _AgentChatMcpSignInCardState
                 )
                 .value ??
             false);
+    final pastes =
+        scope != null &&
+        (ref
+                .watch(
+                  agentChatCapabilityProvider(
+                    scope.hostId,
+                    AgentChatWire.mcpSignInCompleteCapability,
+                  ),
+                )
+                .value ??
+            false);
     final hostOnly = signIn.offersSignIn && _start?.completesOnHost == true
         ? _start?.authorizationUrl
         : null;
@@ -82,7 +96,7 @@ class _AgentChatMcpSignInCardState
                   ),
                   onPressed: _starting
                       ? null
-                      : () => unawaited(_signIn(scope.hostId, scope)),
+                      : () => unawaited(_signIn(scope.hostId, scope, pastes)),
                   child: Text(
                     signIn.status == AgentChatMcpSignInStatus.required
                         ? 'Sign In'
@@ -103,7 +117,7 @@ class _AgentChatMcpSignInCardState
     );
   }
 
-  Future<void> _signIn(String hostId, AgentChatScope scope) async {
+  Future<void> _signIn(String hostId, AgentChatScope scope, bool pastes) async {
     setState(() {
       _starting = true;
       _error = null;
@@ -120,9 +134,31 @@ class _AgentChatMcpSignInCardState
       });
       return;
     }
+    if (!mounted) return;
+    final chat = AgentChatRef(
+      chatId: scope.chatId,
+      workspaceId: scope.workspaceId,
+    );
+    if (pastes) {
+      setState(() => _starting = false);
+      final signedIn = await showAgentChatMcpSignInSheet(
+        context,
+        lifecycle: lifecycle,
+        chat: chat,
+        server: widget.signIn.server,
+        requestId: _uuid.v4,
+        openUrl: widget.openUrl ?? openMobileExternalBrowser,
+      );
+      if (signedIn && mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(content: Text('Signed in to ${widget.signIn.server}.')),
+        );
+      }
+      return;
+    }
     final outcome = await startAgentChatMcpSignIn(
       lifecycle: lifecycle,
-      chat: AgentChatRef(chatId: scope.chatId, workspaceId: scope.workspaceId),
+      chat: chat,
       requestId: _uuid.v4(),
       server: widget.signIn.server,
     );

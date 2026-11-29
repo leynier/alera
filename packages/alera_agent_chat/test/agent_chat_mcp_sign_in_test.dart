@@ -102,4 +102,92 @@ void main() {
       expect(transport.requests, isEmpty);
     });
   });
+
+  group('finishAgentChatMcpSignIn', () {
+    const callback = 'http://127.0.0.1:4567/callback?code=c&state=s';
+    Future<AgentChatMcpSignInFinish> finish(
+      AgentChatTransport transport, {
+      String callbackUrl = callback,
+    }) => finishAgentChatMcpSignIn(
+      lifecycle: RuntimeAgentChatLifecycleRepository(transport),
+      chat: _chat,
+      requestId: 'r-2',
+      server: 'docs',
+      callbackUrl: callbackUrl,
+    );
+
+    test('hands the pasted address to the runtime', () async {
+      final transport = AgentChatContractTransport()
+        ..capabilities.add(AgentChatWire.mcpSignInCompleteCapability)
+        ..responses[AgentChatWire.mcpSignInComplete] = <String, Object?>{
+          'signedIn': true,
+        };
+
+      final outcome = await finish(transport, callbackUrl: '  $callback ');
+
+      expect(outcome.status, AgentChatMcpSignInFinishStatus.signedIn);
+      final (verb, payload) = transport.requests.single;
+      expect(verb, AgentChatWire.mcpSignInComplete);
+      expect(payload['callbackUrl'], callback);
+      expect(payload['server'], 'docs');
+      expect(payload['chatId'], 'c');
+    });
+
+    test('a blank paste never reaches the runtime', () async {
+      final transport = AgentChatContractTransport()
+        ..capabilities.add(AgentChatWire.mcpSignInCompleteCapability);
+
+      final outcome = await finish(transport, callbackUrl: '   ');
+
+      expect(outcome.status, AgentChatMcpSignInFinishStatus.retry);
+      expect(transport.requests, isEmpty);
+    });
+
+    test('a wrong address asks for another paste', () async {
+      final outcome = await finish(
+        _RefusingTransport('mcpSignInWrongAddress', 'Not this sign-in.'),
+      );
+
+      expect(outcome.status, AgentChatMcpSignInFinishStatus.retry);
+      expect(outcome.error, 'Not this sign-in.');
+    });
+
+    test('an expired or failed sign-in must start again', () async {
+      for (final code in <String>['mcpSignInExpired', 'mcpSignInFailed']) {
+        final outcome = await finish(_RefusingTransport(code, 'Ended.'));
+        expect(outcome.status, AgentChatMcpSignInFinishStatus.ended);
+        expect(outcome.error, 'Ended.');
+      }
+    });
+
+    test('a runtime without the verb ends the sign-in', () async {
+      final transport = AgentChatContractTransport();
+
+      final outcome = await finish(transport);
+
+      expect(outcome.status, AgentChatMcpSignInFinishStatus.ended);
+      expect(transport.requests, isEmpty);
+    });
+  });
+}
+
+/// A runtime that refuses every request with [code].
+final class _RefusingTransport implements AgentChatTransport {
+  _RefusingTransport(this.code, this.message);
+
+  final String code;
+  final String message;
+
+  @override
+  Stream<AgentChatTransportEvent> get events => const Stream.empty();
+
+  @override
+  Future<bool> supportsCapability(String capability) async => true;
+
+  @override
+  Future<Map<String, Object?>> request(
+    String type,
+    Map<String, Object?> payload, {
+    Duration? timeout,
+  }) async => throw AgentChatRequestException(message: message, code: code);
 }
