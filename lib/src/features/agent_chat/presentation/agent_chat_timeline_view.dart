@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:collection';
 
 import 'package:alera/src/app/providers.dart';
+import 'package:alera/src/features/settings/domain/alera_settings.dart';
 import 'package:alera/src/app/theme/alera_tokens.dart';
 import 'package:alera/src/design_system/feedback/alera_shimmer_text.dart';
 import 'package:alera/src/design_system/icons/alera_icons.dart';
@@ -188,10 +189,14 @@ class _AgentChatTimelineViewState extends ConsumerState<AgentChatTimelineView>
         context,
         before: oldWidget.projection,
         after: widget.projection,
-        level: ref
-            .read(settingsControllerProvider)
-            .agents
-            .screenReaderAnnouncements,
+        // The app loads settings at startup; a timeline without them
+        // announces status only rather than starting a settings load.
+        level: ref.exists(settingsControllerProvider)
+            ? ref
+                  .read(settingsControllerProvider)
+                  .agents
+                  .screenReaderAnnouncements
+            : AgentChatScreenReaderAnnouncements.status,
       );
     }
     _trackSend(oldWidget.projection);
