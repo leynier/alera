@@ -181,7 +181,7 @@ async fn set_replaces_the_goal_paused_then_activates_after_its_first_turn_starts
     );
     assert_eq!(
         requests[3].1["input"],
-        json!([{ "type": "text", "text": "Start working toward this goal: Ship the parser" }])
+        json!([{ "type": "text", "text": "This thread's goal is already set. Do not call create_goal. Start working on it now: Ship the parser" }])
     );
     assert_eq!(
         requests[4].1,
@@ -361,4 +361,20 @@ async fn a_goal_command_cannot_steer_a_running_turn() {
     assert!(
         matches!(error, ProviderError::Unsupported(message) if message.starts_with("Goal commands must run as a separate turn"))
     );
+}
+
+#[tokio::test]
+async fn an_oversized_objective_is_refused_before_the_goal_changes() {
+    let mut provider = mock_session([goal_response(3, "Old", "active")]).await;
+    let objective = "é".repeat(4_001);
+    let error = provider
+        .send_turn(TurnInput::text("app", &format!("/goal {objective}")))
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("at most 4000"), "{error}");
+    let methods: Vec<String> = requests(provider.transport().writes())
+        .into_iter()
+        .map(|(method, _)| method)
+        .collect();
+    assert_eq!(methods, ["thread/goal/get"]);
 }

@@ -105,6 +105,8 @@ impl<T: JsonTransport> CodexProvider<T> {
         let thread = session.native_thread_id.clone();
         let mut turn_input = input.clone();
         if let GoalCommand::Set(objective) = &command {
+            // Before anything clears the current goal (T3 Code 42ca7c0018).
+            validate_objective(objective)?;
             self.goal.updates_held = true;
             if current.is_some() {
                 self.call("thread/goal/clear", json!({ "threadId": thread }))
@@ -118,8 +120,11 @@ impl<T: JsonTransport> CodexProvider<T> {
                 )
                 .await?;
             self.set_goal(response.get("goal").and_then(goal_from_codex));
-            // A bare objective reads like a statement the model echoes back.
-            turn_input.input = format!("Start working toward this goal: {objective}");
+            // A bare objective gets echoed back, and "start this goal" gets a
+            // create_goal call Codex rejects because the goal already exists.
+            turn_input.input = format!(
+                "This thread's goal is already set. Do not call create_goal. Start working on it now: {objective}"
+            );
         } else {
             turn_input.input = String::new();
         }
@@ -229,4 +234,18 @@ impl<T: JsonTransport> CodexProvider<T> {
             native_turn_id: Some(turn),
         }
     }
+}
+
+/// `codex_protocol::protocol::MAX_THREAD_GOAL_OBJECTIVE_CHARS`; Codex counts
+/// Unicode scalar values.
+const MAX_GOAL_OBJECTIVE_CHARS: usize = 4_000;
+
+fn validate_objective(objective: &str) -> Result<(), ProviderError> {
+    let length = objective.chars().count();
+    if length > MAX_GOAL_OBJECTIVE_CHARS {
+        return Err(ProviderError::Validation(format!(
+            "The goal objective is {length} characters; Codex supports at most {MAX_GOAL_OBJECTIVE_CHARS}. Shorten it and send /goal again. The current goal was not changed."
+        )));
+    }
+    Ok(())
 }
