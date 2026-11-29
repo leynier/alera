@@ -1,46 +1,85 @@
-//! Full Access under Claude settings that forbid it, as T3 Code: a launch
+//! Launch permission modes Claude's settings forbid, as T3 Code. A launch
 //! that asks for `bypassPermissions` while Claude's settings disable it
-//! steps down to `auto`, or to `default` when auto is disabled too, and
-//! says so once in a notice. The session is never refused, and the
-//! advertised runtime modes do not change, because the settings depend on
-//! the cwd and the CLI enforces them anyway.
+//! steps down to `auto`, or to `default` when auto is disabled too. Alera's
+//! Auto is Claude's own `auto` mode; where `disableAutoMode` turns it off it
+//! runs as `default` (Ask For Approval). Either says so once in a notice.
+//! The session is never refused: the CLI enforces the settings anyway, and
+//! the catalog marks Auto unavailable for the cwd.
 
 use super::*;
-use crate::claude_settings::bypass_availability;
+use crate::claude_settings::{auto_mode_limit, bypass_availability, AutoModeLimit};
 use crate::skills::SkillEnvironment;
 
 pub(crate) const BYPASS_STEP_DOWN_NOTICE: &str =
     "Alera could not confirm Claude bypass permissions here, so Full Access is running with approval checks.";
 
 const BYPASS: &str = "bypassPermissions";
+const AUTO: &str = "auto";
 const DEFAULT: &str = "default";
 
-/// Steps a launch that asks for bypass down when the settings disable it.
-/// Returns whether it did.
-pub(crate) fn step_down_bypass(options: &mut ClaudeAgentOptions) -> bool {
-    if options.permission_mode.as_deref() != Some(BYPASS) {
-        return false;
+/// What a thread shows when it asked for Auto and Claude is not running in
+/// it, T3 Code's `claudeAutoModeUnavailableNotice`. The consequence and the
+/// reason come first because the row shows one line.
+pub(crate) fn auto_unavailable_notice(limit: Option<AutoModeLimit>) -> String {
+    let switch_mode = "Switch this chat to Ask For Approval or Accept Edits";
+    match limit {
+        Some(AutoModeLimit::ManagedSettings) => format!(
+            "Asking about each action: your organization's Claude settings turn auto mode off. {switch_mode}."
+        ),
+        Some(AutoModeLimit::UserSettings) => format!(
+            "Asking about each action: your Claude settings turn auto mode off. {switch_mode}, or change the setting."
+        ),
+        Some(AutoModeLimit::ProjectSettings) => format!(
+            "Asking about each action: this project's Claude settings turn auto mode off. {switch_mode}, or change the setting."
+        ),
+        None => format!(
+            "Asking about each action: Claude's auto mode is unavailable here, and Claude did not say why. Some models have none. {switch_mode}, or try another model."
+        ),
+    }
+}
+
+/// A launch mode the settings forbid, and what it stepped down from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum StepDown {
+    Bypass,
+    Auto(Option<AutoModeLimit>),
+}
+
+/// Steps a launch that asks for bypass or auto down when the settings
+/// disable it. Returns what it stepped down from.
+pub(crate) fn step_down(options: &mut ClaudeAgentOptions) -> Option<StepDown> {
+    let requested = options.permission_mode.as_deref();
+    if !matches!(requested, Some(BYPASS | AUTO)) {
+        return None;
     }
     let environment = SkillEnvironment::new(options, options.cwd.as_deref());
-    let availability = bypass_availability(&environment, options.setting_sources.as_deref());
+    let sources = options.setting_sources.as_deref();
+    if requested == Some(AUTO) {
+        let limit = auto_mode_limit(&environment, sources)?;
+        options.permission_mode = Some(DEFAULT.into());
+        return Some(StepDown::Auto(Some(limit)));
+    }
+    let availability = bypass_availability(&environment, sources);
     if !availability.bypass_disabled {
-        return false;
+        return None;
     }
     let mode = if availability.auto_disabled {
         DEFAULT
     } else {
-        "auto"
+        AUTO
     };
     options.permission_mode = Some(mode.into());
-    true
+    Some(StepDown::Bypass)
 }
 
 /// The launch permission mode, which default turns return to after a plan
-/// turn, and whether a Full Access step-down still needs its notice.
+/// turn, and whether a step-down still needs its notice.
 #[derive(Debug, Default)]
 pub(crate) struct LaunchPermission {
     base_mode: Option<String>,
     requested_bypass: bool,
+    requested_auto: bool,
+    auto_limit: Option<AutoModeLimit>,
     init_seen: bool,
     notice_pending: bool,
     announced: bool,
@@ -50,17 +89,25 @@ impl LaunchPermission {
     pub(crate) fn new(
         options: &ClaudeAgentOptions,
         plan_at_start: bool,
-        stepped_down: bool,
+        stepped_down: Option<StepDown>,
     ) -> Self {
         let mode = options.permission_mode.clone();
+        let auto_limit = match stepped_down {
+            Some(StepDown::Auto(limit)) => limit,
+            _ => None,
+        };
         Self {
-            requested_bypass: stepped_down || mode.as_deref() == Some(BYPASS),
+            requested_bypass: stepped_down == Some(StepDown::Bypass)
+                || mode.as_deref() == Some(BYPASS),
+            requested_auto: matches!(stepped_down, Some(StepDown::Auto(_)))
+                || mode.as_deref() == Some(AUTO),
+            auto_limit,
             base_mode: if plan_at_start {
                 Some(DEFAULT.into())
             } else {
                 mode
             },
-            notice_pending: stepped_down,
+            notice_pending: stepped_down.is_some(),
             ..Self::default()
         }
     }
@@ -71,26 +118,27 @@ impl LaunchPermission {
 
     fn fall_back_to_default(&mut self) {
         self.base_mode = Some(DEFAULT.into());
-        self.notice_pending = self.requested_bypass && !self.announced;
+        self.notice_pending = (self.requested_bypass || self.requested_auto) && !self.announced;
     }
 
     /// Adopts the mode `system/init` reports: the first report, and any
-    /// later one that shows the CLI refused bypass. Returns whether a notice
-    /// is now due.
+    /// later one that shows the CLI refused bypass or auto. Returns whether
+    /// a notice is now due.
     pub(crate) fn adopt_reported(&mut self, reported: &str, plan_active: bool) -> bool {
         let known = matches!(
             reported,
-            DEFAULT | "acceptEdits" | BYPASS | "dontAsk" | "auto"
+            DEFAULT | "acceptEdits" | BYPASS | "dontAsk" | AUTO
         );
         if plan_active || !known {
             return false;
         }
         let first = !std::mem::replace(&mut self.init_seen, true);
-        let refused = self.base_mode() == BYPASS && reported != BYPASS;
+        let base = self.base_mode();
+        let refused = (base == BYPASS || base == AUTO) && reported != base;
         if first || refused {
             self.base_mode = Some(reported.to_owned());
         }
-        if refused && self.requested_bypass && !self.announced {
+        if refused && (self.requested_bypass || self.requested_auto) && !self.announced {
             self.notice_pending = true;
         }
         self.notice_pending
@@ -103,6 +151,16 @@ impl LaunchPermission {
         }
         pending
     }
+
+    /// The notice and the mode it was asked for: bypass when Full Access
+    /// was, else auto.
+    fn notice(&self) -> (String, &'static str) {
+        if self.requested_bypass {
+            (BYPASS_STEP_DOWN_NOTICE.into(), BYPASS)
+        } else {
+            (auto_unavailable_notice(self.auto_limit), AUTO)
+        }
+    }
 }
 
 impl ClaudeProvider {
@@ -110,10 +168,11 @@ impl ClaudeProvider {
         if !self.permission.take_notice() {
             return None;
         }
+        let (message, requested) = self.permission.notice();
         let payload = json!({
-            "message": BYPASS_STEP_DOWN_NOTICE,
+            "message": message,
             "detail": {
-                "requestedPermissionMode": BYPASS,
+                "requestedPermissionMode": requested,
                 "permissionMode": self.permission.base_mode(),
             },
         });
@@ -141,7 +200,7 @@ impl ClaudeProvider {
             .ok_or_else(|| ProviderError::InvalidState("session client is unavailable".into()))?;
         match client.set_permission_mode(&base).await {
             Ok(_) => Ok(()),
-            Err(_) if matches!(base.as_str(), BYPASS | "auto") => {
+            Err(_) if matches!(base.as_str(), BYPASS | AUTO) => {
                 client
                     .set_permission_mode(DEFAULT)
                     .await

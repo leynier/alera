@@ -42,6 +42,17 @@ String agentChatRuntimeModeDescription(AgentChatRuntimeMode mode) =>
         'Run commands, use the network and change files without asking.',
     };
 
+/// Why a runtime mode is unavailable in this workspace, from the catalog's
+/// `runtimeModeLimits` reason.
+String agentChatRuntimeModeLimitDescription(String reason) => switch (reason) {
+  'managed-settings' =>
+    "Unavailable here: your organization's agent settings turn it off.",
+  'user-settings' => 'Unavailable here: your agent settings turn it off.',
+  'project-settings' =>
+    "Unavailable here: this project's agent settings turn it off.",
+  _ => "Unavailable here: the agent's settings turn it off.",
+};
+
 String agentChatEffortLabel(String effort) => switch (effort) {
   'none' => 'None',
   'minimal' => 'Minimal',

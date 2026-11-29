@@ -15,6 +15,8 @@ const DISCOVERY_TIMEOUT: Duration = Duration::from_secs(15);
 const CACHE_TTL: Duration = Duration::from_secs(120);
 const MAX_CONCURRENT_PROBES: usize = 4;
 
+#[path = "catalog_mode_limits.rs"]
+mod mode_limits;
 #[path = "catalog_stability.rs"]
 mod stability;
 #[cfg(test)]
@@ -22,6 +24,16 @@ mod stability;
 mod tests;
 
 pub(crate) async fn provider_catalog(
+    factory: Arc<dyn ProviderFactory>,
+    instances: Arc<InstanceDirectory>,
+    cwd: Option<PathBuf>,
+    refresh: bool,
+) -> Value {
+    let catalog = cached_catalog(factory, instances.clone(), cwd.clone(), refresh).await;
+    mode_limits::with_runtime_mode_limits(catalog, &instances, cwd).await
+}
+
+async fn cached_catalog(
     factory: Arc<dyn ProviderFactory>,
     instances: Arc<InstanceDirectory>,
     cwd: Option<PathBuf>,

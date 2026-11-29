@@ -87,10 +87,18 @@ class const AgentChatSettingsPanel({
                     : null,
               ),
               title: Text(agentChatRuntimeModeLabel(mode)),
-              subtitle: Text(agentChatRuntimeModeDescription(mode)),
+              subtitle: Text(switch (instance?.runtimeModeLimit(mode)) {
+                final String limit => agentChatRuntimeModeLimitDescription(
+                  limit,
+                ),
+                null => agentChatRuntimeModeDescription(mode),
+              }),
               trailing: mode == current.runtimeMode
                   ? const Icon(AleraIcons.check)
                   : null,
+              enabled:
+                  mode == current.runtimeMode ||
+                  instance?.runtimeModeLimit(mode) == null,
               onTap: mode == current.runtimeMode
                   ? null
                   : () => unawaited(_selectMode(context, mode)),

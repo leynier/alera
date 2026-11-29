@@ -114,7 +114,7 @@ impl ClaudeProvider {
     pub(super) fn launch_options(
         &self,
         input: &SessionStartInput,
-    ) -> Result<(ClaudeAgentOptions, bool), ProviderError> {
+    ) -> Result<(ClaudeAgentOptions, Option<super::permission_mode::StepDown>), ProviderError> {
         if matches!(input.sandbox_mode, Some(SandboxMode::ReadOnly)) {
             return Err(ProviderError::Unsupported(
                 "Claude Code does not expose a read-only filesystem sandbox".into(),
@@ -224,7 +224,7 @@ impl ClaudeProvider {
                         RuntimeMode::ApprovalRequired if options.permission_mode.is_some() => None,
                         RuntimeMode::ApprovalRequired => Some("default"),
                         RuntimeMode::AutoAcceptEdits => Some("acceptEdits"),
-                        RuntimeMode::Auto => Some("dontAsk"),
+                        RuntimeMode::Auto => Some("auto"),
                         RuntimeMode::FullAccess => Some("bypassPermissions"),
                     },
                 }
@@ -237,7 +237,7 @@ impl ClaudeProvider {
         options.max_buffer_size = options
             .max_buffer_size
             .max(super::attachments::MAX_FRAME_BYTES);
-        let stepped_down = super::permission_mode::step_down_bypass(&mut options);
+        let stepped_down = super::permission_mode::step_down(&mut options);
         install_callbacks(
             &mut options,
             &self.request_tx,

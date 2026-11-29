@@ -10,7 +10,7 @@ mod skills;
 mod transcript;
 
 pub use claude_agent_sdk::{ClaudeAgentOptions, CLAUDE_HOST_SESSION_VARIABLES};
-pub use claude_settings::claude_settings_base_url;
+pub use claude_settings::{claude_auto_mode_limit, claude_settings_base_url, AutoModeLimit};
 pub use provider::{ClaudeProvider, ClaudeProviderConfig};
 pub use skills::{
     claude_user_message_content, discover_skills, plan_claude_skill_dispatch,

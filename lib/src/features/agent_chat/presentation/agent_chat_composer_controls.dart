@@ -160,14 +160,27 @@ class const AgentChatComposerControls({
     }
   }
 
+  /// The workspace's limit replaces the description of a mode it rules out.
+  String _runtimeModeDescription(AgentChatRuntimeMode mode) {
+    final limit = settings.instance?.runtimeModeLimit(mode);
+    return limit == null
+        ? agentChatRuntimeModeDescription(mode)
+        : agentChatRuntimeModeLimitDescription(limit);
+  }
+
+  /// A limited mode stays shown, and selected when the chat already uses it.
+  bool _runtimeModeSelectable(AgentChatRuntimeMode mode) =>
+      settings.instance?.runtimeModeLimit(mode) == null;
+
   List<PopupMenuEntry<AgentChatRuntimeMode>> _runtimeModeEntries() =>
       <PopupMenuEntry<AgentChatRuntimeMode>>[
         for (final mode in _runtimeModes)
           AleraDropdownEntry<AgentChatRuntimeMode>(
             value: mode,
             label: agentChatRuntimeModeLabel(mode),
-            description: agentChatRuntimeModeDescription(mode),
+            description: _runtimeModeDescription(mode),
             selected: mode == settings.session.runtimeMode,
+            enabled: _runtimeModeSelectable(mode),
           ),
       ];
 
@@ -226,9 +239,9 @@ class const AgentChatComposerControls({
             AleraDropdownEntry<_OverflowChoice>(
               value: _RuntimeModeChoice(mode),
               label: agentChatRuntimeModeLabel(mode),
-              description: agentChatRuntimeModeDescription(mode),
+              description: _runtimeModeDescription(mode),
               selected: mode == settings.session.runtimeMode,
-              enabled: idle,
+              enabled: idle && _runtimeModeSelectable(mode),
             ),
         if (_planSupported) ...<PopupMenuEntry<_OverflowChoice>>[
           if (_runtimeModes.length > 1) const PopupMenuDivider(),

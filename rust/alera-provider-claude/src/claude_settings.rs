@@ -51,35 +51,90 @@ pub(crate) fn bypass_availability(
     environment: &SkillEnvironment,
     setting_sources: Option<&[String]>,
 ) -> BypassAvailability {
-    availability_of(&bypass_settings_paths(environment, setting_sources))
+    let paths = bypass_settings_paths(environment, setting_sources)
+        .into_iter()
+        .map(|(path, _)| path)
+        .collect::<Vec<_>>();
+    availability_of(&paths)
+}
+
+/// Which settings turn Claude's auto mode off, the broadest first, as T3
+/// Code's `autoDisabledBy`. The wire names are the catalog's limit reasons.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum AutoModeLimit {
+    ManagedSettings,
+    UserSettings,
+    ProjectSettings,
+}
+
+impl AutoModeLimit {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::ManagedSettings => "managed-settings",
+            Self::UserSettings => "user-settings",
+            Self::ProjectSettings => "project-settings",
+        }
+    }
+}
+
+/// The broadest settings file that sets `disableAutoMode`, or `None` when
+/// auto mode is available. Only an explicit `"disable"` counts: a file that
+/// cannot be read fails closed for bypass, not for auto.
+pub(crate) fn auto_mode_limit(
+    environment: &SkillEnvironment,
+    setting_sources: Option<&[String]>,
+) -> Option<AutoModeLimit> {
+    bypass_settings_paths(environment, setting_sources)
+        .into_iter()
+        .filter(|(path, _)| availability_of(std::slice::from_ref(path)).auto_disabled)
+        .map(|(_, source)| source)
+        .min()
+}
+
+/// Whether Claude's settings turn its auto mode off for a CLI spawned with
+/// [env] in [cwd], for the catalog's runtime mode limits.
+pub fn claude_auto_mode_limit(
+    env: &BTreeMap<String, String>,
+    cwd: Option<&std::path::Path>,
+) -> Option<AutoModeLimit> {
+    let options = ClaudeAgentOptions {
+        env: env.clone(),
+        ..Default::default()
+    };
+    auto_mode_limit(&SkillEnvironment::new(&options, cwd), None)
 }
 
 fn bypass_settings_paths(
     environment: &SkillEnvironment,
     setting_sources: Option<&[String]>,
-) -> Vec<PathBuf> {
+) -> Vec<(PathBuf, AutoModeLimit)> {
     let listed =
         |source: &str| setting_sources.is_none_or(|sources| sources.iter().any(|s| s == source));
     let mut paths = Vec::new();
     let config_dir = environment.config_dir();
     if let Some(config_dir) = &config_dir {
         for path in settings_paths(config_dir, environment) {
-            let source = if path == config_dir.join("settings.json") {
-                "user"
+            let (source, limit) = if path == config_dir.join("settings.json") {
+                ("user", AutoModeLimit::UserSettings)
             } else if path.ends_with(".claude/settings.json") {
-                "project"
+                ("project", AutoModeLimit::ProjectSettings)
             } else if path.ends_with(".claude/settings.local.json") {
-                "local"
+                ("local", AutoModeLimit::ProjectSettings)
             } else {
-                "managed"
+                ("managed", AutoModeLimit::ManagedSettings)
             };
             if source == "managed" || listed(source) {
-                paths.push(path);
+                paths.push((path, limit));
             }
         }
-        paths.push(config_dir.join("remote-settings.json"));
+        paths.push((
+            config_dir.join("remote-settings.json"),
+            AutoModeLimit::ManagedSettings,
+        ));
     } else {
-        paths.extend(managed_settings_path(environment));
+        paths.extend(
+            managed_settings_path(environment).map(|path| (path, AutoModeLimit::ManagedSettings)),
+        );
     }
     if let Some(dropins) = managed_settings_path(environment).and_then(|path| {
         path.parent()
@@ -96,7 +151,11 @@ fn bypass_settings_paths(
             })
             .collect::<Vec<_>>();
         files.sort();
-        paths.extend(files);
+        paths.extend(
+            files
+                .into_iter()
+                .map(|path| (path, AutoModeLimit::ManagedSettings)),
+        );
     }
     paths
 }

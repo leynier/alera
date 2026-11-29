@@ -107,3 +107,43 @@ fn every_file_the_cli_reads_counts_unless_its_source_is_off() {
     assert!(bypass_availability(&environment, None).bypass_disabled);
     assert!(!bypass_availability(&environment, Some(&project_only)).bypass_disabled);
 }
+
+#[test]
+fn auto_mode_limit_names_the_broadest_settings_that_turn_it_off() {
+    let config = temp_dir();
+    let cwd = temp_dir();
+    let env = BTreeMap::from([(
+        "CLAUDE_CONFIG_DIR".to_owned(),
+        config.to_string_lossy().into_owned(),
+    )]);
+    let off = r#"{"disableAutoMode": "disable"}"#;
+    assert_eq!(claude_auto_mode_limit(&env, Some(&cwd)), None);
+    file(&cwd, ".claude/settings.json", off);
+    assert_eq!(
+        claude_auto_mode_limit(&env, Some(&cwd)),
+        Some(AutoModeLimit::ProjectSettings)
+    );
+    file(
+        &config,
+        "settings.json",
+        r#"{"permissions": {"disableAutoMode": "disable"}}"#,
+    );
+    assert_eq!(
+        claude_auto_mode_limit(&env, Some(&cwd)),
+        Some(AutoModeLimit::UserSettings)
+    );
+    file(&config, "remote-settings.json", off);
+    assert_eq!(
+        claude_auto_mode_limit(&env, Some(&cwd)),
+        Some(AutoModeLimit::ManagedSettings)
+    );
+    assert_eq!(AutoModeLimit::ManagedSettings.as_str(), "managed-settings");
+    // An unreadable file fails closed for bypass only.
+    let other = temp_dir();
+    let env = BTreeMap::from([(
+        "CLAUDE_CONFIG_DIR".to_owned(),
+        other.to_string_lossy().into_owned(),
+    )]);
+    file(&other, "settings.json", "{not json");
+    assert_eq!(claude_auto_mode_limit(&env, None), None);
+}

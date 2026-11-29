@@ -71,4 +71,29 @@ void main() {
     expect(models.last.reasoningEfforts, isEmpty);
     expect(models.last.defaultReasoningEffort, isNull);
   });
+
+  test('runtime mode limits name the modes a workspace rules out', () {
+    final provider = AgentChatProviderInstance.fromJson(<String, Object?>{
+      'providerInstanceId': 'claudeAgent',
+      'provider': 'claudeAgent',
+      'runtimeModes': <String>['approval-required', 'auto'],
+      'runtimeModeLimits': <Object?>[
+        <String, Object?>{'mode': 'auto', 'reason': 'project-settings'},
+        <String, Object?>{'mode': 'unknown', 'reason': 'user-settings'},
+      ],
+    });
+
+    expect(
+      provider.runtimeModeLimit(AgentChatRuntimeMode.auto),
+      'project-settings',
+    );
+    expect(
+      provider.runtimeModeLimit(AgentChatRuntimeMode.approvalRequired),
+      isNull,
+    );
+    expect(
+      agentChatRuntimeModeLimitDescription('project-settings'),
+      contains("this project's"),
+    );
+  });
 }

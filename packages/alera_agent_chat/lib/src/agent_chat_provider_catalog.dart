@@ -79,6 +79,11 @@ class const AgentChatProviderInstance({
   final AgentChatCapabilities capabilities = const AgentChatCapabilities(),
   final List<AgentChatRuntimeMode> runtimeModes =
       const <AgentChatRuntimeMode>[],
+
+  /// Offered modes that cannot run in the catalog's workspace, with the
+  /// runtime's reason, such as `user-settings`.
+  final Map<AgentChatRuntimeMode, String> runtimeModeLimits =
+      const <AgentChatRuntimeMode, String>{},
   final List<AgentChatInteractionMode> interactionModes =
       const <AgentChatInteractionMode>[],
   final List<AgentChatModelOption> models = const <AgentChatModelOption>[],
@@ -108,6 +113,7 @@ class const AgentChatProviderInstance({
       modelsSource: AgentChatModelsSource.fromJson(json['modelsSource']),
       capabilities: AgentChatCapabilities.fromJson(json['capabilities']),
       runtimeModes: AgentChatRuntimeMode.listFromJson(json['runtimeModes']),
+      runtimeModeLimits: _runtimeModeLimitsFromJson(json['runtimeModeLimits']),
       interactionModes: AgentChatInteractionMode.listFromJson(
         json['interactionModes'],
       ),
@@ -133,6 +139,10 @@ class const AgentChatProviderInstance({
       models.where((model) => model.isDefault).firstOrNull ??
       models.firstOrNull;
 
+  /// Why [mode] cannot run here, or null when it can.
+  String? runtimeModeLimit(AgentChatRuntimeMode mode) =>
+      runtimeModeLimits[mode];
+
   bool get supportsPlanMode =>
       interactionModes.contains(AgentChatInteractionMode.plan);
 }
@@ -144,4 +154,15 @@ List<AgentChatProviderInstance> agentChatProvidersFromJson(Object? value) {
     for (final provider in list)
       if (provider is Map) AgentChatProviderInstance.fromJson(provider),
   ];
+}
+
+Map<AgentChatRuntimeMode, String> _runtimeModeLimitsFromJson(Object? value) {
+  final limits = <AgentChatRuntimeMode, String>{};
+  for (final entry in agentChatJsonList(value)) {
+    final json = agentChatJsonMap(entry);
+    final mode = AgentChatRuntimeMode.tryParse(json['mode']);
+    if (mode == null) continue;
+    limits[mode] = agentChatJsonString(json['reason']) ?? 'settings';
+  }
+  return limits;
 }

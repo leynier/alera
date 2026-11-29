@@ -16,6 +16,14 @@ fn config_dir(settings: Option<&str>) -> String {
 }
 
 fn launch(settings: Option<&str>, runtime_mode: RuntimeMode) -> (Option<String>, bool) {
+    let (mode, stepped_down) = launch_step(settings, runtime_mode);
+    (mode, stepped_down.is_some())
+}
+
+fn launch_step(
+    settings: Option<&str>,
+    runtime_mode: RuntimeMode,
+) -> (Option<String>, Option<StepDown>) {
     let mut config = ClaudeProviderConfig::default();
     config
         .options
@@ -54,7 +62,7 @@ fn full_access_steps_down_when_settings_disable_bypass() {
     );
     assert_eq!(
         launch(Some(NO_BYPASS), RuntimeMode::Auto),
-        (Some("dontAsk".into()), false)
+        (Some("auto".into()), false)
     );
 }
 
@@ -64,7 +72,7 @@ fn a_reported_mode_is_adopted_and_a_refused_bypass_is_announced_once() {
         permission_mode: Some("bypassPermissions".into()),
         ..Default::default()
     };
-    let mut permission = LaunchPermission::new(&options, false, false);
+    let mut permission = LaunchPermission::new(&options, false, None);
     assert!(!permission.adopt_reported("plan", false));
     assert!(permission.adopt_reported("default", false));
     assert_eq!(permission.base_mode(), "default");
@@ -76,9 +84,63 @@ fn a_reported_mode_is_adopted_and_a_refused_bypass_is_announced_once() {
         permission_mode: Some("acceptEdits".into()),
         ..Default::default()
     };
-    let mut permission = LaunchPermission::new(&options, false, false);
+    let mut permission = LaunchPermission::new(&options, false, None);
     assert!(!permission.adopt_reported("default", false));
     assert_eq!(permission.base_mode(), "default");
     assert!(!permission.adopt_reported("dontAsk", true));
     assert_eq!(permission.base_mode(), "default");
+}
+
+const NO_AUTO: &str = r#"{"disableAutoMode": "disable"}"#;
+
+#[test]
+fn auto_is_claude_auto_mode_and_steps_down_where_settings_turn_it_off() {
+    assert_eq!(
+        launch_step(None, RuntimeMode::Auto),
+        (Some("auto".into()), None)
+    );
+    assert_eq!(
+        launch_step(Some(NO_AUTO), RuntimeMode::Auto),
+        (
+            Some("default".into()),
+            Some(StepDown::Auto(Some(AutoModeLimit::UserSettings)))
+        )
+    );
+    // Full Access still steps down to auto when only bypass is off.
+    assert_eq!(
+        launch_step(Some(NO_AUTO), RuntimeMode::FullAccess),
+        (Some("bypassPermissions".into()), None)
+    );
+}
+
+#[test]
+fn an_auto_launch_announces_its_fallback_once() {
+    let mut options = ClaudeAgentOptions {
+        permission_mode: Some("default".into()),
+        ..Default::default()
+    };
+    let stepped = Some(StepDown::Auto(Some(AutoModeLimit::ProjectSettings)));
+    let mut permission = LaunchPermission::new(&options, false, stepped);
+    assert!(permission.adopt_reported("default", false));
+    let (message, requested) = permission.notice();
+    assert_eq!(requested, "auto");
+    assert!(
+        message.contains("this project's Claude settings"),
+        "{message}"
+    );
+    assert!(permission.take_notice());
+    assert!(!permission.adopt_reported("default", false));
+
+    // The CLI can refuse auto for its own reasons, such as the model.
+    options.permission_mode = Some("auto".into());
+    let mut permission = LaunchPermission::new(&options, false, None);
+    assert!(permission.adopt_reported("default", false));
+    assert_eq!(permission.base_mode(), "default");
+    assert!(permission.notice().0.contains("did not say why"));
+    assert!(permission.take_notice());
+    assert!(!permission.take_notice());
+
+    let mut permission = LaunchPermission::new(&options, false, None);
+    assert!(!permission.adopt_reported("auto", false));
+    assert_eq!(permission.base_mode(), "auto");
 }
