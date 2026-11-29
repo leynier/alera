@@ -9,8 +9,8 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$requiredFlutterVersion = [version]'3.47.8'
-$minimumDartVersion = [version]'3.13.7'
+$requiredFlutterVersion = [version]'3.50.1'
+$minimumDartVersion = [version]'3.14.0'
 $requiredZigVersion = [version]'0.16.0'
 $requiredRustToolchain = '1.98.0'
 $requiredVulkanSdkVersion = '1.4.350.0'

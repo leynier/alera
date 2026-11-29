@@ -3,7 +3,7 @@ description: Agent chat domain shared by the Alera desktop and mobile apps.
 publish_to: none
 version: 0.1.0
 environment:
-  sdk: ^3.13.2
+  sdk: ^3.14.0
 dependencies:
   characters: ^1.4.1
 dev_dependencies:
