@@ -388,3 +388,40 @@ async fn a_childs_own_sub_agent_nests_under_the_childs_call() {
     assert_eq!(done[0].payload["taskId"], "child-1/agent-2");
     assert_eq!(done[0].payload["summary"], "Deep result");
 }
+
+#[tokio::test]
+async fn a_wake_while_a_monitor_runs_is_a_monitor_event_until_a_child_ends() {
+    let mut frames = open_v2();
+    frames.extend([
+        accepted(),
+        state(ROOT, "running", None),
+        update(
+            ROOT,
+            json!({"sessionUpdate":"tool_call","toolCallId":"monitor-1","name":"Monitor","title":"Watch the build","kind":"execute","status":"in_progress","rawInput":{"command":"tail -f build.log","timeout_ms":600000}}),
+        ),
+        agent_call("agent-1"),
+        child_state(ROOT, "child-1", "running"),
+        delegation("child-1", ROOT, "agent-1", "Review the code"),
+        state(ROOT, "idle", Some("end_turn")),
+        state(ROOT, "running", None),
+        chunk(ROOT, "line", "The build printed a warning."),
+        state(ROOT, "idle", Some("end_turn")),
+        chunk("child-1", "final", "Done."),
+        child_state(ROOT, "child-1", "idle"),
+        state(ROOT, "running", None),
+        chunk(ROOT, "wake", "The review finished."),
+        state(ROOT, "idle", Some("end_turn")),
+    ]);
+    let mut provider = started(frames).await;
+    let events = drain(&mut provider).await;
+
+    let origins: Vec<_> = kinds(&events, &EventKind::TurnStarted)
+        .iter()
+        .map(|event| event.agent_started_turn_origin())
+        .collect();
+    assert_eq!(
+        origins,
+        [Some("monitorEvent"), Some("backgroundContinuation")],
+        "a Monitor line is progress; a finished child is a continuation"
+    );
+}

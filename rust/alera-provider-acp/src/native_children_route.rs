@@ -11,9 +11,10 @@ use agent_client_protocol::{AcpIncoming, AcpProtocolGeneration};
 use alera_agent_transport::JsonTransport;
 use alera_provider_protocol::{
     EventKind, Provider, ProviderError, ProviderEvent, ProviderSession, SessionStatus,
-    SubagentCapabilities, TurnStatus, BACKGROUND_CONTINUATION_ORIGIN,
+    SubagentCapabilities, TurnStatus, BACKGROUND_CONTINUATION_ORIGIN, MONITOR_EVENT_ORIGIN,
 };
 use serde_json::{json, Value};
+use std::time::Instant;
 use uuid::Uuid;
 
 pub(crate) fn is_update_method(method: &str) -> bool {
@@ -72,6 +73,7 @@ impl<T: JsonTransport> AcpProvider<T> {
                 "subagent_update" => self.children.child_state(root, root, update),
                 "tool_call" | "tool_call_update" => {
                     self.children.observe_call(root, root, update);
+                    self.children.observe_monitor(update, Instant::now());
                     return Ok(None);
                 }
                 "state_update" => return Ok(self.root_state(update, session, frame)),
@@ -122,6 +124,12 @@ impl<T: JsonTransport> AcpProvider<T> {
             return None;
         }
         let turn_id = format!("turn:{}", Uuid::new_v4());
+        // A Monitor line wakes Claude as finished work does; it is progress.
+        let origin = if self.children.monitor_event_wake(Instant::now()) {
+            MONITOR_EVENT_ORIGIN
+        } else {
+            BACKGROUND_CONTINUATION_ORIGIN
+        };
         if let Some(active) = self.session.as_mut() {
             active.status = SessionStatus::Running;
             active.active_turn_id = Some(turn_id.clone());
@@ -133,7 +141,7 @@ impl<T: JsonTransport> AcpProvider<T> {
             EventKind::TurnStarted,
             json!({
                 "model": session.model,
-                "agentStarted": {"origin": BACKGROUND_CONTINUATION_ORIGIN},
+                "agentStarted": {"origin": origin},
             }),
             frame.clone(),
         );

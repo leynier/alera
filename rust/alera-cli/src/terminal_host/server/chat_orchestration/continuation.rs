@@ -5,7 +5,7 @@
 use alera_core::runtime::{
     ChatOrchestrationChildTurn, ChatOrchestrationTask, CHAIN_START_TURN_KEY,
 };
-use alera_provider_protocol::BACKGROUND_CONTINUATION_ORIGIN;
+use alera_provider_protocol::{BACKGROUND_CONTINUATION_ORIGIN, MONITOR_EVENT_ORIGIN};
 use serde_json::Value;
 
 /// A turn the agent started on its own to keep working toward its goal
@@ -24,13 +24,13 @@ fn message_kind(turn: &ChatOrchestrationChildTurn) -> Option<&str> {
         .and_then(Value::as_str)
 }
 
-/// Whether a turn continues the work of the turn before it: a background
-/// or goal continuation, or a wake from a native sub-agent or a delegated
-/// task.
+/// Whether a turn continues the work of the turn before it: a background,
+/// goal or Monitor continuation, or a wake from a native sub-agent or a
+/// delegated task.
 pub(super) fn is_continuation(turn: &ChatOrchestrationChildTurn) -> bool {
     matches!(
         turn.turn_origin.as_deref(),
-        Some(BACKGROUND_CONTINUATION_ORIGIN | GOAL_CONTINUATION_ORIGIN)
+        Some(BACKGROUND_CONTINUATION_ORIGIN | GOAL_CONTINUATION_ORIGIN | MONITOR_EVENT_ORIGIN)
     ) || matches!(
         message_kind(turn),
         Some(SUBAGENT_WAKE | ORCHESTRATION_WAKE | QUESTION_ANSWER)
@@ -50,7 +50,8 @@ pub(super) fn answers_question_of(turn: &ChatOrchestrationChildTurn, head: &str)
 
 /// What a turn after a settled task is, when it opens a follow-up for the
 /// parent: a continuation, a person's message, or the parent's own message
-/// that no task tracks. `None` for anything else.
+/// that no task tracks. `None` for anything else, a Monitor line included:
+/// it reports progress of work the child already does.
 pub(super) fn followup_origin(
     turn: &ChatOrchestrationChildTurn,
     parent_chat_id: &str,
@@ -58,6 +59,7 @@ pub(super) fn followup_origin(
     match turn.turn_origin.as_deref() {
         Some(BACKGROUND_CONTINUATION_ORIGIN) => return Some("a background continuation"),
         Some(GOAL_CONTINUATION_ORIGIN) => return Some("a goal continuation"),
+        Some(MONITOR_EVENT_ORIGIN) => return None,
         _ => {}
     }
     let origin = turn.message_origin.as_ref()?;
@@ -77,6 +79,30 @@ pub(super) fn followup_origin(
         }
         _ => None,
     }
+}
+
+/// Whether `text` is a control command rather than new work: `/compact`
+/// or `/goal`, alone or followed by whitespace. Compacting a child or
+/// setting its goal opens no follow-up for its parent.
+pub(super) fn is_control_command(text: &str) -> bool {
+    let Some(rest) = text.trim().strip_prefix('/') else {
+        return false;
+    };
+    let name = rest.split(char::is_whitespace).next().unwrap_or_default();
+    ["compact", "goal"]
+        .iter()
+        .any(|command| command.eq_ignore_ascii_case(name))
+}
+
+/// The text of the first user message of `turn_id` in the snapshot.
+pub(super) fn turn_prompt<'a>(snapshot: &'a Value, turn_id: &str) -> Option<&'a str> {
+    snapshot
+        .get("items")
+        .and_then(Value::as_array)?
+        .iter()
+        .find(|item| item["turnId"] == turn_id && item["type"] == "user_message")?
+        .get("text")
+        .and_then(Value::as_str)
 }
 
 /// Whether the child still works after its turn ended: background work

@@ -5,6 +5,11 @@ use serde_json::Value;
 /// background work finished (ACP native child sessions).
 pub const BACKGROUND_CONTINUATION_ORIGIN: &str = "backgroundContinuation";
 
+/// `ChatTurn.origin` of a turn the agent started on its own because a
+/// Monitor it runs printed a line: progress of work it already does, not
+/// new work, so it opens no delegated follow-up.
+pub const MONITOR_EVENT_ORIGIN: &str = "monitorEvent";
+
 /// What a live session can do with the agent's own sub-agents beyond the
 /// static provider traits.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

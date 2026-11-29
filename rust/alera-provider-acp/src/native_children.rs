@@ -8,6 +8,7 @@
 use alera_provider_protocol::{EventKind, NativeTask};
 use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::time::{Duration, Instant};
 
 /// Frames a child may send before the delegation that links it arrives.
 const MAX_PENDING_FRAMES: usize = 256;
@@ -15,6 +16,10 @@ const MAX_PENDING_FRAMES: usize = 256;
 const MAX_CHILDREN: usize = 256;
 /// The most of a child's final answer its task result carries.
 const MAX_RESULT_BYTES: usize = 64 * 1024;
+/// How long a Claude Monitor runs when its call sets no `timeout_ms`.
+const MONITOR_DEFAULT_TIMEOUT: Duration = Duration::from_secs(300);
+/// Claude Monitors tracked at once.
+const MAX_MONITORS: usize = 64;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) enum ChildStatus {
@@ -100,6 +105,11 @@ pub(crate) struct NativeChildren {
     pub(crate) accepted: bool,
     /// The root session reported work since the prompt was sent.
     pub(crate) running_seen: bool,
+    /// Claude Monitor calls of the root session, by call id, with when each
+    /// times out (`None` for a persistent one).
+    monitors: HashMap<String, Option<Instant>>,
+    /// A linked child stopped running since the last root turn ended.
+    child_ended_since_turn: bool,
 }
 
 /// A child's native item id. Root items keep their ids; a child's are
@@ -128,6 +138,41 @@ impl NativeChildren {
     pub(crate) fn reset_turn(&mut self) {
         self.accepted = false;
         self.running_seen = false;
+        self.child_ended_since_turn = false;
+    }
+
+    /// Whether a turn the agent starts on its own now most likely reports a
+    /// line of a Monitor it runs: one may still run, and no child it waited
+    /// on ended since its last turn.
+    pub(crate) fn monitor_event_wake(&mut self, now: Instant) -> bool {
+        self.monitors
+            .retain(|_, deadline| deadline.is_none_or(|deadline| deadline > now));
+        !self.monitors.is_empty() && !self.child_ended_since_turn
+    }
+
+    /// Remembers a root `Monitor` call until it times out. A failed call
+    /// started nothing.
+    pub(crate) fn observe_monitor(&mut self, update: &Value, now: Instant) {
+        let Some(id) = update.get("toolCallId").and_then(Value::as_str) else {
+            return;
+        };
+        if update.get("status").and_then(Value::as_str) == Some("failed") {
+            self.monitors.remove(id);
+            return;
+        }
+        let named = update.get("name").and_then(Value::as_str) == Some("Monitor");
+        if !named || self.monitors.contains_key(id) || self.monitors.len() >= MAX_MONITORS {
+            return;
+        }
+        let input = update.get("rawInput");
+        let persistent =
+            input.and_then(|input| input.get("persistent")) == Some(&Value::Bool(true));
+        let timeout = input
+            .and_then(|input| input.get("timeout_ms"))
+            .and_then(Value::as_u64)
+            .map_or(MONITOR_DEFAULT_TIMEOUT, Duration::from_millis);
+        let deadline = (!persistent).then(|| now + timeout);
+        self.monitors.insert(id.to_owned(), deadline);
     }
 
     /// Whether the agent delegated to any child session.
@@ -242,10 +287,14 @@ impl NativeChildren {
             child.answer_id = None;
             child.error = None;
         }
+        let ended = child.status == ChildStatus::Running
+            && status != ChildStatus::Running
+            && child.call.is_some();
         child.status = status;
         if status != ChildStatus::Running {
             child.error = text(state.pointer("/error/message")).or(child.error.take());
         }
+        self.child_ended_since_turn |= ended;
         self.report(root, session).into_iter().collect()
     }
 
