@@ -158,6 +158,7 @@ class const AgentChatFooter({
       neverSent: view.neverSent,
       switchBlockedReason: view.switchBlockedReason,
       preferences: preferences,
+      workspaceId: workspace.id,
       pendingModel: view.pendingModel,
       feedbackSupported: feedbackSupported,
     );

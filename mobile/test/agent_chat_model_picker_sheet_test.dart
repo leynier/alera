@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:alera_agent_chat/alera_agent_chat.dart';
 import 'package:alera_mobile/src/app/theme/alera_theme.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_model_picker_sheet.dart';
@@ -155,5 +157,112 @@ void main() {
       tester.getRect(_footer).bottom,
       lessThanOrEqualTo(tester.view.physicalSize.height - 34),
     );
+  });
+
+  Future<void> pumpPanel(
+    WidgetTester tester, {
+    AgentChatPreferences preferences = const AgentChatPreferences(),
+    Future<List<AgentChatProviderInstance>>? refreshed,
+  }) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAleraMobileDarkTheme(),
+        home: Scaffold(
+          body: AgentChatModelPickerPanel(
+            providers: _providers,
+            preferences: preferences,
+            current: null,
+            canSwitchProvider: true,
+            refreshed: refreshed,
+            onPicked: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+  }
+
+  testWidgets('favorites lead, carry a star, and can be the only rows', (
+    tester,
+  ) async {
+    await pumpPanel(
+      tester,
+      preferences: const AgentChatPreferences(
+        favorites: <AgentChatSelection>[
+          AgentChatSelection(providerInstanceId: 'claudeAgent', model: 'opus'),
+          AgentChatSelection(providerInstanceId: 'codex', model: 'gpt-7'),
+        ],
+      ),
+    );
+    final codexRows = find.byKey(const ValueKey<String>('picker-codex-gpt-7'));
+    expect(codexRows, findsOneWidget);
+    expect(
+      tester.getTopLeft(codexRows).dy,
+      lessThan(
+        tester
+            .getTopLeft(
+              find.byKey(const ValueKey<String>('picker-codex-gpt-1')),
+            )
+            .dy,
+      ),
+    );
+    expect(
+      find.byKey(const ValueKey<String>('picker-favorite-mark')),
+      findsWidgets,
+    );
+
+    await tester.tap(
+      find.byKey(const ValueKey<String>('picker-favorites-only')),
+    );
+    await tester.pump();
+    expect(find.text('GPT-7'), findsOneWidget);
+    expect(find.text('Opus'), findsOneWidget);
+    expect(find.text('GPT-1'), findsNothing);
+  });
+
+  testWidgets('no favorites, no filter', (tester) async {
+    await pumpPanel(tester);
+    expect(
+      find.byKey(const ValueKey<String>('picker-favorites-only')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('keeps its rows while the host refreshes, then shows new ones', (
+    tester,
+  ) async {
+    final refresh = Completer<List<AgentChatProviderInstance>>();
+    await pumpPanel(tester, refreshed: refresh.future);
+    expect(find.text('GPT-1'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+
+    refresh.complete(
+      agentChatProvidersFromJson(<String, Object?>{
+        'providers': <Object?>[
+          agentChatProviderRow(
+            'codex',
+            label: 'Codex',
+            models: <Map<String, Object?>>[
+              <String, Object?>{'id': 'gpt-new', 'label': 'GPT-New'},
+            ],
+          ),
+        ],
+      }),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('GPT-New'), findsOneWidget);
+    expect(find.text('GPT-1'), findsNothing);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+  });
+
+  testWidgets('a failed refresh keeps the list it had', (tester) async {
+    final refresh = Completer<List<AgentChatProviderInstance>>();
+    await pumpPanel(tester, refreshed: refresh.future);
+    refresh.completeError(StateError('offline'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('GPT-1'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
   });
 }

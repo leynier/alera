@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:alera/src/app/theme/alera_tokens.dart';
 import 'package:alera/src/design_system/icons/alera_icons.dart';
 import 'package:alera/src/design_system/layout/alera_sectioned_picker.dart';
@@ -33,6 +35,17 @@ class const AleraProviderModelPicker<T>({
   final IconData footerActionIcon = AleraIcons.settings,
   final VoidCallback? onFooterAction,
   final bool shrinkLabel = false,
+
+  /// A filter beside the search, such as Favorites Only: while it is on the
+  /// list shows [filteredSections] instead of [sections]. Null hides it.
+  final String? filterLabel,
+  final IconData filterIcon = AleraIcons.star,
+  final List<AleraPickerSection<T>> filteredSections = const <Never>[],
+  final String? filteredEmptyMessage,
+
+  /// Called each time the popover opens, for example to look for new rows.
+  /// The rows shown stay until the caller passes new [sections].
+  final VoidCallback? onOpened,
 }) extends StatefulWidget {
   @override
   State<AleraProviderModelPicker<T>> createState() =>
@@ -42,6 +55,8 @@ class const AleraProviderModelPicker<T>({
 class _AleraProviderModelPickerState<T>
     extends State<AleraProviderModelPicker<T>> {
   AleraPopoverController? _ownedController;
+  bool _filtered = false;
+  bool _wasOpen = false;
 
   AleraPopoverController get _controller =>
       widget.controller ?? (_ownedController ??= AleraPopoverController());
@@ -76,6 +91,12 @@ class _AleraProviderModelPickerState<T>
   /// from outside (a keyboard shortcut) or it turned disabled while open.
   void _keepClosedWhileDisabled() {
     if (!_interactive && _controller.isOpen) _controller.close();
+    final open = _controller.isOpen;
+    // After the current frame's work, so a caller may refresh providers.
+    if (open && !_wasOpen && widget.onOpened != null) {
+      scheduleMicrotask(widget.onOpened!);
+    }
+    _wasOpen = open;
   }
 
   void _select(T value, VoidCallback close) {
@@ -105,12 +126,37 @@ class _AleraProviderModelPickerState<T>
         mainAxisSize: .min,
         crossAxisAlignment: .stretch,
         children: <Widget>[
+          if (widget.filterLabel case final String filter)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AleraTokens.space8,
+                AleraTokens.space4,
+                AleraTokens.space8,
+                0,
+              ),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: FilterChip(
+                  key: const ValueKey<String>('provider-model-picker-filter'),
+                  label: Text(filter),
+                  avatar: Icon(widget.filterIcon, size: AleraTokens.iconSm),
+                  showCheckmark: false,
+                  visualDensity: VisualDensity.compact,
+                  selected: _filtered,
+                  onSelected: (on) => setState(() => _filtered = on),
+                ),
+              ),
+            ),
           Flexible(
             child: AleraSectionedPicker<T>(
-              sections: widget.sections,
+              sections: _filtered && widget.filterLabel != null
+                  ? widget.filteredSections
+                  : widget.sections,
               selectedValue: widget.selectedValue,
               searchHintText: widget.searchHintText,
-              emptyMessage: widget.emptyMessage,
+              emptyMessage: _filtered && widget.filterLabel != null
+                  ? widget.filteredEmptyMessage ?? widget.emptyMessage
+                  : widget.emptyMessage,
               maxListHeight: AleraTokens.agentChatRequestMaxHeight,
               onSelected: (value) => _select(value, close),
             ),

@@ -32,6 +32,10 @@ final class const AgentChatComposerSettings({
 
   /// The runtime runs `/feedback` (`agentChat.feedback`).
   final bool feedbackSupported = false,
+
+  /// The chat's workspace, whose catalog the model picker refreshes when it
+  /// opens; null leaves the catalog as it is.
+  final String? workspaceId,
 }) {
   /// Whether the chat has an agent; an unselected draft has none yet.
   bool get hasSelection => providerInstanceId.isNotEmpty || provider.isNotEmpty;

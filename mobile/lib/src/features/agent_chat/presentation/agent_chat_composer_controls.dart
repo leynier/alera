@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
 import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
 import 'package:alera_mobile/src/design_system/icons/alera_icons.dart';
+import 'package:alera_mobile/src/features/agent_chat/application/agent_chat_catalog_refresh.dart';
 import 'package:alera_mobile/src/features/agent_chat/application/agent_chat_providers.dart';
 import 'package:alera_mobile/src/features/agent_chat/domain/agent_chat_view_state.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_model_picker_sheet.dart';
@@ -254,6 +255,7 @@ class const AgentChatComposerControls({
       current: current,
       canSwitchProvider: view.canSwitchProvider,
       onOpenProviderSettings: onOpenProviderSettings,
+      refreshed: refreshAgentChatCatalogOnOpen(ref, hostId, workspaceId),
     );
     if (picked == null || picked == current || !context.mounted) return;
     final switching =

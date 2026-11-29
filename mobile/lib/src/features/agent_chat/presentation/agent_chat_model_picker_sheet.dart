@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:alera_agent_chat/alera_agent_chat.dart';
 import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
 import 'package:alera_mobile/src/design_system/feedback/alera_empty_state.dart';
@@ -10,8 +12,10 @@ import 'package:flutter/material.dart';
 
 /// Picks the agent and model for a chat in one list: a section per agent, a
 /// row per model, searchable by either name. An agent that cannot run shows
-/// why on its rows; Open Provider Settings fixes that from here. Returns the
-/// picked selection, or null when dismissed.
+/// why on its rows; Open Provider Settings fixes that from here. Favorite
+/// models lead their agent and Favorites Only keeps just them. [refreshed],
+/// when given, is the host's newer model list: the sheet shows [providers]
+/// until it arrives. Returns the picked selection, or null when dismissed.
 Future<AgentChatSelection?> showAgentChatModelPicker(
   BuildContext context, {
   required List<AgentChatProviderInstance> providers,
@@ -19,6 +23,7 @@ Future<AgentChatSelection?> showAgentChatModelPicker(
   required AgentChatSelection? current,
   required bool canSwitchProvider,
   VoidCallback? onOpenProviderSettings,
+  Future<List<AgentChatProviderInstance>>? refreshed,
 }) => showModalBottomSheet<AgentChatSelection>(
   context: context,
   showDragHandle: true,
@@ -39,6 +44,7 @@ Future<AgentChatSelection?> showAgentChatModelPicker(
           preferences: preferences,
           current: current,
           canSwitchProvider: canSwitchProvider,
+          refreshed: refreshed,
           onPicked: (selection) => Navigator.of(context).pop(selection),
           onOpenProviderSettings: onOpenProviderSettings == null
               ? null
@@ -60,6 +66,7 @@ class const AgentChatModelPickerPanel({
   required final bool canSwitchProvider,
   required final ValueChanged<AgentChatSelection> onPicked,
   final VoidCallback? onOpenProviderSettings,
+  final Future<List<AgentChatProviderInstance>>? refreshed,
 }) extends StatefulWidget {
   @override
   State<AgentChatModelPickerPanel> createState() =>
@@ -68,17 +75,49 @@ class const AgentChatModelPickerPanel({
 
 class _AgentChatModelPickerPanelState extends State<AgentChatModelPickerPanel> {
   String _query = '';
+  bool _favoritesOnly = false;
+  List<AgentChatProviderInstance>? _refreshedProviders;
+  bool _refreshing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final refreshed = widget.refreshed;
+    if (refreshed != null) {
+      _refreshing = true;
+      unawaited(_takeRefreshed(refreshed));
+    }
+  }
+
+  /// The newer list replaces the shown one; a failed refresh keeps it.
+  Future<void> _takeRefreshed(
+    Future<List<AgentChatProviderInstance>> refreshed,
+  ) async {
+    List<AgentChatProviderInstance>? providers;
+    try {
+      providers = await refreshed;
+    } on Object {
+      providers = null;
+    }
+    if (!mounted) return;
+    setState(() {
+      _refreshing = false;
+      if (providers != null) _refreshedProviders = providers;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final groups = agentChatPickerGroups(
-      providers: widget.providers,
+      providers: _refreshedProviders ?? widget.providers,
       preferences: widget.preferences,
       currentSelection: widget.current,
       query: _query,
       canSwitchProvider: widget.canSwitchProvider,
       switchDisabledReason: agentChatSwitchBusyReason,
+      favoritesOnly: _favoritesOnly,
     );
+    final hasFavorites = widget.preferences.favorites.isNotEmpty;
     return Column(
       mainAxisSize: .min,
       crossAxisAlignment: .stretch,
@@ -95,14 +134,54 @@ class _AgentChatModelPickerPanelState extends State<AgentChatModelPickerPanel> {
             onChanged: (query) => setState(() => _query = query),
           ),
         ),
+        if (hasFavorites)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AleraTokens.space16,
+              0,
+              AleraTokens.space16,
+              AleraTokens.space8,
+            ),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FilterChip(
+                key: const ValueKey<String>('picker-favorites-only'),
+                avatar: const Icon(
+                  AleraIcons.favorite,
+                  size: AleraTokens.space16,
+                ),
+                showCheckmark: false,
+                label: const Text(agentChatFavoritesOnlyLabel),
+                selected: _favoritesOnly,
+                onSelected: (on) => setState(() => _favoritesOnly = on),
+              ),
+            ),
+          ),
+        // The list on screen stays while the host looks for new models.
+        SizedBox(
+          height: 2,
+          child: _refreshing
+              ? const LinearProgressIndicator(minHeight: 2)
+              : null,
+        ),
         Flexible(
           child: groups.isEmpty
               ? AleraEmptyState(
-                  icon: _query.isEmpty ? AleraIcons.agent : AleraIcons.search,
-                  title: _query.isEmpty ? agentChatNoAgentLabel : null,
-                  message: _query.isEmpty
-                      ? 'Enable or install an agent on the host to chat.'
-                      : 'No agent or model matches "$_query".',
+                  icon: _favoritesOnly
+                      ? AleraIcons.favorite
+                      : _query.isEmpty
+                      ? AleraIcons.agent
+                      : AleraIcons.search,
+                  title: _favoritesOnly
+                      ? agentChatNoFavoritesLabel
+                      : _query.isEmpty
+                      ? agentChatNoAgentLabel
+                      : null,
+                  message: _query.isNotEmpty
+                      ? 'No agent or model matches "$_query".'
+                      : _favoritesOnly
+                      ? 'None of your favorite models is available here.'
+                      : 'Enable or install an agent on the host to chat.',
                 )
               : ListView(
                   shrinkWrap: true,
@@ -189,6 +268,13 @@ class _AgentChatModelPickerPanelState extends State<AgentChatModelPickerPanel> {
                 : Text(row.disabledReason!, overflow: .ellipsis),
             trailing: row.selected
                 ? const Icon(AleraIcons.check, size: AleraTokens.space16)
+                : row.favorite
+                ? const Icon(
+                    AleraIcons.favorite,
+                    key: ValueKey<String>('picker-favorite-mark'),
+                    size: AleraTokens.space16,
+                    color: AleraTokens.warning,
+                  )
                 : null,
             onTap: row.selected ? null : () => widget.onPicked(row.selection),
           ),

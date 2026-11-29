@@ -7,10 +7,12 @@ import 'package:alera/src/design_system/icons/alera_icons.dart';
 import 'package:alera/src/design_system/layout/alera_confirm_dialog.dart';
 import 'package:alera/src/design_system/layout/alera_sectioned_picker.dart';
 import 'package:alera/src/design_system/surfaces/alera_popover.dart';
+import 'package:alera/src/features/agent_chat/application/agent_chat_catalog_refresh.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_composer_settings.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_provider_icon.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Called with the agent and model picked and the label the chip shows for
 /// it until the runtime reports the change.
@@ -45,15 +47,18 @@ String? agentChatModelSubtitle(AgentChatModelOption model) {
 
 /// The rows of the agent and model picker: one section per agent, one row
 /// per model, as the shared package groups them for desktop and phone.
+/// The person's favorites lead each section; [favoritesOnly] keeps only them.
 List<AleraPickerSection<AgentChatSelection>> agentChatPickerSections(
-  AgentChatComposerSettings settings,
-) => <AleraPickerSection<AgentChatSelection>>[
+  AgentChatComposerSettings settings, {
+  bool favoritesOnly = false,
+}) => <AleraPickerSection<AgentChatSelection>>[
   for (final group in agentChatPickerGroups(
     providers: settings.providers,
     preferences: settings.preferences,
     currentSelection: settings.currentSelection,
     canSwitchProvider: settings.canSwitchProvider,
     switchDisabledReason: settings.switchBlockedReason,
+    favoritesOnly: favoritesOnly,
   ))
     AleraPickerSection<AgentChatSelection>(
       title: group.instance.label,
@@ -63,10 +68,16 @@ List<AleraPickerSection<AgentChatSelection>> agentChatPickerSections(
             value: row.selection,
             title: row.model.label,
             subtitle: agentChatModelSubtitle(row.model),
-            leading: AgentChatProviderIcon(
-              provider: group.instance.provider,
-              size: AleraTokens.iconMd,
-            ),
+            leading: row.favorite
+                ? const Icon(
+                    AleraIcons.star,
+                    size: AleraTokens.iconMd,
+                    color: AleraTokens.warning,
+                  )
+                : AgentChatProviderIcon(
+                    provider: group.instance.provider,
+                    size: AleraTokens.iconMd,
+                  ),
             disabledReason: row.enabled
                 ? null
                 : row.disabledReason ?? agentChatSwitchBusyReason,
@@ -118,6 +129,17 @@ class const AgentChatComposerModelPicker({
       sections: catalog == AgentChatCatalogState.ready
           ? agentChatPickerSections(settings)
           : const <AleraPickerSection<AgentChatSelection>>[],
+      filterLabel: settings.preferences.favorites.isEmpty
+          ? null
+          : agentChatFavoritesOnlyLabel,
+      filteredSections: catalog == AgentChatCatalogState.ready
+          ? agentChatPickerSections(settings, favoritesOnly: true)
+          : const <AleraPickerSection<AgentChatSelection>>[],
+      filteredEmptyMessage: agentChatNoFavoritesLabel,
+      onOpened: switch (settings.workspaceId) {
+        final workspaceId? => () => _refreshCatalog(context, workspaceId),
+        null => null,
+      },
       selectedValue: settings.currentSelection,
       controller: controller,
       enabled:
@@ -172,6 +194,16 @@ class const AgentChatComposerModelPicker({
         if (compact) Flexible(child: picker) else picker,
         trailing,
       ],
+    );
+  }
+
+  void _refreshCatalog(BuildContext context, String workspaceId) {
+    if (!context.mounted) return;
+    unawaited(
+      refreshAgentChatCatalogOnOpen(
+        ProviderScope.containerOf(context, listen: false),
+        workspaceId,
+      ),
     );
   }
 

@@ -10,6 +10,9 @@ class const AgentChatPickerRow({
   final bool selected = false,
   final bool enabled = true,
   final String? disabledReason,
+
+  /// Whether the person starred this model in their favorites.
+  final bool favorite = false,
 });
 
 class const AgentChatPickerGroup({
@@ -17,8 +20,16 @@ class const AgentChatPickerGroup({
   required final List<AgentChatPickerRow> rows,
 });
 
+/// The label of the picker filter that keeps only favorite models.
+const String agentChatFavoritesOnlyLabel = 'Favorites Only';
+
+/// What the picker says when the favorites filter leaves nothing.
+const String agentChatNoFavoritesLabel = 'No favorite models';
+
 /// The same grouped picker for desktop and phone. Search matches every word,
 /// and hidden current models stay reachable even after catalog refreshes.
+/// The person's favorite models lead their agent's section, and
+/// [favoritesOnly] keeps only them, a filter of its own beside the search.
 List<AgentChatPickerGroup> agentChatPickerGroups({
   required List<AgentChatProviderInstance> providers,
   AgentChatPreferences preferences = const AgentChatPreferences(),
@@ -26,7 +37,12 @@ List<AgentChatPickerGroup> agentChatPickerGroups({
   String query = '',
   bool canSwitchProvider = true,
   String? switchDisabledReason,
+  bool favoritesOnly = false,
 }) {
+  final favorites = <(String, String?)>{
+    for (final favorite in preferences.favorites)
+      (favorite.providerInstanceId, favorite.model),
+  };
   final terms = query
       .toLowerCase()
       .trim()
@@ -66,7 +82,11 @@ List<AgentChatPickerGroup> agentChatPickerGroups({
     final originalOrder = <AgentChatModelOption, int>{
       for (var i = 0; i < options.length; i++) options[i]: i,
     };
+    bool isFavorite(AgentChatModelOption model) =>
+        favorites.contains((instance.id, model.id));
     options.sort((left, right) {
+      final leftFavorite = isFavorite(left);
+      if (leftFavorite != isFavorite(right)) return leftFavorite ? -1 : 1;
       final leftRank = ranks[left.id] ?? ranks.length + originalOrder[left]!;
       final rightRank = ranks[right.id] ?? ranks.length + originalOrder[right]!;
       return leftRank.compareTo(rightRank);
@@ -77,6 +97,8 @@ List<AgentChatPickerGroup> agentChatPickerGroups({
       if (!seen.add(model.id)) continue;
       final selected = isCurrentProvider && currentSelection?.model == model.id;
       if (hidden.contains(model.id) && !selected) continue;
+      final favorite = isFavorite(model);
+      if (favoritesOnly && !favorite) continue;
       final searchable =
           '${instance.label} ${instance.provider} ${instance.id} ${model.label} ${model.id ?? ''}'
               .toLowerCase();
@@ -99,6 +121,7 @@ List<AgentChatPickerGroup> agentChatPickerGroups({
               : !canSwitch
               ? switchDisabledReason ?? agentChatSwitchBusyReason
               : null,
+          favorite: favorite,
         ),
       );
     }
