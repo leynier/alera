@@ -139,3 +139,35 @@ async fn an_unclassified_or_completed_turn_records_no_failure_class() {
         None
     );
 }
+
+#[tokio::test]
+async fn a_raw_413_failure_reads_as_too_large() {
+    let (_root, mut session) = session_fixture().await;
+    start_turn(&mut session, "turn-1");
+    let failed = event(
+        &session,
+        EventKind::TurnCompleted,
+        json!({ "state": "failed", "errorMessage": "API Error: 413 <html>nginx</html>" }),
+    );
+    session.apply_provider_event(failed).await;
+    let turn = session.header.turn_mut("turn-1").unwrap().clone();
+    assert_eq!(
+        turn.error_message.as_deref(),
+        Some(alera_provider_protocol::REQUEST_TOO_LARGE_MESSAGE)
+    );
+}
+
+#[tokio::test]
+async fn compact_needs_a_provider_with_compaction() {
+    let (_root, mut session) = session_fixture().await;
+    assert!(session.supports_compact_command("/compact"));
+    session.header.provider = "cursor".into();
+    assert!(!session.supports_compact_command(" /COMPACT "));
+    assert!(session.supports_compact_command("/compact now please"));
+    assert!(session.supports_compact_command("hello"));
+    session.header.session.commands =
+        alera_provider_protocol::ProviderSlashCommand::from_native("compact", None, None)
+            .into_iter()
+            .collect();
+    assert!(session.supports_compact_command("/compact"));
+}

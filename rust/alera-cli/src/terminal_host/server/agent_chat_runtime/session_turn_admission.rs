@@ -82,6 +82,23 @@ impl ChatSession {
         })
     }
 
+    /// False for a bare `/compact` to a provider without native compaction:
+    /// one Alera knows compacts, or one whose session lists the command.
+    pub(super) fn supports_compact_command(&self, text: &str) -> bool {
+        if !text.trim().eq_ignore_ascii_case("/compact") {
+            return true;
+        }
+        matches!(
+            self.header.provider.as_str(),
+            "codex" | "claudeAgent" | "opencode" | "pi"
+        ) || self
+            .header
+            .session
+            .commands
+            .iter()
+            .any(|command| command.name.eq_ignore_ascii_case("compact"))
+    }
+
     pub(super) async fn derive_first_send_title(&mut self, text: &str) {
         if !self.never_sent() || self.header.title_source != "default" {
             return;

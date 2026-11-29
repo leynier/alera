@@ -96,6 +96,11 @@ impl ChatSession {
                 self.header.provider
             )));
         }
+        if input.attachments.is_empty() && !self.supports_compact_command(&input.text) {
+            return Err(unsupported(
+                alera_provider_protocol::COMPACTION_UNSUPPORTED_MESSAGE,
+            ));
+        }
         let per_turn_model = self.apply_turn_configuration(&input).await?;
         self.derive_first_send_title(&input.text).await;
         let resume =
@@ -310,6 +315,14 @@ impl ChatSession {
             status = "failed".into();
             error_message = Some(super::session_retry_watch::RETRY_STALLED_MESSAGE.into());
             reason = Some(super::session_retry_watch::RETRY_STALLED_REASON.into());
+        }
+        if status == "failed" {
+            if let Some(curated) = error_message
+                .as_deref()
+                .and_then(alera_provider_protocol::curated_failure_message)
+            {
+                error_message = Some(curated);
+            }
         }
         let status = status.as_str();
         let notice = self.clear_stop().filter(|_| status == "interrupted");
