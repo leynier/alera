@@ -213,7 +213,8 @@ List<AgentChatFileChange> _changedFiles(List<AgentChatItem> items) {
 String agentChatChangedFilesLabel(int count) => 'Changed Files ($count)';
 
 /// The label of a turn's "Worked for" header. [now] drives the live
-/// "Working for" counter of a running turn.
+/// "Working for" counter of a running turn. A running turn reads its
+/// startup label instead until it shows any output.
 String agentChatTurnHeaderLabel(
   AgentChatTurnSection section, {
   required DateTime now,
@@ -224,6 +225,11 @@ String agentChatTurnHeaderLabel(
       : ' after ${agentChatDurationLabel(duration)}';
   final startedAt = section.startedAt;
   return switch (section.outcome) {
+    AgentChatTurnOutcome.running
+        when section.startupLabel != null &&
+            section.activity.isEmpty &&
+            section.answers.isEmpty =>
+      section.startupLabel!,
     AgentChatTurnOutcome.running when startedAt == null => 'Working',
     AgentChatTurnOutcome.running =>
       'Working for ${agentChatDurationLabel(_elapsed(startedAt!, now))}',

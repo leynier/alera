@@ -100,6 +100,10 @@ class const AgentChatSession({
 
   /// The Stop the running turn received, until that turn ends.
   final AgentChatStop? stop,
+
+  /// The step the provider reports while a session or turn starts, such as
+  /// `mcp`; absent from runtimes that do not report one.
+  final String? startupPhase,
 }) {
   factory fromJson(Object? value) {
     final json = agentChatJsonMap(value);
@@ -122,6 +126,7 @@ class const AgentChatSession({
       commands: agentChatProviderCommandsFromJson(json['commands']),
       goal: AgentChatGoal.tryParse(json['goal']),
       stop: AgentChatStop.tryParse(json['stop']),
+      startupPhase: agentChatJsonString(json['startupPhase']),
     );
   }
 
@@ -143,6 +148,9 @@ class const AgentChatTurn({
   final AgentChatFailureClass failureClass = AgentChatFailureClass.unknown,
   final String? reason,
   final String? model,
+
+  /// The reasoning effort the turn ran with, when the runtime recorded one.
+  final String? reasoningEffort,
   final String? provider,
   final String? providerInstanceId,
   final int generation = 0,
@@ -168,6 +176,7 @@ class const AgentChatTurn({
       failureClass: AgentChatFailureClass.fromJson(json['failureClass']),
       reason: agentChatJsonString(json['reason']),
       model: agentChatJsonString(json['model']),
+      reasoningEffort: agentChatJsonString(json['reasoningEffort']),
       provider: agentChatJsonString(json['provider']),
       providerInstanceId: agentChatJsonString(json['providerInstanceId']),
       generation: agentChatJsonInt(json['generation']) ?? 0,

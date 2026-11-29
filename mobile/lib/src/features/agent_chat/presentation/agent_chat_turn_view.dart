@@ -9,6 +9,7 @@ import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_ite
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_live_work_row.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_markdown.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_message_view.dart';
+import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_model_switch_divider.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_shimmer.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_subagent_view.dart';
 import 'package:material_ui/material_ui.dart';
@@ -54,7 +55,10 @@ class _AgentChatTurnViewState extends State<AgentChatTurnView> {
     return Column(
       crossAxisAlignment: .stretch,
       children: <Widget>[
-        if (handoff != null) AgentChatHandoffDivider(handoff: handoff),
+        if (handoff != null)
+          AgentChatHandoffDivider(handoff: handoff)
+        else if (section.modelSwitch case final change?)
+          AgentChatModelSwitchDivider(change: change),
         if (section.goalContinuation) const AgentChatGoalContinuationMarker(),
         if (section.backgroundContinuation)
           const AgentChatGoalContinuationMarker(background: true),

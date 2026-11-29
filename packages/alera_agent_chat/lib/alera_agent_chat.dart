@@ -29,6 +29,7 @@ export 'src/agent_chat_native_history_inputs.dart';
 export 'src/agent_chat_native_history_repository.dart';
 export 'src/agent_chat_native_operation.dart';
 export 'src/agent_chat_model_picker.dart';
+export 'src/agent_chat_model_switch.dart';
 export 'src/agent_chat_preferences.dart';
 export 'src/agent_chat_preview.dart';
 export 'src/agent_chat_preview_text.dart';

@@ -4,6 +4,7 @@ import 'package:alera_agent_chat/src/agent_chat_handoff.dart';
 import 'package:alera_agent_chat/src/agent_chat_item.dart';
 import 'package:alera_agent_chat/src/agent_chat_json.dart';
 import 'package:alera_agent_chat/src/agent_chat_lifecycle_inputs.dart';
+import 'package:alera_agent_chat/src/agent_chat_model_switch.dart';
 import 'package:alera_agent_chat/src/agent_chat_modes.dart';
 import 'package:alera_agent_chat/src/agent_chat_native_history_inputs.dart';
 import 'package:alera_agent_chat/src/agent_chat_native_operation.dart';
@@ -76,6 +77,8 @@ final class AgentChatTurnSection {
     required this.startedAt,
     required this.workedFor,
     required this.sourceItems,
+    this.modelSwitch,
+    this.startupLabel,
   }) : activity = List<AgentChatActivityRow>.unmodifiable(
          <AgentChatActivityRow>[
            for (final segment in segments) ...segment.activity,
@@ -90,6 +93,8 @@ final class AgentChatTurnSection {
     List<AgentChatItem> items, {
     required AgentChatTurn? turn,
     required bool working,
+    AgentChatModelSwitch? modelSwitch,
+    String? startupLabel,
   }) {
     final prompts = <AgentChatItem>[];
     final slices = <_SegmentSlice>[_SegmentSlice()];
@@ -162,6 +167,8 @@ final class AgentChatTurnSection {
               ? null
               : _span(items.first.createdAt, items.last.updatedAt)),
       sourceItems: List<AgentChatItem>.unmodifiable(items),
+      modelSwitch: modelSwitch,
+      startupLabel: working ? startupLabel : null,
     );
   }
 
@@ -171,10 +178,14 @@ final class AgentChatTurnSection {
     List<AgentChatItem> items, {
     required AgentChatTurn? turn,
     required bool working,
+    AgentChatModelSwitch? modelSwitch,
+    String? startupLabel,
   }) {
     if (previous != null &&
         previous.working == working &&
         identical(previous.turn, turn) &&
+        previous.modelSwitch == modelSwitch &&
+        previous.startupLabel == (working ? startupLabel : null) &&
         _sameItems(previous.sourceItems, items)) {
       return previous;
     }
@@ -183,6 +194,8 @@ final class AgentChatTurnSection {
       items,
       turn: turn,
       working: working,
+      modelSwitch: modelSwitch,
+      startupLabel: startupLabel,
     );
   }
 
@@ -193,6 +206,14 @@ final class AgentChatTurnSection {
   /// The context handoff the turn carried to a fresh provider session; both
   /// apps draw it as a divider above the turn.
   final AgentChatItem? handoff;
+
+  /// The model or effort change since the turn before, on the same provider;
+  /// both apps draw it as a divider above the turn, like a handoff.
+  final AgentChatModelSwitch? modelSwitch;
+
+  /// What a running turn reads while its provider starts (see
+  /// [agentChatStartupLabel]); the header shows it until the first output.
+  final String? startupLabel;
   final List<AgentChatItem> prompts;
 
   /// A turn the provider started toward its goal, with no prompt to show;
@@ -374,6 +395,8 @@ final class AgentChatTimelineProjection {
       }
     }
     final activeTurnId = thread.session.activeTurnId;
+    final startupLabel = agentChatStartupLabel(thread.session);
+    AgentChatTurn? previousTurn;
     final sections = <String, AgentChatTurnSection>{};
     final entries = <AgentChatTimelineEntry>[];
     for (final element in order) {
@@ -391,7 +414,10 @@ final class AgentChatTimelineProjection {
         working:
             turnId == activeTurnId ||
             turn?.status == AgentChatTurnStatus.running,
+        modelSwitch: AgentChatModelSwitch.between(previousTurn, turn),
+        startupLabel: startupLabel,
       );
+      previousTurn = turn ?? previousTurn;
       sections[turnId] = section;
       entries.add(AgentChatTurnEntry(section));
     }

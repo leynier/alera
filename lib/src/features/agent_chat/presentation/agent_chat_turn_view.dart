@@ -5,6 +5,7 @@ import 'package:alera/src/features/agent_chat/presentation/agent_chat_find.dart'
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_goal_continuation_marker.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_handoff_divider.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_message_views.dart';
+import 'package:alera/src/features/agent_chat/presentation/agent_chat_model_switch_divider.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_plan_views.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_timeline_context.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_turn_history.dart';
@@ -57,6 +58,13 @@ class _AgentChatTurnViewState extends State<AgentChatTurnView> {
             AgentChatHandoffDivider(
               key: ValueKey<String>('agent-chat-handoff-${section.turnId}'),
               handoff: handoff,
+            )
+          else if (section.modelSwitch case final change?)
+            AgentChatModelSwitchDivider(
+              key: ValueKey<String>(
+                'agent-chat-model-switch-${section.turnId}',
+              ),
+              change: change,
             ),
           if (section.goalContinuation)
             AgentChatGoalContinuationMarker(
