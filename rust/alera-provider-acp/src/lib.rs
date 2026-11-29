@@ -3,6 +3,7 @@
 mod antigravity_background;
 mod antigravity_policy;
 mod antigravity_questions;
+mod antigravity_subagents;
 mod antigravity_tools;
 mod attachments;
 mod config;

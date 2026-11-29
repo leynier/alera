@@ -173,7 +173,9 @@ impl<T: JsonTransport> AcpProvider<T> {
             }
             _ => {}
         }
-        let mut follow = Vec::new();
+        let mut follow: Vec<ProviderEvent> = crate::antigravity_subagents::subagent_task(event)
+            .into_iter()
+            .collect();
         if let Some(turn_id) = wake_done {
             follow.push(self.wake_completed(&turn_id));
         }
