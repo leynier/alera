@@ -11,7 +11,11 @@ impl ClaudeProvider {
         input: TurnInput,
     ) -> Result<TurnStartResult, ProviderError> {
         input.validate()?;
-        if input.options.keys().any(|key| key != "appUserItemId") {
+        if input
+            .options
+            .keys()
+            .any(|key| !matches!(key.as_str(), "appUserItemId" | "reasoningEffort"))
+        {
             return Err(ProviderError::Unsupported(
                 "Claude Code turn options are not supported by this adapter".into(),
             ));
@@ -29,6 +33,10 @@ impl ClaudeProvider {
                     })
             })
             .transpose()?;
+        let effort = alera_provider_protocol::reasoning_effort(&input.options)?.map(str::to_owned);
+        if let Some(effort) = &effort {
+            reasoning_effort::validate(effort)?;
+        }
         let session = self
             .session
             .clone()
@@ -80,6 +88,7 @@ impl ClaudeProvider {
         // Claude echoes the blocks it received, so correlation uses their text.
         let submitted_prompt =
             user_messages::prompt_text(&content).unwrap_or_else(|| prepared.text.clone());
+        self.apply_turn_effort(effort).await?;
         self.apply_interaction_mode(input.interaction_mode).await?;
         let next_turn = self.next_turn + 1;
         let turn_id = format!("turn:claude:{next_turn}");
@@ -156,6 +165,24 @@ impl ClaudeProvider {
 
     /// Claude's plan mode is a session permission mode, so a turn that changes
     /// Alera's interaction mode switches it before the prompt is sent.
+    /// A turn's effort goes to the running session through
+    /// `apply_flag_settings`, as T3 Code applies a live selection, so changing
+    /// it needs no restart. A turn without one keeps the session's effort.
+    async fn apply_turn_effort(&mut self, effort: Option<String>) -> Result<(), ProviderError> {
+        let Some(effort) = effort.filter(|effort| self.session_effort.as_ref() != Some(effort))
+        else {
+            return Ok(());
+        };
+        self.client
+            .as_ref()
+            .ok_or_else(|| ProviderError::InvalidState("session client is unavailable".into()))?
+            .apply_flag_settings(serde_json::json!({ "effortLevel": effort }))
+            .await
+            .map_err(sdk_error)?;
+        self.session_effort = Some(effort);
+        Ok(())
+    }
+
     async fn apply_interaction_mode(&mut self, mode: InteractionMode) -> Result<(), ProviderError> {
         let plan = mode == InteractionMode::Plan;
         if plan == self.plan_interaction.load(Ordering::SeqCst) {

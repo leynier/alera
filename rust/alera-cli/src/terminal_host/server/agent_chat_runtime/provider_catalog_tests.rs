@@ -326,3 +326,46 @@ async fn configured_missing_acp_binary_reports_safe_installation_failure() {
         .to_string()
         .contains(&executable.to_string_lossy().to_string()));
 }
+
+struct ClaudeModels;
+
+#[async_trait]
+impl ProviderFactory for ClaudeModels {
+    async fn spawn(&self, _: &ProviderLaunch) -> Result<BoxedProvider, ProviderError> {
+        panic!("catalog must not spawn providers");
+    }
+    async fn availability(
+        &self,
+        _: &str,
+        _: Option<&ProviderInstanceConfig>,
+    ) -> Result<(), String> {
+        Ok(())
+    }
+    async fn discover_model_metadata(
+        &self,
+        _: &str,
+        _: Option<&ProviderInstanceConfig>,
+        _: Option<PathBuf>,
+    ) -> Option<Result<Vec<Value>, String>> {
+        Some(Ok(vec![
+            json!({"id":"claude-fable-5-2","label":"Fable 5.2","reasoningEfforts":["low","high","max"]}),
+            json!({"id":"claude-haiku-5-5","label":"Haiku 5.5"}),
+        ]))
+    }
+}
+
+#[tokio::test]
+async fn claude_models_keep_their_own_effort_levels_next_to_the_provider_default() {
+    let (models, source, _) = models(&ClaudeModels, "claudeAgent", None, None, true).await;
+    assert_eq!(source, "discovered");
+    assert_eq!(models[0]["reasoningEfforts"], json!(["low", "high", "max"]));
+    assert!(models[1].get("reasoningEfforts").is_none());
+    assert_eq!(models[2]["id"], Value::Null);
+    assert!(models[2].get("reasoningEfforts").is_none());
+    let (models, _, _) = models_for_other_provider().await;
+    assert!(models[0].get("reasoningEfforts").is_none());
+}
+
+async fn models_for_other_provider() -> (Vec<Value>, &'static str, Option<String>) {
+    models(&ClaudeModels, "grok", None, None, true).await
+}

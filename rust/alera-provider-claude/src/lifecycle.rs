@@ -131,10 +131,7 @@ impl ClaudeProvider {
         }
         let mut options = self.config.options.clone();
         if let Some(effort) = alera_provider_protocol::reasoning_effort(&input.options)? {
-            reasoning_effort::validate(
-                effort,
-                input.model.as_deref().or(options.model.as_deref()),
-            )?;
+            reasoning_effort::validate(effort)?;
             options.effort = Some(effort.into());
         }
         if let Some(value) = input.options.get("enableFileCheckpointing") {

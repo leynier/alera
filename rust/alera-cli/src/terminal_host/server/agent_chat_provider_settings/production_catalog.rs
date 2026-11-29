@@ -188,9 +188,9 @@ pub(super) async fn models(
             .await
         }
     };
-    if matches!(provider, "codex" | "cursor") {
+    if matches!(provider, "codex" | "cursor" | "claudeAgent") {
         if let Some(Ok(models)) = &result {
-            cache_effort_models(cache_key, models.clone()).await;
+            cache_effort_models(provider, cache_key, models.clone()).await;
         } else {
             effort_cache().lock().await.remove(&cache_key);
         }
@@ -205,7 +205,7 @@ pub(super) async fn validate_effort(
     model: Option<&str>,
     effort: &str,
 ) -> Result<(), String> {
-    if !matches!(provider, "codex" | "cursor" | "antigravity") {
+    if !matches!(provider, "codex" | "cursor" | "antigravity" | "claudeAgent") {
         return Err("This agent does not support reasoning effort.".into());
     }
     let cached = if provider == "antigravity" {
@@ -325,7 +325,24 @@ pub(super) async fn resolve_instance(
     Ok(Some(resolved))
 }
 
-type EffortCache = std::collections::HashMap<String, (std::time::Instant, Vec<serde_json::Value>)>;
+type EffortCache = std::collections::HashMap<
+    String,
+    (
+        std::time::Instant,
+        Vec<serde_json::Value>,
+        std::time::Duration,
+    ),
+>;
+/// How long a provider's model list answers effort checks. Claude Code lists
+/// its models only from a CLI start, which takes seconds, so its list is kept
+/// longer; each catalog refresh replaces it.
+fn effort_cache_ttl(provider: &str) -> std::time::Duration {
+    std::time::Duration::from_secs(if provider == "claudeAgent" {
+        30 * 60
+    } else {
+        120
+    })
+}
 fn effort_cache() -> &'static tokio::sync::Mutex<EffortCache> {
     static CACHE: std::sync::OnceLock<tokio::sync::Mutex<EffortCache>> = std::sync::OnceLock::new();
     CACHE.get_or_init(Default::default)
@@ -335,13 +352,20 @@ fn effort_cache_key(provider: &str, instance: Option<&ProviderInstanceConfig>) -
         &serde_json::json!({"provider":provider,"instance":instance,"scope":instance.and_then(|instance| instance.credential_scope.as_ref()),"secretRefs":instance.map(|instance| &instance.secret_refs)}),
     )
 }
-async fn cache_effort_models(cache_key: String, models: Vec<serde_json::Value>) {
+async fn cache_effort_models(provider: &str, cache_key: String, models: Vec<serde_json::Value>) {
     let mut cache = effort_cache().lock().await;
-    cache.retain(|_, (time, _)| time.elapsed() < std::time::Duration::from_secs(120));
+    cache.retain(|_, (time, _, ttl)| time.elapsed() < *ttl);
     if cache.len() >= 500 {
         cache.clear();
     }
-    cache.insert(cache_key, (std::time::Instant::now(), models));
+    cache.insert(
+        cache_key,
+        (
+            std::time::Instant::now(),
+            models,
+            effort_cache_ttl(provider),
+        ),
+    );
 }
 pub(super) async fn cached_effort_models(
     provider: &str,
@@ -351,8 +375,8 @@ pub(super) async fn cached_effort_models(
         .lock()
         .await
         .get(&effort_cache_key(provider, instance))
-        .filter(|(time, _)| time.elapsed() < std::time::Duration::from_secs(120))
-        .map(|(_, models)| models.clone())
+        .filter(|(time, _, ttl)| time.elapsed() < *ttl)
+        .map(|(_, models, _)| models.clone())
 }
 
 pub(super) async fn cached_auth_evidence(
@@ -363,7 +387,7 @@ pub(super) async fn cached_auth_evidence(
         return None;
     }
     let cache = effort_cache().lock().await;
-    let (checked, _) = cache.get(&effort_cache_key(provider, instance))?;
+    let (checked, _, _) = cache.get(&effort_cache_key(provider, instance))?;
     let age = checked.elapsed();
     if age >= std::time::Duration::from_secs(120) {
         return None;
@@ -373,118 +397,5 @@ pub(super) async fn cached_auth_evidence(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    #[tokio::test]
-    async fn effort_validation_uses_exact_provider_instance_and_model_metadata() {
-        let instance = ProviderInstanceConfig {
-            provider_instance_id: uuid::Uuid::new_v4().to_string(),
-            provider: "codex".into(),
-            ..Default::default()
-        };
-        cache_effort_models(
-            effort_cache_key("codex", Some(&instance)),
-            vec![json!({"id":"exact-model","reasoningEfforts":["medium","high"]})],
-        )
-        .await;
-        assert!(
-            validate_effort("codex", Some(&instance), None, Some("exact-model"), "high")
-                .await
-                .is_ok()
-        );
-        assert!(
-            validate_effort("codex", Some(&instance), None, Some("exact-model"), "xhigh")
-                .await
-                .is_err()
-        );
-        assert!(
-            validate_effort("codex", Some(&instance), None, Some("custom-model"), "high")
-                .await
-                .is_err()
-        );
-        assert!(
-            validate_effort("codex", Some(&instance), None, None, "high")
-                .await
-                .is_err()
-        );
-        assert!(
-            validate_effort("pi", Some(&instance), None, Some("exact-model"), "high")
-                .await
-                .is_err()
-        );
-        assert!(cached_effort_models("cursor", Some(&instance))
-            .await
-            .is_none());
-        assert!(cached_auth_evidence("codex", Some(&instance))
-            .await
-            .is_none());
-    }
-
-    #[tokio::test]
-    async fn antigravity_effort_validation_uses_the_probed_models() {
-        let instance = ProviderInstanceConfig {
-            provider_instance_id: uuid::Uuid::new_v4().to_string(),
-            provider: "antigravity".into(),
-            ..Default::default()
-        };
-        let probed = antigravity_models::probe_once(
-            effort_cache_key("antigravity", Some(&instance)),
-            std::time::Duration::from_secs(5),
-            || async {
-                Ok(vec![
-                    json!({"id":"gemini","providerDefault":true,"reasoningEfforts":["low","high"]}),
-                    json!({"id":"claude","providerDefault":false}),
-                ])
-            },
-        )
-        .await;
-        antigravity_models::wait(probed).await.unwrap();
-        let validate = |model: Option<&'static str>, effort: &'static str| {
-            let instance = instance.clone();
-            async move { validate_effort("antigravity", Some(&instance), None, model, effort).await }
-        };
-        assert!(validate(Some("gemini"), "high").await.is_ok());
-        assert!(validate(None, "low").await.is_ok());
-        assert!(validate(Some("gemini"), "max").await.is_err());
-        assert!(validate(Some("claude"), "low").await.is_err());
-    }
-
-    #[tokio::test]
-    async fn cursor_auth_proof_preserves_check_time_and_expires_with_metadata() {
-        let instance = ProviderInstanceConfig {
-            provider_instance_id: uuid::Uuid::new_v4().to_string(),
-            provider: "cursor".into(),
-            ..Default::default()
-        };
-        let key = effort_cache_key("cursor", Some(&instance));
-        cache_effort_models(
-            key.clone(),
-            vec![json!({"id":"exact-cursor-model","reasoningEfforts":["low"]})],
-        )
-        .await;
-        let (auth, timestamp) = cached_auth_evidence("cursor", Some(&instance))
-            .await
-            .unwrap();
-        assert_eq!(auth, "signedIn");
-        assert!(chrono::DateTime::parse_from_rfc3339(&timestamp).is_ok());
-        assert!(validate_effort(
-            "cursor",
-            Some(&instance),
-            None,
-            Some("exact-cursor-model"),
-            "low"
-        )
-        .await
-        .is_ok());
-        effort_cache().lock().await.get_mut(&key).unwrap().0 =
-            std::time::Instant::now() - std::time::Duration::from_secs(121);
-        assert!(cached_effort_models("cursor", Some(&instance))
-            .await
-            .is_none());
-        assert!(cached_auth_evidence("cursor", Some(&instance))
-            .await
-            .is_none());
-    }
-}
+#[path = "production_catalog_tests.rs"]
+mod tests;

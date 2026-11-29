@@ -166,8 +166,14 @@ async fn missing_native_task_id_stays_a_warning_without_invented_lineage() {
 }
 
 #[tokio::test]
-async fn session_effort_is_supported_and_per_turn_effort_is_explicitly_unsupported() {
-    let (transport, _) = ScriptedTransport::new([initialize_response()]);
+async fn a_turn_effort_reaches_the_live_session_only_when_it_changes() {
+    let ack = |id: &str| json!({"type":"control_response","response":{"subtype":"success","request_id":id,"response":{}}});
+    let (transport, handle) = ScriptedTransport::new([
+        initialize_response(),
+        result_message(false, None),
+        ack("req_2"),
+        result_message(false, None),
+    ]);
     let mut provider =
         ClaudeProvider::with_transport(transport, ClaudeProviderConfig::default()).unwrap();
     provider.initialize().await.unwrap();
@@ -177,13 +183,39 @@ async fn session_effort_is_supported_and_per_turn_effort_is_explicitly_unsupport
         .insert("reasoningEffort".into(), json!("high"));
     provider.start_session(session).await.unwrap();
     assert!(provider.reasoning_effort_capabilities().session);
-    assert!(!provider.reasoning_effort_capabilities().turn);
-    let mut turn = TurnInput::text("app", "hello");
-    turn.options.insert("reasoningEffort".into(), json!("low"));
+    assert!(provider.reasoning_effort_capabilities().turn);
+    let mut unknown = TurnInput::text("app", "hello");
+    unknown
+        .options
+        .insert("reasoningEffort".into(), json!("turbo"));
     assert!(matches!(
-        provider.send_turn(turn).await,
+        provider.send_turn(unknown).await,
         Err(ProviderError::Unsupported(_))
     ));
+    for (prompt, effort) in [("same", "high"), ("lower", "low")] {
+        let mut turn = TurnInput::text("app", prompt);
+        turn.options.insert("reasoningEffort".into(), json!(effort));
+        provider.send_turn(turn).await.unwrap();
+        while provider.next_event().await.unwrap().unwrap().kind != EventKind::TurnCompleted {}
+    }
+    let writes = handle.writes.lock().unwrap().clone();
+    let flags = writes
+        .iter()
+        .filter(|frame| frame["request"]["subtype"] == "apply_flag_settings")
+        .map(|frame| frame["request"]["settings"].clone())
+        .collect::<Vec<_>>();
+    assert_eq!(flags, [json!({"effortLevel": "low"})]);
+    let flag = writes
+        .iter()
+        .position(|frame| frame["request"]["subtype"] == "apply_flag_settings")
+        .unwrap();
+    let prompts = writes
+        .iter()
+        .enumerate()
+        .filter(|(_, frame)| frame["type"] == "user")
+        .map(|(index, _)| index)
+        .collect::<Vec<_>>();
+    assert!(prompts[0] < flag && flag < prompts[1]);
     provider.close().await.unwrap();
 }
 

@@ -32,6 +32,18 @@ impl ClaudeClient {
         .map(|_| ())
     }
 
+    /// Overlays session-scoped flag settings, as the TypeScript SDK's
+    /// `applyFlagSettings`: `{"effortLevel": "high"}` sets the running
+    /// session's effort, `null` returns a key to its default.
+    pub async fn apply_flag_settings(&self, settings: Value) -> Result<()> {
+        self.control_command(
+            serde_json::json!({ "subtype": "apply_flag_settings", "settings": settings }),
+            self.options.initialize_timeout,
+        )
+        .await
+        .map(|_| ())
+    }
+
     pub async fn get_mcp_status(&self) -> Result<Value> {
         self.control_command(
             serde_json::json!({ "subtype": "mcp_status" }),
