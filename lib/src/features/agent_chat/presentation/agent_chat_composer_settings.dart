@@ -77,6 +77,11 @@ final class const AgentChatComposerSettings({
   String? get reasoningEffort =>
       session.reasoningEffort ?? model?.defaultReasoningEffort;
 
+  /// The model has levels but names none as its default (Claude Code picks
+  /// one itself), so the picker offers Default to send no effort.
+  bool get offersDefaultEffort =>
+      reasoningEfforts.isNotEmpty && model?.defaultReasoningEffort == null;
+
   /// The agent is known on this runtime but cannot start right now.
   bool get providerUnavailable {
     final current = instance;

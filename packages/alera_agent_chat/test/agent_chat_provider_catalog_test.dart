@@ -96,4 +96,18 @@ void main() {
       contains("this project's"),
     );
   });
+
+  test('Claude models keep their reported levels and carry only those', () {
+    final model = AgentChatModelOption.fromJson(<String, Object?>{
+      'id': 'claude-fable-5-2',
+      'label': 'Fable 5.2',
+      'source': 'discovered',
+      'reasoningEfforts': <String>['low', 'high', 'max'],
+    });
+    expect(model.reasoningEfforts, <String>['low', 'high', 'max']);
+    expect(model.defaultReasoningEffort, isNull);
+    expect(model.carriedReasoningEffort('max'), 'max');
+    expect(model.carriedReasoningEffort('medium'), isNull);
+    expect(model.carriedReasoningEffort(null), isNull);
+  });
 }

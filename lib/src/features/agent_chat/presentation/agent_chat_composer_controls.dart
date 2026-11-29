@@ -210,6 +210,13 @@ class const AgentChatComposerControls({
   }
 
   List<PopupMenuEntry<String>> _effortEntries() => <PopupMenuEntry<String>>[
+    if (settings.offersDefaultEffort)
+      AleraDropdownEntry<String>(
+        value: _defaultEffort,
+        label: 'Default',
+        detail: 'Chosen by the agent',
+        selected: settings.reasoningEffort == null,
+      ),
     for (final effort in settings.reasoningEfforts)
       AleraDropdownEntry<String>(
         value: effort,
@@ -222,9 +229,10 @@ class const AgentChatComposerControls({
   ];
 
   void _applyEffort(String effort) {
-    if (effort == settings.reasoningEffort) return;
+    if (effort == (settings.reasoningEffort ?? _defaultEffort)) return;
     onConfigure(
-      effort == settings.model?.defaultReasoningEffort
+      effort == _defaultEffort ||
+              effort == settings.model?.defaultReasoningEffort
           ? const AgentChatConfiguration(resetReasoningEffort: true)
           : AgentChatConfiguration(reasoningEffort: effort),
     );
@@ -258,6 +266,13 @@ class const AgentChatComposerControls({
             .reasoningEfforts
             .isNotEmpty) ...<PopupMenuEntry<_OverflowChoice>>[
           const PopupMenuDivider(),
+          if (settings.offersDefaultEffort)
+            AleraDropdownEntry<_OverflowChoice>(
+              value: const _EffortChoice(_defaultEffort),
+              label: 'Effort: Default',
+              selected: settings.reasoningEffort == null,
+              enabled: idle,
+            ),
           for (final effort in settings.reasoningEfforts)
             AleraDropdownEntry<_OverflowChoice>(
               value: _EffortChoice(effort),
@@ -302,6 +317,9 @@ final class _RuntimeModeChoice extends _OverflowChoice {
 final class _PlanChoice extends _OverflowChoice {
   const _PlanChoice();
 }
+
+/// The effort entry that sends none, so the agent uses its own default.
+const String _defaultEffort = '';
 
 final class _EffortChoice extends _OverflowChoice {
   const _EffortChoice(this.effort);

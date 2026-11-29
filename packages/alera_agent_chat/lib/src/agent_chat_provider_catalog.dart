@@ -29,6 +29,11 @@ class const AgentChatModelOption({
           : AgentChatModelsSource.fromJson(json['source']),
     );
   }
+
+  /// [effort] when this model offers it, else null for the model's default,
+  /// as T3 Code carries an effort only to a model whose levels include it.
+  String? carriedReasoningEffort(String? effort) =>
+      reasoningEfforts.contains(effort) ? effort : null;
 }
 
 /// Where a provider's model list came from. Without cheap discovery the

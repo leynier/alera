@@ -321,7 +321,9 @@ class const DelegateChatTaskAgentFields({
               (draft) => draft.copyWith(
                 providerInstanceId: provider.id,
                 model: id,
-                reasoningEffort: null,
+                reasoningEffort: provider
+                    .modelById(id)
+                    ?.carriedReasoningEffort(draft.reasoningEffort),
               ),
             ),
           ),

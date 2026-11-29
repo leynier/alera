@@ -143,6 +143,25 @@ class const AgentChatSettingsPanel({
           ),
         if (efforts.isNotEmpty) ...<Widget>[
           const AleraSectionHeader(label: 'Reasoning Effort'),
+          // A model that names no default level (Claude Code picks one
+          // itself) offers Default, which sends no effort.
+          if (current.model?.defaultReasoningEffort == null)
+            ListTile(
+              key: const Key('agent-chat-effort-default'),
+              minTileHeight: AleraTokens.minTapTarget,
+              title: const Text('Default'),
+              subtitle: const Text('Chosen by the agent'),
+              trailing: effort == null ? const Icon(AleraIcons.check) : null,
+              onTap: effort == null
+                  ? null
+                  : () => unawaited(
+                      onConfigure(
+                        const AgentChatConfiguration(
+                          resetReasoningEffort: true,
+                        ),
+                      ),
+                    ),
+            ),
           for (final option in efforts)
             ListTile(
               minTileHeight: AleraTokens.minTapTarget,
