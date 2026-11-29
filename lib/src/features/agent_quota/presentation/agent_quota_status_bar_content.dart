@@ -191,6 +191,9 @@ class const AgentQuotaStatusBarContent({
     if (snapshot.provider == AgentQuotaProviderId.opencode) {
       return snapshot.accountId == 'go' ? 'Go' : 'Zen';
     }
+    if (snapshot.provider == AgentQuotaProviderId.muse) {
+      return museTierLabel(snapshot);
+    }
     if (snapshot.provider != AgentQuotaProviderId.claude) {
       return null;
     }

@@ -111,6 +111,7 @@ void main() {
           'minimax',
           'zai',
           'opencode',
+          'muse',
         ],
       );
     },

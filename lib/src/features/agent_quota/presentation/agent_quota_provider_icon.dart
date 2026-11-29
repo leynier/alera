@@ -34,11 +34,18 @@ class const AgentQuotaProviderIcon({
       AgentQuotaProviderId.kimi => 'assets/agents/kimi.svg',
       AgentQuotaProviderId.minimax => 'assets/agents/minimax.svg',
       AgentQuotaProviderId.zai => 'assets/agents/zai.svg',
+      AgentQuotaProviderId.muse => null,
       _ => throw StateError('Provider icon is not configured: $provider'),
     };
     final icon = Semantics(
       label: provider.label,
-      child: SvgPicture.asset(asset, width: size, height: size),
+      child: asset == null
+          ? Icon(
+              Icons.smart_toy_outlined,
+              size: size,
+              color: AleraTokens.foregroundMuted,
+            )
+          : SvgPicture.asset(asset, width: size, height: size),
     );
     return showTooltip ? Tooltip(message: provider.label, child: icon) : icon;
   }

@@ -320,6 +320,7 @@ String _providerDescription(AgentQuotaProviderId provider) {
     AgentQuotaProviderId.zai =>
       'Read Z.ai limits with an API key from the host environment.',
     AgentQuotaProviderId.opencode => 'Estimate OpenCode Go quota and local OpenCode Zen spend from the host database.',
+    AgentQuotaProviderId.muse => 'Show the Muse Code session and weekly limits and tier a running Muse session reports.',
   };
 }
 

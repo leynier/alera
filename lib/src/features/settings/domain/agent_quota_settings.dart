@@ -11,6 +11,7 @@ enum AgentQuotaProviderId {
   minimax,
   zai,
   opencode,
+  muse,
 }
 
 extension AgentQuotaProviderIdLabel on AgentQuotaProviderId {
@@ -24,6 +25,7 @@ extension AgentQuotaProviderIdLabel on AgentQuotaProviderId {
     AgentQuotaProviderId.minimax => 'MiniMax',
     AgentQuotaProviderId.zai => 'Z.ai',
     AgentQuotaProviderId.opencode => 'OpenCode',
+    AgentQuotaProviderId.muse => 'Muse Code',
   };
 }
 

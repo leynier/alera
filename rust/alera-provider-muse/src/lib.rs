@@ -16,10 +16,12 @@ mod provider;
 mod responses;
 mod retries;
 mod session_mcp;
+mod subscription_usage;
 mod workspace;
 
 pub use config::MuseProviderConfig;
 pub use provider::MuseProvider;
+pub use subscription_usage::{MuseSubscriptionUsage, MuseUsageSink, MuseUsageWindow};
 
 pub use alera_agent_transport::{JsonLineProcess, JsonTransport, MockTransport, ProcessConfig};
 pub use alera_provider_protocol;

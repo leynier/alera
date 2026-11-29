@@ -315,6 +315,9 @@ impl Provider for MuseProvider {
             let Some(frame) = frame else {
                 return Ok(None);
             };
+            if self.take_usage_report(&frame) {
+                continue;
+            }
             let (instance, thread, active) = {
                 let session = self.session_ref()?;
                 (

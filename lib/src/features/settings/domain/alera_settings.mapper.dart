@@ -260,6 +260,8 @@ class AgentQuotaProviderIdMapper extends EnumMapper<AgentQuotaProviderId> {
         return AgentQuotaProviderId.zai;
       case r'opencode':
         return AgentQuotaProviderId.opencode;
+      case r'muse':
+        return AgentQuotaProviderId.muse;
       default:
         throw MapperException.unknownEnumValue(value);
     }
@@ -286,6 +288,8 @@ class AgentQuotaProviderIdMapper extends EnumMapper<AgentQuotaProviderId> {
         return r'zai';
       case AgentQuotaProviderId.opencode:
         return r'opencode';
+      case AgentQuotaProviderId.muse:
+        return r'muse';
     }
   }
 }

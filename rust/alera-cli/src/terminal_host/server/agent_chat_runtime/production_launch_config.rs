@@ -174,6 +174,9 @@ pub(super) fn build_config(
                     env: os_env,
                     ..defaults
                 },
+                usage_sink: Some(std::sync::Arc::new(|usage| {
+                    crate::agent_quota::record_muse_usage(&usage)
+                })),
             };
             // Model and runtime policy are applied by Muse's session boundary.
             Ok(ProductionConfig::Muse(Box::new(config)))

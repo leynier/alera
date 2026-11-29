@@ -325,6 +325,7 @@ dependencies = [
  "alera-provider-protocol",
  "async-trait",
  "muse-agent-sdk",
+ "serde",
  "serde_json",
  "tokio",
  "uuid",

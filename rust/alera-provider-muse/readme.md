@@ -8,6 +8,8 @@ Muse does not extend a full-access session's `allowAll` to workflow children, so
 
 The session's `workspaceRoot` is the chat directory's canonical path, with symlinks resolved and the disk's own case, because Muse rejects a root whose case differs from the disk's. On Windows that is the verbatim `\\?\` form Muse requires, while `muse serve` itself still starts in the plain directory. A directory that cannot be resolved is sent as given, in verbatim form on Windows.
 
+`usage/changed` is account-wide and carries no session id, so it is never a chat event: the adapter parses each report (`MuseSubscriptionUsage`: session window, weekly window, tier) and hands it to `MuseProviderConfig::usage_sink`, which Alera uses for Limits. A report that does not parse is dropped.
+
 A failed turn carries a `failureClass`: `usage_limit` when Muse types the stop as a used-up subscription quota (`error.quota`), and `unknown` otherwise. The class never comes from the error message, so a quota refusal a proxy relays as plain text stays `unknown`.
 
 Turns send GIF, JPEG, PNG and WebP images, from local files or base64 data URLs, as native `image` parts. Every local attachment, including other image types and files such as PDFs, is also named by path in the prompt (`[Attached file is saved at: …]`), so the agent can open it and none is silently dropped; `displayText` keeps the typed prompt for Muse's transcript. Remote image URLs are refused, an unreadable image refuses the turn as `attachment_unreadable`, and a turn whose input would not fit one transport frame is refused before it starts, because an oversized frame closes the connection.

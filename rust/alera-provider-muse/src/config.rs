@@ -7,6 +7,8 @@ use std::path::PathBuf;
 pub struct MuseProviderConfig {
     pub provider_instance_id: String,
     pub options: MuseClientOptions,
+    /// Receives Muse's account-wide `usage/changed` reports.
+    pub usage_sink: Option<crate::MuseUsageSink>,
 }
 
 impl Default for MuseProviderConfig {
@@ -14,6 +16,7 @@ impl Default for MuseProviderConfig {
         Self {
             provider_instance_id: "muse".into(),
             options: MuseClientOptions::default(),
+            usage_sink: None,
         }
     }
 }

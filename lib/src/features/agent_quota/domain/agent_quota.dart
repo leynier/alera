@@ -313,3 +313,13 @@ DateTime? _dateFromMillis(Object? value) {
   }
   return DateTime.fromMillisecondsSinceEpoch(value, isUtc: true);
 }
+
+/// The subscription tier a Muse snapshot names as its display name, or
+/// `null` for other providers and for a Muse snapshot without one.
+String? museTierLabel(AgentQuotaSnapshot snapshot) {
+  if (snapshot.provider != AgentQuotaProviderId.muse) {
+    return null;
+  }
+  final tier = snapshot.displayName.trim();
+  return tier.isEmpty || tier == AgentQuotaProviderId.muse.label ? null : tier;
+}

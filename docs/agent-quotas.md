@@ -15,6 +15,7 @@ The left-to-right provider order is configurable in **Settings → Quotas → Pr
 - MiniMax Token Plan.
 - Z.ai.
 - OpenCode Go and OpenCode Zen.
+- Muse Code.
 
 ## Quota Hosts
 
@@ -80,5 +81,6 @@ A Claude account with no usable OAuth credentials reports which of these it hit,
 - Grok reads its existing local login metadata and calls its usage endpoint.
 - Cursor reads the local Cursor CLI session (`~/.config/cursor/auth.json`, or `$CURSOR_CONFIG_DIR/auth.json` / `$XDG_CONFIG_HOME/cursor/auth.json`) and queries the current-period usage endpoint used by `cursor-agent /usage`. Windows map to Included, Auto, and API percentages. This path is not a documented public Cursor API.
 - MiniMax and Z.ai call their plan usage endpoints with credentials read from the target host environment.
+- Muse Code has no usage endpoint: only a running `muse serve` reports usage, in account-wide `usage/changed` notifications. The host keeps the newest report in `muse-usage.json` in its runtime directory and shows its session and weekly windows, with the subscription tier next to the provider name. The snapshot is as old as the report, so it reads as stale 30 minutes after the last Muse session reported, and it stays unavailable until a Muse session on that host has run.
 
 Reference projects remain implementation references only and are not runtime dependencies.

@@ -256,6 +256,7 @@ pub(crate) async fn fetch_agent_quotas(payload: Value) -> Result<Value> {
             "minimax".to_string(),
             "zai".to_string(),
             "opencode".to_string(),
+            "muse".to_string(),
         ]
     } else {
         request.providers.clone()
@@ -309,6 +310,9 @@ pub(crate) async fn fetch_agent_quotas(payload: Value) -> Result<Value> {
                 let environment = environment.clone();
                 tasks.spawn(async move { fetch_zai(&names, &environment).await });
             }
+            "muse" => {
+                tasks.spawn(fetch_muse());
+            }
             "opencode" => {
                 tasks.spawn(async { fetch_opencode_snapshot("go").await });
                 tasks.spawn(async { fetch_opencode_snapshot("zen").await });
@@ -354,6 +358,7 @@ include!("agent_quota/kimi.rs");
 include!("agent_quota/plans.rs");
 include!("agent_quota/quota_snapshot.rs");
 include!("agent_quota/opencode.rs");
+include!("agent_quota/muse.rs");
 
 fn numeric(value: &Value) -> Option<f64> {
     value
@@ -428,5 +433,8 @@ fn redact_error(value: &str) -> String {
         .to_string()
 }
 
+#[cfg(test)]
+#[path = "agent_quota/muse_tests.rs"]
+mod muse_tests;
 #[cfg(test)]
 mod tests;

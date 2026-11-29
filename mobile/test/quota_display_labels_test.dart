@@ -18,6 +18,25 @@ void main() {
     expect(quotaMeterDisplayLabel('claude', '5 Hour'), '5 Hour');
     expect(normalizeQuotaText('Gpt-4 – Plan'), 'GPT-4 - Plan');
   });
+  test('builds Muse titles with the subscription tier', () {
+    expect(
+      quotaSnapshotTitle(
+        provider: 'muse',
+        accountId: 'default',
+        displayName: 'Pro',
+      ),
+      'Muse Code - Pro',
+    );
+    expect(
+      quotaSnapshotTitle(
+        provider: 'muse',
+        accountId: 'default',
+        displayName: 'Muse Code',
+      ),
+      'Muse Code',
+    );
+  });
+
   test('builds Claude titles with Default or CCS profile', () {
     expect(
       quotaSnapshotTitle(

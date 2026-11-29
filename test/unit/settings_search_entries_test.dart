@@ -30,7 +30,7 @@ void main() {
 
     expect(
       _catalogFingerprint(catalogs),
-      '0fe444910db0364208ed2e8170ec7300dba176749a692622edb0d96c1b4e34de',
+      '18c9c869f4fe193c55e45f07759316148401b05f8fcffdb1899c25c1386343b0',
     );
   });
 
