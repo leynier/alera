@@ -62,3 +62,22 @@ async fn a_stalled_receiver_gets_an_explicit_error_in_the_reserved_slot() {
     ));
     assert!(receiver.recv().await.is_none());
 }
+
+#[tokio::test]
+async fn blank_lines_between_frames_are_ignored() {
+    let (sender, mut receiver) = mpsc::channel::<FrameResult>(STDOUT_QUEUE_CAPACITY + 1);
+    let bytes = b"\n{\"n\":1}\n\r\n   \n{\"n\":2}\n\n".to_vec();
+
+    drain_stdout(bytes.as_slice(), sender, 1024, Duration::from_secs(1)).await;
+
+    assert_eq!(
+        receiver.recv().await.unwrap().unwrap(),
+        Some(json!({"n": 1}))
+    );
+    assert_eq!(
+        receiver.recv().await.unwrap().unwrap(),
+        Some(json!({"n": 2}))
+    );
+    assert_eq!(receiver.recv().await.unwrap().unwrap(), None);
+    assert!(receiver.recv().await.is_none());
+}

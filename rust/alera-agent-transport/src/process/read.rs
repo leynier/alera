@@ -8,6 +8,11 @@ use crate::framing::{frame_length, newline_position};
 use crate::TransportError;
 
 async fn send_frame(sender: &Sender<FrameResult>, bytes: &[u8], timeout: Duration) -> bool {
+    // A blank line carries no frame. Some agents print one between messages,
+    // and treating it as invalid JSON would end the whole session.
+    if bytes.iter().all(u8::is_ascii_whitespace) {
+        return true;
+    }
     let value = match crate::framing::parse_frame(bytes) {
         Ok(value) => value,
         Err(error) => {
