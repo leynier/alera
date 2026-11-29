@@ -14,6 +14,7 @@ pub(super) fn push_tool_lifecycle(
     let status = payload
         .get("status")
         .or_else(|| payload.get("result").and_then(|value| value.get("status")))
+        .or_else(|| tool.get("result").and_then(|value| value.get("status")))
         .and_then(Value::as_str)
         .map(status_name)
         .unwrap_or_else(|| {
@@ -24,6 +25,7 @@ pub(super) fn push_tool_lifecycle(
             }
         });
     let item_status = match status.as_str() {
+        "completed" | "success" if tool_failed(tool) => ItemStatus::Failed,
         "completed" | "success" => ItemStatus::Completed,
         "error" | "failed" => ItemStatus::Failed,
         _ => ItemStatus::InProgress,
@@ -87,6 +89,29 @@ pub(super) fn tool_item_type(payload: &Value) -> CanonicalItemType {
         CanonicalItemType::McpToolCall
     } else {
         CanonicalItemType::Unknown
+    }
+}
+
+/// The SDK reports a shell command that exits non-zero, and an MCP call
+/// whose result is an error, as a success.
+fn tool_failed(tool: &Value) -> bool {
+    let Some(result) = tool.get("result") else {
+        return false;
+    };
+    let value = result.get("value");
+    match tool.get("type").and_then(Value::as_str) {
+        _ if result.get("status").and_then(Value::as_str) == Some("error") => true,
+        Some("shell") => value
+            .and_then(|value| value.get("exitCode"))
+            .and_then(Value::as_i64)
+            .is_some_and(|code| code != 0),
+        Some("mcp") => {
+            value
+                .and_then(|value| value.get("isError"))
+                .and_then(Value::as_bool)
+                == Some(true)
+        }
+        _ => false,
     }
 }
 
