@@ -44,9 +44,7 @@ class _AleraMarkdownViewState extends State<AleraMarkdownView> {
           ? null
           : (content) => _selected = content?.plainText ?? '',
       contextMenuBuilder: (context, state) {
-        final items = <ContextMenuButtonItem>[
-          ...state.contextMenuButtonItems,
-        ];
+        final items = <ContextMenuButtonItem>[...state.contextMenuButtonItems];
         final selected = _selected;
         if (onQuote != null && selected.trim().isNotEmpty) {
           items.insert(
