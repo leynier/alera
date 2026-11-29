@@ -19,6 +19,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'command_terminal_test_doubles.dart';
 
 void main() {
+  // Load fonts outside a test body: a FontLoader inside testWidgets leaves
+  // the system-fonts relayout callback pending after the tree is disposed.
+  setUpAll(() async {
+    final fontLoader = FontLoader('Inter')
+      ..addFont(rootBundle.load('assets/fonts/Inter-Variable.ttf'));
+    await fontLoader.load();
+  });
+
   testWidgets('skill control runs the selected runner in a terminal', (
     tester,
   ) async {
@@ -224,10 +232,6 @@ void main() {
   testWidgets('all skills control keeps its three buttons on one row', (
     tester,
   ) async {
-    final fontLoader = FontLoader('Inter')
-      ..addFont(rootBundle.load('assets/fonts/Inter-Variable.ttf'));
-    await fontLoader.load();
-
     await tester.pumpWidget(
       ProviderScope(
         child: MaterialApp(

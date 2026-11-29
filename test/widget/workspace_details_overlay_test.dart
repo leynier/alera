@@ -369,13 +369,7 @@ void main() {
     testWidgets('card remains readable with ${os.label} controls', (
       tester,
     ) async {
-      for (final (name, asset) in [
-        ('Inter', 'assets/fonts/Inter-Variable.ttf'),
-        ('JetBrains Mono', 'assets/fonts/JetBrainsMono-Variable.ttf'),
-      ]) {
-        final loader = FontLoader(name)..addFont(rootBundle.load(asset));
-        await loader.load();
-      }
+      // setUpAll loads the bundled Inter and JetBrains Mono fonts.
       final capture = GlobalKey();
       void action() {}
       await tester.pumpWidget(
