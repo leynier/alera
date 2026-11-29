@@ -11,6 +11,7 @@ import 'package:alera/src/design_system/layout/alera_horizontal_scroll_view.dart
 import 'package:alera/src/design_system/surfaces/alera_popover.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_composer_controls.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_composer_menu.dart';
+import 'package:alera/src/features/agent_chat/presentation/agent_chat_composer_paste.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_queued_edit.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_send_button.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_usage_popover.dart';
@@ -320,43 +321,8 @@ class _AgentChatComposerState extends State<AgentChatComposer> {
     }
   }
 
-  Future<bool> _paste() async {
-    try {
-      final paths = await widget.clipboard.readFilePaths();
-      if (paths.isNotEmpty) {
-        _composer.addPathAttachments(paths, localSource: true);
-        return true;
-      }
-    } on Object {
-      // Text and image formats are still worth trying.
-    }
-    var hasText = false;
-    try {
-      final text = await widget.clipboard.readText();
-      hasText = text != null && text.isNotEmpty;
-    } on Object {
-      // Image-only clipboards can reject text reads on some platforms.
-    }
-    // A clipboard holding text and a picture pastes both: the picture joins
-    // the attachments and the field pastes the text as usual.
-    try {
-      final imagePath = await widget.clipboard.saveImageAsTempFile();
-      if (imagePath == null || imagePath.isEmpty) return false;
-      _composer.addPathAttachment(
-        imagePath,
-        kind: TerminalComposerAttachmentKind.image,
-        localSource: true,
-      );
-      return !hasText;
-    } on Object {
-      if (hasText) return false;
-      AleraToast.publish(
-        message: 'Could not paste clipboard image.',
-        tone: .error,
-      );
-      return true;
-    }
-  }
+  Future<bool> _paste() =>
+      pasteIntoAgentChatComposer(_composer, widget.clipboard);
 
   @override
   Widget build(BuildContext context) => AgentChatComposerMenuOverlay(
