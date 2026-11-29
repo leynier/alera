@@ -358,6 +358,14 @@ impl Provider for ClaudeProvider {
         self.start_native_mcp_sign_in(server).await
     }
 
+    async fn complete_mcp_sign_in(
+        &mut self,
+        server: &str,
+        callback_url: &str,
+    ) -> Result<alera_provider_protocol::McpSignInFinish, ProviderError> {
+        self.complete_native_mcp_sign_in(server, callback_url).await
+    }
+
     async fn interrupt(&mut self, input: InterruptInput) -> Result<(), ProviderError> {
         let session = self
             .session

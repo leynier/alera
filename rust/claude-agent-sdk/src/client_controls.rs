@@ -63,6 +63,26 @@ impl ClaudeClient {
         .await
     }
 
+    /// Finishes an MCP server's OAuth sign-in with the address the browser
+    /// was sent to after approval (`mcp_oauth_callback_url`); the CLI checks
+    /// its state and runs the token exchange.
+    pub async fn mcp_submit_oauth_callback_url(
+        &self,
+        server_name: impl Into<String>,
+        callback_url: impl Into<String>,
+    ) -> Result<()> {
+        self.control_command(
+            serde_json::json!({
+                "subtype": "mcp_oauth_callback_url",
+                "serverName": server_name.into(),
+                "callbackUrl": callback_url.into(),
+            }),
+            self.options.initialize_timeout,
+        )
+        .await
+        .map(|_| ())
+    }
+
     pub async fn get_context_usage(&self) -> Result<Value> {
         self.control_command(
             serde_json::json!({ "subtype": "get_context_usage" }),

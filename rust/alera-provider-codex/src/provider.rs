@@ -67,6 +67,7 @@ pub struct CodexProvider<T> {
     pub(crate) rate_windows: crate::usage::RateWindows,
     pub(crate) images: crate::image_generation::ImageWork,
     pub(crate) startup_phases: crate::startup_phase::StartupPhases,
+    pub(crate) mcp_sign_ins: crate::mcp_sign_in::McpSignIns,
 }
 
 impl<T> CodexProvider<T> {
@@ -105,6 +106,7 @@ impl<T> CodexProvider<T> {
             rate_windows: Default::default(),
             images: Default::default(),
             startup_phases: Default::default(),
+            mcp_sign_ins: Default::default(),
         }
     }
 
@@ -322,6 +324,14 @@ impl<T: JsonTransport> Provider for CodexProvider<T> {
         self.start_mcp_sign_in_native(server).await
     }
 
+    async fn complete_mcp_sign_in(
+        &mut self,
+        server: &str,
+        callback_url: &str,
+    ) -> Result<alera_provider_protocol::McpSignInFinish, ProviderError> {
+        self.complete_mcp_sign_in_native(server, callback_url).await
+    }
+
     async fn interrupt(&mut self, input: InterruptInput) -> Result<(), ProviderError> {
         let session = self
             .session
@@ -434,6 +444,7 @@ impl<T: JsonTransport> Provider for CodexProvider<T> {
         self.compaction_turn_id = None;
         self.goal.reset();
         self.images = Default::default();
+        self.mcp_sign_ins = Default::default();
         self.terminal_event_pending = false;
         self.prompt_pending = false;
         self.auto_review_denials.clear();

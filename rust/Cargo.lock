@@ -288,6 +288,7 @@ dependencies = [
  "chrono",
  "serde_json",
  "tokio",
+ "url",
 ]
 
 [[package]]
@@ -366,6 +367,7 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.20",
  "tokio",
+ "url",
  "uuid",
  "yaml-rust2",
 ]

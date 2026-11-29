@@ -100,6 +100,19 @@ pub trait Provider: Send {
         Err(ProviderError::Unsupported("MCP server sign-in".into()))
     }
 
+    /// Finishes a sign-in [Self::start_mcp_sign_in] started with the address the
+    /// browser landed on after approval, which may be a page on this machine
+    /// the browser could not load. The agent checks it and runs the OAuth
+    /// exchange itself; failures carry a fixed [McpSignInFailure]. Only an
+    /// explicit request from the person may call it.
+    async fn complete_mcp_sign_in(
+        &mut self,
+        _server: &str,
+        _callback_url: &str,
+    ) -> Result<McpSignInFinish, ProviderError> {
+        Err(ProviderError::Unsupported("MCP server sign-in".into()))
+    }
+
     /// Stops one provider-native sub-agent by the task id its task events
     /// carry, leaving the session's own turn and other sub-agents running.
     async fn stop_subagent(&mut self, _task_id: &str) -> Result<(), ProviderError> {

@@ -1,6 +1,8 @@
 mod support;
 
-use alera_provider_protocol::{mcp_sign_in_server, EventKind, McpSignInCompleted, Provider};
+use alera_provider_protocol::{
+    mcp_sign_in_server, EventKind, McpSignInCompleted, McpSignInFailure, McpSignInFinish, Provider,
+};
 use serde_json::json;
 use support::{initialize_response, started_provider};
 
@@ -91,4 +93,129 @@ async fn a_server_claude_signs_in_without_the_browser_needs_no_page() {
     let start = provider.start_mcp_sign_in("docs").await.unwrap();
 
     assert_eq!(start.authorization_url, None);
+}
+
+fn control_error(request: &str) -> serde_json::Value {
+    json!({"type":"control_response","response":{"subtype":"error","request_id":request,"error":"refused"}})
+}
+
+fn needs_auth() -> serde_json::Value {
+    json!({"mcpServers": [{"name": "docs", "status": "needs-auth"}]})
+}
+
+fn subtypes(handle: &support::ScriptedTransportHandle) -> Vec<String> {
+    handle
+        .writes
+        .lock()
+        .unwrap()
+        .iter()
+        .filter_map(|write| write["request"]["subtype"].as_str().map(str::to_owned))
+        .collect()
+}
+
+#[tokio::test]
+async fn a_pasted_address_finishes_the_sign_in_and_reconnects_the_server() {
+    let (mut provider, handle) = started_provider([
+        initialize_response(),
+        control(
+            "req_2",
+            json!({"authUrl": AUTHORIZE, "requiresUserAction": true}),
+        ),
+        control("req_3", needs_auth()),
+        control("req_4", json!({})),
+        control("req_5", json!({})),
+    ])
+    .await;
+    provider.start_mcp_sign_in("docs").await.unwrap();
+
+    let finish = provider
+        .complete_mcp_sign_in("docs", " localhost:4567/callback?code=c&state=s ")
+        .await
+        .unwrap();
+
+    assert_eq!(finish, McpSignInFinish::SignedIn);
+    let writes = handle.writes.lock().unwrap().clone();
+    let submit = writes
+        .iter()
+        .find(|write| write["request"]["subtype"] == "mcp_oauth_callback_url")
+        .expect("mcp_oauth_callback_url control request");
+    assert_eq!(submit["request"]["serverName"], "docs");
+    assert_eq!(
+        submit["request"]["callbackUrl"],
+        "http://localhost:4567/callback?code=c&state=s"
+    );
+    assert!(subtypes(&handle).contains(&"mcp_reconnect".to_owned()));
+}
+
+#[tokio::test]
+async fn a_paste_without_a_started_sign_in_asks_to_start_again() {
+    let (mut provider, handle) =
+        started_provider([initialize_response(), control("req_2", needs_auth())]).await;
+
+    let finish = provider
+        .complete_mcp_sign_in("docs", "http://localhost:4567/callback?code=c")
+        .await
+        .unwrap();
+
+    assert_eq!(
+        finish,
+        McpSignInFinish::Failed(McpSignInFailure::NotPending)
+    );
+    assert!(!subtypes(&handle).contains(&"mcp_oauth_callback_url".to_owned()));
+}
+
+#[tokio::test]
+async fn a_server_already_connected_needs_no_paste() {
+    let (mut provider, handle) = started_provider([
+        initialize_response(),
+        control(
+            "req_2",
+            json!({"mcpServers": [{"name": "docs", "status": "connected"}]}),
+        ),
+    ])
+    .await;
+
+    let finish = provider.complete_mcp_sign_in("docs", "x").await.unwrap();
+
+    assert_eq!(finish, McpSignInFinish::SignedIn);
+    assert!(!subtypes(&handle).contains(&"mcp_oauth_callback_url".to_owned()));
+}
+
+#[tokio::test]
+async fn an_address_claude_refuses_keeps_the_sign_in_waiting() {
+    let (mut provider, _handle) = started_provider([
+        initialize_response(),
+        control(
+            "req_2",
+            json!({"authUrl": AUTHORIZE, "requiresUserAction": true}),
+        ),
+        control("req_3", needs_auth()),
+        control("req_4", needs_auth()),
+        control_error("req_5"),
+        control("req_6", needs_auth()),
+        control("req_7", json!({})),
+        control("req_8", json!({})),
+    ])
+    .await;
+    provider.start_mcp_sign_in("docs").await.unwrap();
+
+    let blank = provider.complete_mcp_sign_in("docs", "   ").await.unwrap();
+    let refused = provider
+        .complete_mcp_sign_in("docs", "http://localhost:4567/callback?code=c")
+        .await
+        .unwrap();
+    let retried = provider
+        .complete_mcp_sign_in("docs", "http://localhost:4567/callback?code=c")
+        .await
+        .unwrap();
+
+    assert_eq!(
+        blank,
+        McpSignInFinish::Failed(McpSignInFailure::WrongAddress)
+    );
+    assert_eq!(
+        refused,
+        McpSignInFinish::Failed(McpSignInFailure::NotAccepted)
+    );
+    assert_eq!(retried, McpSignInFinish::SignedIn);
 }

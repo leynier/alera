@@ -4,12 +4,16 @@
 //! starts the CLI's own OAuth flow, whose callback page listens on the
 //! machine the CLI runs on; Claude reconnects the server when a browser
 //! reaches it but says nothing, so `mcp_status` is polled until the server
-//! connects, and that is reported as `mcp.oauth.completed`.
+//! connects, and that is reported as `mcp.oauth.completed`. When the browser
+//! cannot reach that page (a phone, a remote host), the person pastes the
+//! address it landed on: `mcp_oauth_callback_url` hands it to the CLI, which
+//! checks its state and runs the exchange, then `mcp_reconnect` brings the
+//! server up, which the CLI does not do after a pasted address.
 
 use super::*;
 use alera_provider_protocol::{
-    mcp_sign_in_notice, valid_mcp_sign_in_server, McpSignInCompleted, McpSignInStart,
-    MCP_SIGN_IN_KEY,
+    mcp_sign_in_notice, pasted_url, valid_mcp_sign_in_server, McpSignInCompleted, McpSignInFailure,
+    McpSignInFinish, McpSignInStart, MCP_SIGN_IN_KEY,
 };
 use std::collections::HashSet;
 use std::time::{Duration, Instant};
@@ -50,6 +54,44 @@ impl McpSignIns {
     fn schedule(&mut self) {
         self.next_poll = Some(Instant::now() + POLL_INTERVAL);
     }
+}
+
+/// Hands [callback_url] to the CLI unless a browser on this machine already
+/// finished the sign-in on the CLI's own page.
+async fn submit_callback(
+    client: &ClaudeClient,
+    server: &str,
+    callback_url: &str,
+    pending: bool,
+) -> McpSignInFinish {
+    let status = tokio::time::timeout(STATUS_TIMEOUT, client.get_mcp_status())
+        .await
+        .ok()
+        .and_then(Result::ok);
+    if status.as_ref().is_some_and(|status| {
+        statuses(status)
+            .iter()
+            .any(|(name, status)| name == server && status == "connected")
+    }) {
+        return McpSignInFinish::SignedIn;
+    }
+    if !pending {
+        return McpSignInFinish::Failed(McpSignInFailure::NotPending);
+    }
+    let Some(callback) = pasted_url(callback_url, "http") else {
+        return McpSignInFinish::Failed(McpSignInFailure::WrongAddress);
+    };
+    if client
+        .mcp_submit_oauth_callback_url(server, callback.as_str())
+        .await
+        .is_err()
+    {
+        return McpSignInFinish::Failed(McpSignInFailure::NotAccepted);
+    }
+    if client.reconnect_mcp_server(server).await.is_err() {
+        return McpSignInFinish::Failed(McpSignInFailure::NotReconnected);
+    }
+    McpSignInFinish::SignedIn
 }
 
 /// The servers of a status list: `system/init`'s `mcp_servers` or the
@@ -153,6 +195,49 @@ impl ClaudeProvider {
         })
     }
 
+    /// `mcp_oauth_callback_url` with the address the browser landed on, for
+    /// a sign-in [Self::start_native_mcp_sign_in] started.
+    pub(super) async fn complete_native_mcp_sign_in(
+        &mut self,
+        server: &str,
+        callback_url: &str,
+    ) -> Result<McpSignInFinish, ProviderError> {
+        if self.session.is_none() || self.closed {
+            return Err(ProviderError::InvalidState(
+                "session has not started".into(),
+            ));
+        }
+        if !valid_mcp_sign_in_server(server) {
+            return Err(ProviderError::Validation("invalid MCP server name".into()));
+        }
+        let pending = self
+            .mcp_sign_ins
+            .started
+            .get(server)
+            .is_some_and(|deadline| *deadline > Instant::now());
+        let client = self
+            .client
+            .as_ref()
+            .ok_or_else(|| ProviderError::InvalidState("session client is unavailable".into()))?;
+        let finish = submit_callback(client, server, callback_url, pending).await;
+        // Signed in, even when the server did not reconnect: the poll would
+        // otherwise wait for a connection that never comes.
+        if matches!(
+            finish,
+            McpSignInFinish::SignedIn | McpSignInFinish::Failed(McpSignInFailure::NotReconnected)
+        ) {
+            self.finish_mcp_sign_in(server);
+        }
+        Ok(finish)
+    }
+
+    /// Stops watching [server]'s sign-in; a later `needs-auth` (an expired
+    /// token) may announce it again.
+    fn finish_mcp_sign_in(&mut self, server: &str) {
+        self.mcp_sign_ins.started.remove(server);
+        self.mcp_sign_ins.announced.remove(server);
+    }
+
     /// One `mcp_status` read: settles started sign-ins and announces servers
     /// that turned out to need one.
     pub(super) async fn poll_mcp_sign_ins(&mut self) -> Vec<ProviderEvent> {
@@ -199,9 +284,7 @@ impl ClaudeProvider {
             } else {
                 continue;
             };
-            self.mcp_sign_ins.started.remove(&name);
-            // A later `needs-auth` (an expired token) may announce again.
-            self.mcp_sign_ins.announced.remove(&name);
+            self.finish_mcp_sign_in(&name);
             let payload = serde_json::to_value(&completed).unwrap_or(Value::Null);
             events.push(self.event(
                 EventKind::McpOauthCompleted,
