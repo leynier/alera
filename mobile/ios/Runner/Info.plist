@@ -37,6 +37,8 @@
 		<string>Connect to Alera hosts on your local network.</string>
 		<key>NSMicrophoneUsageDescription</key>
 		<string>Record speech for AI Dictation.</string>
+		<key>NSPhotoLibraryAddUsageDescription</key>
+		<string>Save chat images to your photo library.</string>
 		<key>NSPhotoLibraryUsageDescription</key>
 		<string>Choose images to include in a workspace prompt.</string>
 		<key>NSSpeechRecognitionUsageDescription</key>

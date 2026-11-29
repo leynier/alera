@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:alera_agent_chat/alera_agent_chat.dart';
 
@@ -7,12 +8,14 @@ import 'package:alera_mobile/src/design_system/icons/alera_icons.dart';
 import 'package:alera_mobile/src/design_system/markdown/alera_markdown_view.dart';
 import 'package:alera_mobile/src/features/agent_chat/application/agent_chat_view_memory.dart';
 import 'package:alera_mobile/src/features/agent_chat/domain/agent_chat_link_target.dart';
+import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_image_viewer.dart';
 import 'package:alera_mobile/src/features/chat_tasks/presentation/chat_task_open.dart';
 import 'package:alera_mobile/src/features/updater/infra/mobile_external_browser.dart';
 import 'package:alera_mobile/src/features/workbench/domain/workspace_markdown_uri_policy.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/workspace_file_viewer_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 
 /// The chat a timeline row belongs to. Provided once by the chat body so
 /// every message can open the files the agent names, so notices can say
@@ -84,7 +87,13 @@ class const AgentChatMarkdown({
   @override
   Widget build(BuildContext context, WidgetRef ref) => AleraMarkdownView(
     data: text,
-    imageBuilder: _image,
+    imageBuilder: (context, url, width, height) => _tappableImage(
+      context,
+      url,
+      width,
+      height,
+      agentChatMarkdownImageUrls(text),
+    ),
     onLinkTap: (url) => unawaited(openAgentChatLink(context, url, ref: ref)),
     onQuote: quotable ? AgentChatScope.maybeOf(context)?.onQuote : null,
   );
@@ -129,6 +138,50 @@ Future<void> openAgentChatLink(
         );
       }
   }
+}
+
+/// The remote images a message shows, in order, for the full-screen pager.
+List<String> agentChatMarkdownImageUrls(String text) => <String>[
+  for (final match in _markdownImage.allMatches(text))
+    if (isSupportedMarkdownViewerRemoteImageUri(Uri.tryParse(match[1]!)))
+      match[1]!,
+];
+
+final RegExp _markdownImage = RegExp(r'!\[[^\]]*\]\(<?([^)\s>]+)>?');
+
+/// A Markdown image that opens the message's images full screen.
+Widget _tappableImage(
+  BuildContext context,
+  String imageUrl,
+  double? width,
+  double? height,
+  List<String> urls,
+) {
+  final image = _image(context, imageUrl, width, height);
+  final index = urls.indexOf(imageUrl);
+  if (index < 0) return image;
+  return GestureDetector(
+    onTap: () => unawaited(
+      showAgentChatImageViewer(
+        context,
+        initialIndex: index,
+        images: <AgentChatViewerImage>[
+          for (final url in urls)
+            AgentChatViewerImage(
+              image: NetworkImage(url),
+              name: Uri.tryParse(url)?.pathSegments.lastOrNull ?? 'Image',
+              bytes: () => _download(url),
+            ),
+        ],
+      ),
+    ),
+    child: image,
+  );
+}
+
+Future<Uint8List?> _download(String url) async {
+  final response = await http.get(Uri.parse(url));
+  return response.statusCode == 200 ? response.bodyBytes : null;
 }
 
 Widget _image(

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
 import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
 import 'package:alera_mobile/src/features/agent_chat/application/agent_chat_generated_images.dart';
+import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_image_viewer.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_markdown.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -50,7 +51,7 @@ class const AgentChatGeneratedImagePreview({
         label: 'Generated image, open full screen',
         child: GestureDetector(
           key: ValueKey<String>('agent-chat-generated-image-${item.id}'),
-          onTap: () => unawaited(_showFullScreen(context, image.bytes)),
+          onTap: () => unawaited(_showFullScreen(context, item, image.bytes)),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: maxHeight),
             child: ClipRRect(
@@ -71,22 +72,18 @@ class const AgentChatGeneratedImagePreview({
     );
   }
 
-  static Future<void> _showFullScreen(BuildContext context, Uint8List bytes) =>
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          fullscreenDialog: true,
-          builder: (context) => Scaffold(
-            backgroundColor: Colors.black,
-            appBar: AppBar(
-              backgroundColor: Colors.black,
-              foregroundColor: Colors.white,
-              title: const Text('Generated Image'),
-            ),
-            body: InteractiveViewer(
-              maxScale: 6,
-              child: Center(child: Image.memory(bytes, fit: BoxFit.contain)),
-            ),
-          ),
-        ),
-      );
+  static Future<void> _showFullScreen(
+    BuildContext context,
+    AgentChatItem item,
+    Uint8List bytes,
+  ) => showAgentChatImageViewer(
+    context,
+    images: <AgentChatViewerImage>[
+      AgentChatViewerImage(
+        image: MemoryImage(bytes),
+        name: item.imagePath?.split('/').last ?? 'Generated Image',
+        bytes: () async => bytes,
+      ),
+    ],
+  );
 }

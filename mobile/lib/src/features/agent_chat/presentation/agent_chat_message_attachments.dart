@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:alera_agent_chat/alera_agent_chat.dart';
@@ -5,6 +6,7 @@ import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
 import 'package:alera_mobile/src/design_system/icons/alera_file_icon.dart';
 import 'package:alera_mobile/src/design_system/icons/alera_icons.dart';
 import 'package:alera_mobile/src/features/agent_chat/application/agent_chat_attachment_previews.dart';
+import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_attachment_viewer.dart';
 import 'package:alera_mobile/src/features/agent_chat/presentation/agent_chat_markdown.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -34,6 +36,11 @@ class const AgentChatMessageAttachmentsView({
             )
             .length ==
         1;
+    // Tapping an image opens the pager over this message's images.
+    final images = <AgentChatAttachment>[
+      for (final attachment in split.media)
+        if (agentChatAttachmentShape(attachment) != .video) attachment,
+    ];
     return Column(
       crossAxisAlignment: .end,
       mainAxisSize: .min,
@@ -52,6 +59,15 @@ class const AgentChatMessageAttachmentsView({
                     key: ValueKey<String>('agent-chat-media-$index'),
                     attachment: attachment,
                     single: single,
+                    onOpen: images.contains(attachment)
+                        ? () => unawaited(
+                            openAgentChatAttachmentViewer(
+                              context,
+                              images,
+                              images.indexOf(attachment),
+                            ),
+                          )
+                        : null,
                   ),
               ],
             ),
@@ -78,6 +94,7 @@ class const _MediaTile({
   super.key,
   required final AgentChatAttachment attachment,
   required final bool single,
+  final VoidCallback? onOpen,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -128,21 +145,25 @@ class const _MediaTile({
           );
     return Semantics(
       image: true,
+      button: onOpen != null,
       label: attachment.displayName,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AleraTokens.radiusLg * 2),
-        child: shape == .video
-            ? placeholder
-            : path == null
-            ? remote
-            : Image.file(
-                File(path),
-                width: width,
-                height: height,
-                fit: fit,
-                cacheHeight: (height * 3).round(),
-                errorBuilder: (_, _, _) => remote,
-              ),
+      child: GestureDetector(
+        onTap: onOpen,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(AleraTokens.radiusLg * 2),
+          child: shape == .video
+              ? placeholder
+              : path == null
+              ? remote
+              : Image.file(
+                  File(path),
+                  width: width,
+                  height: height,
+                  fit: fit,
+                  cacheHeight: (height * 3).round(),
+                  errorBuilder: (_, _, _) => remote,
+                ),
+        ),
       ),
     );
   }
