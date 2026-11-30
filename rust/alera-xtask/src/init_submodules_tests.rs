@@ -1,21 +1,33 @@
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use alera_core::child_process::windowless_command;
 use tempfile::TempDir;
 
 use super::{parse_nested_submodule_paths, run, run_with_submodules};
 
+/// Serializes the process-wide `GIT_CONFIG_*` variables against every test
+/// that spawns git. Setting or clearing them is three separate writes, so a
+/// git started in between sees `GIT_CONFIG_COUNT=1` without its key and fails
+/// with "missing config key". Any test that runs git while another test may
+/// hold [FileProtocolAllowGuard] must hold this lock for as long as it spawns.
 static GIT_CONFIG_ENV_LOCK: Mutex<()> = Mutex::new(());
 
+/// A failed test must not poison the lock for the tests after it.
+fn git_config_env_lock() -> MutexGuard<'static, ()> {
+    GIT_CONFIG_ENV_LOCK
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+}
+
 struct FileProtocolAllowGuard {
-    _lock: std::sync::MutexGuard<'static, ()>,
+    _lock: MutexGuard<'static, ()>,
 }
 
 impl FileProtocolAllowGuard {
     fn acquire() -> Self {
-        let lock = GIT_CONFIG_ENV_LOCK.lock().expect("git config env lock");
+        let lock = git_config_env_lock();
         unsafe {
             std::env::set_var("GIT_CONFIG_COUNT", "1");
             std::env::set_var("GIT_CONFIG_KEY_0", "protocol.file.allow");
@@ -171,6 +183,8 @@ fn missing_git_metadata_fails() {
 
 #[test]
 fn refuses_a_dirty_submodule_checkout() {
+    // Both the fixture and `run_with_submodules` spawn git.
+    let _git_config_env = git_config_env_lock();
     let parent_dir = TempDir::new().expect("parent");
     let child_dir = TempDir::new().expect("child");
     let parent = parent_dir.path();
