@@ -6,7 +6,7 @@ import 'package:alera/src/features/runs/application/run_actions.dart';
 import 'package:alera/src/features/runs/domain/run_snapshot.dart';
 import 'package:alera/src/features/runs/presentation/run_actions_bar.dart';
 import 'package:alera/src/features/runs/presentation/run_workspace_actions.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// What a run in Planning shows: the coordinator is writing the plan, or it

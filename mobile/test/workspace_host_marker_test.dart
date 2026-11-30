@@ -9,9 +9,11 @@ import 'package:alera_mobile/src/features/runtime/infra/mobile_runtime_workspace
 import 'package:alera_mobile/src/features/workbench/application/mobile_workspace_rows.dart';
 import 'package:alera_mobile/src/features/workbench/application/workspace_listing_tree.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/workspace_row_widgets.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import 'support/tooltip_finder.dart';
 
 const _local = WorkspaceSummary(
   id: 'workspace-local',
@@ -101,7 +103,7 @@ void main() {
     );
     expect(find.byKey(const Key('workspace-tray-host')), findsOneWidget);
     expect(find.byIcon(LucideIcons.apple), findsOneWidget);
-    expect(find.byTooltip('Studio Mac (macOS)'), findsOneWidget);
+    expect(findTooltip('Studio Mac (macOS)'), findsOneWidget);
     // The row merges its children into one node, so the alias is part of
     // what a screen reader says for the row.
     expect(
@@ -136,7 +138,7 @@ void main() {
         platform: 'win32',
       ),
     );
-    expect(find.byTooltip('Build Box (Windows)'), findsOneWidget);
+    expect(findTooltip('Build Box (Windows)'), findsOneWidget);
     expect(
       find.descendant(
         of: find.byKey(const Key('workspace-tray-host')),
@@ -151,7 +153,7 @@ void main() {
       host: const MobileWorkspaceHost(id: 'ssh-bsd', alias: 'Attic'),
     );
     expect(find.byIcon(AleraIcons.host), findsOneWidget);
-    expect(find.byTooltip('Attic'), findsOneWidget);
+    expect(findTooltip('Attic'), findsOneWidget);
   });
 
   testWidgets('a local row shows no host icon', (tester) async {

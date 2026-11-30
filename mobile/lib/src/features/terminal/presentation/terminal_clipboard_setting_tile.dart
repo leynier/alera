@@ -1,5 +1,5 @@
 import 'package:alera_mobile/src/features/terminal/application/terminal_clipboard_settings_controller.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// The OSC 52 opt-in as a settings row inside the Terminal group's card. Kept

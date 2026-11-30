@@ -111,7 +111,7 @@ class const _WorkspaceTabChip({
   }
 
   Widget _buildChip(BuildContext context, String title, WidgetRef ref) {
-    return GestureDetector(
+    final chip = GestureDetector(
       onSecondaryTapDown: (details) =>
           unawaited(_openContextMenu(context, details.globalPosition, ref)),
       child: Material(
@@ -141,6 +141,12 @@ class const _WorkspaceTabChip({
                       ? AleraTokens.foreground
                       : AleraTokens.foregroundMuted,
                 ),
+                if (tab.kind == WorkspaceTabKind.agentChat)
+                  if (tab.agentChatId case final String chatId)
+                    AgentChatTabStatusDot(
+                      workspaceId: tab.workspaceId,
+                      chatId: chatId,
+                    ),
                 if (status case final entry?) ...<Widget>[
                   const SizedBox(width: AleraTokens.space4),
                   Tooltip(
@@ -163,13 +169,24 @@ class const _WorkspaceTabChip({
                   constraints: BoxConstraints(
                     maxWidth: _tabTitleMaxWidth(tab.kind),
                   ),
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    softWrap: false,
-                    overflow: .ellipsis,
-                    style: _tabTitleStyle(context, tab, active: active),
-                  ),
+                  child: switch (tab.agentChatId) {
+                    final chatId? when tab.kind == WorkspaceTabKind.agentChat =>
+                      AgentChatTitleText(
+                        chat: AgentChatRef(
+                          chatId: chatId,
+                          workspaceId: tab.workspaceId,
+                        ),
+                        title: title,
+                        style: _tabTitleStyle(context, tab, active: active),
+                      ),
+                    _ => Text(
+                      title,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: .ellipsis,
+                      style: _tabTitleStyle(context, tab, active: active),
+                    ),
+                  },
                 ),
                 const SizedBox(width: AleraTokens.space4),
                 if (tab.payload['agentTitleStatus'] == 'generating') ...[
@@ -197,6 +214,11 @@ class const _WorkspaceTabChip({
         ),
       ),
     );
+    return switch (tab.agentChatId) {
+      final chatId? when tab.kind == WorkspaceTabKind.agentChat =>
+        AgentChatTabHover(chatId: chatId, child: chip),
+      _ => chip,
+    };
   }
 }
 
@@ -211,6 +233,7 @@ enum _TabMenuAction {
   closeRight,
   changeTitle,
   generateTitle,
+  regenerateTitle,
 }
 
 class const _WorkspaceTabLeadingIcon({
@@ -238,6 +261,11 @@ class const _WorkspaceTabLeadingIcon({
         size: AleraTokens.iconSm,
         color: color,
       ),
+      WorkspaceTabKind.agentChat => AgentChatProviderIcon(
+        key: ValueKey<String>('workspace-tab-agent-chat-icon-${tab.id}'),
+        provider: tab.agentChatProvider ?? '',
+        color: color,
+      ),
     };
   }
 }
@@ -260,6 +288,7 @@ double _tabTitleMaxWidth(WorkspaceTabKind kind) {
     WorkspaceTabKind.pdf ||
     WorkspaceTabKind.gitDiff => 180,
     WorkspaceTabKind.terminal => 92,
+    WorkspaceTabKind.agentChat => 132,
   };
 }
 

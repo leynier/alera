@@ -3,7 +3,7 @@ import 'package:alera_mobile/src/design_system/layout/alera_dialog.dart';
 import 'package:alera_mobile/src/features/runtime/domain/workspace_summary.dart';
 import 'package:alera_mobile/src/features/workbench/application/workspace_relocation_controller.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/background_submission.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 Future<void> showWorkspaceRelocationDialog(

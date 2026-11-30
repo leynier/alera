@@ -20,7 +20,7 @@ import 'package:alera_mobile/src/features/workbench/presentation/workspace_reloc
 import 'package:alera_mobile/src/features/workbench/presentation/workspace_relocation_recovery_launcher.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/workspace_removal_launcher.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/workspace_tags_sheet.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';

@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:alera/src/app/theme/alera_tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 /// Opens and closes an [AleraPopover] from outside its anchor, and lets the

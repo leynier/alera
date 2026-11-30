@@ -15,7 +15,7 @@ import 'package:alera/src/features/agent_status/domain/agent_status.dart';
 import 'package:alera/src/features/agent_status/presentation/agent_identity_icon.dart';
 import 'package:alera/src/features/settings/presentation/panes/agent_profile_managed_editor.dart';
 import 'package:alera/src/features/settings/presentation/rows/settings_rows.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class const AgentProfileEditor({
   super.key,

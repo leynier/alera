@@ -10,7 +10,7 @@ import 'package:alera_mobile/src/features/runtime/domain/mobile_workspace_panels
 import 'package:alera_mobile/src/features/workbench/presentation/pull_request_agent_dispatch.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/pull_request_panel_actions.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/pull_request_restack_button.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 

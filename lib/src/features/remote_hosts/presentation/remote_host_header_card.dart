@@ -8,7 +8,7 @@ import 'package:alera/src/features/remote_hosts/application/remote_hosts_state.d
 import 'package:alera/src/features/remote_hosts/domain/remote_host_status.dart';
 import 'package:alera/src/features/remote_hosts/presentation/remote_host_status_badge.dart';
 import 'package:alera/src/shared/format_timestamp.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 // Wide enough for the longest label ("Install Runtime", "Connecting…"), so
 // the header does not shift while the action changes.

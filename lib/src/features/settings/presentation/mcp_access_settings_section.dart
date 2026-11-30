@@ -3,7 +3,7 @@ import 'package:alera/src/design_system/icons/alera_icons.dart';
 import 'package:alera/src/features/mcp_access/presentation/mcp_access_settings_pane.dart';
 import 'package:alera/src/features/settings/presentation/settings_sections.dart';
 import 'package:alera/src/features/webhooks/presentation/webhooks_settings.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 const List<SettingsGroupSpec> mcpAccessGroups = <SettingsGroupSpec>[
   SettingsGroupSpec(id: 'control', title: 'MCP Control'),

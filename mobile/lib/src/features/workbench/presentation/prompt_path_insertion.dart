@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 final RegExp _promptPathControlCharacters = RegExp(r'[\u0000-\u001F\u007F]');
 

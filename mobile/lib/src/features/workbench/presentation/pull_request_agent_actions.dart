@@ -6,7 +6,7 @@ import 'package:alera_mobile/src/design_system/icons/alera_icons.dart';
 import 'package:alera_mobile/src/design_system/menus/alera_action_sheet.dart';
 import 'package:alera_mobile/src/features/workbench/domain/pull_request_agent_watch.dart';
 import 'package:alera_mobile/src/features/workbench/domain/pull_request_agent_watch_scope.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class const PullRequestWatchSheetResult({
   required final PullRequestAgentWatchMode mode,

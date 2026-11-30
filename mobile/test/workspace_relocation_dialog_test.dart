@@ -4,7 +4,7 @@ import 'package:alera_mobile/src/features/workbench/application/workbench_provid
 import 'package:alera_mobile/src/features/workbench/presentation/background_setup_job_host.dart';
 import 'package:alera_mobile/src/app/theme/alera_theme.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/workspace_relocation_dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

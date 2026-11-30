@@ -5,7 +5,7 @@ import 'package:alera_mobile/src/features/accounts/application/cloud_accounts_co
 import 'package:alera_mobile/src/features/configuration_sync/application/configuration_sync_service.dart';
 import 'package:alera_mobile/src/features/configuration_sync/application/configuration_sync_controller.dart';
 import 'package:alera_mobile/src/features/hosts/application/paired_hosts_controller.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class const ConfigurationSyncScreen({super.key}) extends ConsumerWidget {

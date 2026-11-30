@@ -4,7 +4,7 @@ import 'package:alera/src/design_system/buttons/alera_icon_button.dart';
 import 'package:alera/src/design_system/icons/alera_icons.dart';
 import 'package:alera/src/features/mobile_devices/domain/mobile_device.dart';
 import 'package:alera/src/shared/format_timestamp.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class const MobileDeviceListRow({
   super.key,

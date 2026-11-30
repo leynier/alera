@@ -2,7 +2,7 @@ import 'package:alera/src/app/theme/alera_tokens.dart';
 import 'package:alera/src/design_system/badges/alera_badge.dart';
 import 'package:alera/src/design_system/feedback/alera_inline_notice.dart';
 import 'package:alera/src/design_system/forms/alera_text_field.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One answer of an [AleraGateCard]. [requiresNotes] keeps the option
 /// disabled until the notes field holds text; [busyLabel] replaces the label

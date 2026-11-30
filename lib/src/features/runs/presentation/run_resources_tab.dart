@@ -11,7 +11,7 @@ import 'package:alera/src/features/runs/presentation/run_read_state.dart';
 import 'package:alera/src/features/runs/presentation/run_resources_selection.dart';
 import 'package:alera/src/features/runs/presentation/run_workspace_actions.dart';
 import 'package:alera/src/shared/infra/runtime/runtime_host_providers.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Cleanup as an action of an isolated run: select resources, review the

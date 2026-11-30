@@ -11,7 +11,7 @@ import 'package:alera/src/features/linked_issues/presentation/link_issue_dialog.
 import 'package:alera/src/features/workbench/domain/remote_workspace.dart';
 import 'package:alera/src/features/workbench/domain/workspace.dart';
 import 'package:alera/src/shared/infra/uri/uri_providers.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const String openLinkedIssueMenuAction = 'open-linked-issue';

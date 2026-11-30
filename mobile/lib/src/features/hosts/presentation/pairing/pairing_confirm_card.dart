@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
 import 'package:alera_mobile/src/features/hosts/domain/pairing_offer.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Confirmation step shown once an offer parses: host identity, endpoint,
 /// a live expiry countdown, and an optional device name before pairing.

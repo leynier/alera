@@ -2,7 +2,7 @@ import 'package:alera/src/features/workbench/domain/terminal_path_paste.dart';
 import 'package:alera/src/features/workbench/domain/workspace_relative_path.dart';
 import 'package:alera/src/features/workbench/presentation/terminal_runtime.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 String terminalAbsolutePath({
@@ -21,12 +21,15 @@ String terminalAbsolutePath({
 
 abstract interface class TerminalPathDragPayload {
   Iterable<String> get paths;
+  String? get workspaceId;
 }
 
-class const TerminalPathDragData({required this.paths})
+class const TerminalPathDragData({required this.paths, this.workspaceId})
     implements TerminalPathDragPayload {
   @override
   final List<String> paths;
+  @override
+  final String? workspaceId;
 }
 
 /// Path drag source for explorer and source control rows.

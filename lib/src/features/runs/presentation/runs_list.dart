@@ -3,7 +3,7 @@ import 'package:alera/src/design_system/layout/alera_section_header.dart';
 import 'package:alera/src/design_system/lists/alera_activity_row.dart';
 import 'package:alera/src/features/runs/domain/run_summary.dart';
 import 'package:alera/src/features/runs/presentation/run_status.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The master list: filters, then Attention, Active and History groups.
 class const RunsList({

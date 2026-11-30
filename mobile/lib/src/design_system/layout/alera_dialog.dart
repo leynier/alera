@@ -1,5 +1,5 @@
 import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Base modal scaffold with Alera's surface, inset padding, radius and subtle
 /// border. Optionally constrains the content via [maxWidth] / [maxHeight].

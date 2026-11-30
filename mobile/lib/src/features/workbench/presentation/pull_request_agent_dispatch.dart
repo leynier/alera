@@ -17,7 +17,7 @@ import 'package:alera_mobile/src/features/workbench/domain/pull_request_agent_wa
 import 'package:alera_mobile/src/features/workbench/domain/pull_request_agent_watch_scope.dart';
 import 'package:alera_mobile/src/features/workspace_agent_comments/domain/workspace_agent_comment_target.dart';
 import 'package:alera_mobile/src/features/workspace_agent_comments/presentation/workspace_agent_comment_dispatch_sheet.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const _agentDispatchMessage =

@@ -1,5 +1,5 @@
 import 'package:alera/src/app/theme/alera_tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Compact icon button used across the sidebar header, search bar and
 /// secondary toolbars. Honors the design system tokens (radius, foreground,

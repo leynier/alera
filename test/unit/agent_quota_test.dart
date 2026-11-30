@@ -111,6 +111,46 @@ void main() {
     expect(snapshot.windows.first.remainingPercent, 80);
   });
 
+  test('parses Muse windows and names the tier', () {
+    final snapshot = AgentQuotaSnapshot.fromJson(<String, Object?>{
+      'provider': 'muse',
+      'accountId': 'default',
+      'displayName': 'Pro',
+      'status': 'ok',
+      'updatedAt': 1_764_000_000_000,
+      'windows': <Object?>[
+        <String, Object?>{
+          'label': 'Session',
+          'usedPercent': 40,
+          'windowMinutes': 300,
+          'resetsAt': 1_764_003_600_000,
+        },
+        <String, Object?>{
+          'label': 'Weekly',
+          'usedPercent': 12,
+          'windowMinutes': 10080,
+          'resetsAt': 1_764_500_000_000,
+        },
+      ],
+      'buckets': <Object?>[],
+    });
+
+    expect(snapshot.provider, AgentQuotaProviderId.muse);
+    expect(snapshot.pinKey, 'muse');
+    expect(snapshot.windows.map((window) => window.label), <String>[
+      'Session',
+      'Weekly',
+    ]);
+    expect(snapshot.remainingPercent, 60);
+    expect(museTierLabel(snapshot), 'Pro');
+    final untiered = AgentQuotaSnapshot.fromJson(<String, Object?>{
+      'provider': 'muse',
+      'displayName': 'Muse Code',
+      'status': 'unavailable',
+    });
+    expect(museTierLabel(untiered), isNull);
+  });
+
   test('parses OpenCode estimated windows and spend amounts', () {
     final snapshot = AgentQuotaSnapshot.fromJson(<String, Object?>{
       'provider': 'opencode',

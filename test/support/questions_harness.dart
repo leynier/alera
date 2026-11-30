@@ -3,7 +3,7 @@ import 'package:alera/src/features/activity/application/activity_attention.dart'
 import 'package:alera/src/features/activity/application/activity_navigation.dart';
 import 'package:alera/src/features/activity/domain/activity_section.dart';
 import 'package:alera/src/features/activity/presentation/activity_page.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

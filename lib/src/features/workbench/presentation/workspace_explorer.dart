@@ -28,10 +28,11 @@ import 'package:alera/src/shared/infra/git/git_backend.dart';
 import 'package:alera/src/shared/infra/git/git_explorer_status.dart';
 import 'package:alera/src/shared/infra/git/git_providers.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_directory_tree/flutter_directory_tree.dart' as tree;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:alera/src/design_system/compat/legacy_material_scope.dart';
 
 part 'workspace_explorer_actions.dart';
 part 'workspace_explorer_refresh.dart';
@@ -444,26 +445,28 @@ class _WorkspaceExplorerState extends ConsumerState<WorkspaceExplorer> {
                       hoverColor: AleraTokens.surface,
                       roundedCorners: false,
                     ),
-                    child: tree.DirectoryTreeView(
-                      controller: _controller,
-                      scrollController: _scrollController,
-                      padding: const .symmetric(vertical: AleraTokens.space4),
-                      expanderSize: AleraTokens.space24,
-                      expanderGap: 0,
-                      expanderBuilder: _buildExpander,
-                      contextMenuDelegate: _ExplorerMenuDelegate(
-                        fileManagerLabel: _folderOpener.fileManagerLabel,
-                        canReveal: !widget.workspace.isRemote,
-                        canFocusSourceControlFolders:
-                            widget.onFocusSourceControlFolder != null,
-                        isFocusedSourceControlRoot: (node) {
-                          return _entryByNodeId[node.id]?.relativePath ==
-                              widget.focusedSourceControlRoot;
-                        },
-                        onMenuOpening: _suppressBackgroundMenuOnce,
-                        onAction: _handleMenuAction,
+                    child: LegacyMaterialScope(
+                      child: tree.DirectoryTreeView(
+                        controller: _controller,
+                        scrollController: _scrollController,
+                        padding: const .symmetric(vertical: AleraTokens.space4),
+                        expanderSize: AleraTokens.space24,
+                        expanderGap: 0,
+                        expanderBuilder: _buildExpander,
+                        contextMenuDelegate: _ExplorerMenuDelegate(
+                          fileManagerLabel: _folderOpener.fileManagerLabel,
+                          canReveal: !widget.workspace.isRemote,
+                          canFocusSourceControlFolders:
+                              widget.onFocusSourceControlFolder != null,
+                          isFocusedSourceControlRoot: (node) {
+                            return _entryByNodeId[node.id]?.relativePath ==
+                                widget.focusedSourceControlRoot;
+                          },
+                          onMenuOpening: _suppressBackgroundMenuOnce,
+                          onAction: _handleMenuAction,
+                        ),
+                        nodeBuilder: _buildNode,
                       ),
-                      nodeBuilder: _buildNode,
                     ),
                   ),
           ),

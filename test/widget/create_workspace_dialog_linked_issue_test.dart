@@ -3,7 +3,7 @@ import 'package:alera/src/features/linked_issues/presentation/issue_url_field.da
 import 'package:alera/src/features/projects/domain/project.dart';
 import 'package:alera/src/features/workbench/domain/background_setup_job.dart';
 import 'package:alera/src/features/workbench/presentation/create_workspace_dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _url = 'https://github.com/leynier/alera/issues/758';

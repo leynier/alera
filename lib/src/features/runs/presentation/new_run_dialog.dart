@@ -19,7 +19,7 @@ import 'package:alera/src/features/runs/presentation/new_run_form.dart';
 import 'package:alera/src/features/runs/presentation/run_remote_workspaces_notice.dart';
 import 'package:alera/src/features/workbench/application/workbench_controller.dart';
 import 'package:alera/src/features/workbench/presentation/workbench_dialog_launchers.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 Future<void> showNewRunDialog(BuildContext context) =>

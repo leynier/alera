@@ -7,7 +7,7 @@ import 'package:alera/src/features/remote_hosts/application/remote_host_action_r
 import 'package:alera/src/features/remote_hosts/domain/remote_host_form_values.dart';
 import 'package:alera/src/features/remote_hosts/domain/ssh_address.dart';
 import 'package:alera/src/features/remote_hosts/domain/ssh_target.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 const String sshAddressHelperText =
     'Same address you give the ssh command. Port is optional.';

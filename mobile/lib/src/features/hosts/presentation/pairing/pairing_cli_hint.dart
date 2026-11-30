@@ -1,5 +1,5 @@
 import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Desktop pairing path, shared by the manual-first screen and the paste
 /// sheet so both describe the same steps.

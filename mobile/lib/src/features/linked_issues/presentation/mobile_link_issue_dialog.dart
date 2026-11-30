@@ -2,7 +2,7 @@ import 'package:alera_mobile/src/features/linked_issues/application/linked_issue
 import 'package:alera_mobile/src/features/linked_issues/domain/mobile_linked_issue.dart';
 import 'package:alera_mobile/src/features/linked_issues/presentation/mobile_issue_url_field.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/background_submission.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Links a workspace issue in the background and reports the outcome globally.

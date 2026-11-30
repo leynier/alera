@@ -1,7 +1,7 @@
 import 'package:alera/src/design_system/alera_preview.dart';
 import 'package:alera/src/design_system/badges/alera_attention_chip.dart';
 import 'package:alera/src/design_system/icons/alera_icons.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 @AleraPreview(name: 'Tones', group: 'Attention chip', size: Size(320, 80))
 Widget aleraAttentionChipPreview() => Row(

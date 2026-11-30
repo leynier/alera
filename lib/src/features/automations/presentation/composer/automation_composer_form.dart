@@ -7,7 +7,7 @@ import 'package:alera/src/features/automations/presentation/composer/automation_
 import 'package:alera/src/features/automations/presentation/composer/automation_composer_status.dart';
 import 'package:alera/src/features/automations/presentation/composer/automation_prompt_editor.dart';
 import 'package:alera_automations/alera_automations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// The prompt-first body of the composer: name, prompt, one chip per

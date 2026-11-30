@@ -15,7 +15,7 @@ import 'package:alera_mobile/src/features/automations/presentation/detail/mobile
 import 'package:alera_mobile/src/features/automations/presentation/mobile_automation_actions.dart';
 import 'package:alera_mobile/src/features/automations/presentation/mobile_automation_run_sheet.dart';
 import 'package:alera_mobile/src/features/automations/presentation/mobile_automation_tone.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// One automation as a full screen that follows runtime events while open:

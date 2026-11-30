@@ -2,7 +2,7 @@ import 'package:alera_mobile/src/features/updater/application/mobile_update_prov
 import 'package:alera_mobile/src/features/updater/domain/mobile_release.dart';
 import 'package:alera_mobile/src/features/updater/infra/mobile_external_browser.dart';
 import 'package:alera_mobile/src/features/updater/presentation/mobile_update_prompt.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

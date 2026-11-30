@@ -15,6 +15,7 @@ quotaSearchEntries = buildSettingsSearchEntryCatalog(const {
         'antigravity',
         'minimax',
         'z.ai',
+        'muse',
         'order',
         'pin',
         'pinned',

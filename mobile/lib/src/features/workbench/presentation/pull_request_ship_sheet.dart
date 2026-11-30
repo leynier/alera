@@ -9,7 +9,7 @@ import 'package:alera_mobile/src/features/workbench/domain/pull_request_agent_wa
 import 'package:alera_mobile/src/features/workbench/domain/pull_request_agent_watch_scope.dart';
 import 'package:alera_mobile/src/features/workbench/domain/pull_request_ship_follow_up.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/background_submission.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Whether Ship should ask All vs Staged. A loaded snapshot with no entries
 /// ships staged without the choice, matching desktop. A missing snapshot

@@ -7,7 +7,7 @@ import 'package:alera/src/features/pull_requests/domain/review_stack_workspace_m
 import 'package:alera/src/features/pull_requests/domain/update_review_result.dart';
 import 'package:alera/src/features/pull_requests/presentation/pull_request_review_view.dart';
 import 'package:alera/src/features/pull_requests/presentation/pull_request_stack_link_dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _firstReview = HostedReview(

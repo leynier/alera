@@ -8,6 +8,7 @@ use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
 #[cfg(test)]
 mod cache_release_tests;
 mod history;
+mod machine_load;
 mod process_tree;
 mod sampling_cadence;
 mod snapshot_payload;
@@ -18,6 +19,7 @@ use snapshot_payload::{
     accumulate, memory_usage_percent, process_json, APP_HISTORY_KEY, HOST_HISTORY_KEY,
 };
 
+pub(crate) use machine_load::machine_load;
 pub use process_tree::{ProcessIndex, ShellProcess};
 pub use sampling_cadence::{
     clamp_resource_interval, resource_idle_stop_for, RESOURCE_IDLE_STOP, RESOURCE_SAMPLE_INTERVAL,

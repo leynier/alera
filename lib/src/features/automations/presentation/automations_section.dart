@@ -14,7 +14,7 @@ import 'package:alera/src/features/automations/presentation/catalog/automation_c
 import 'package:alera/src/features/automations/presentation/catalog/automation_catalog_list.dart';
 import 'package:alera/src/features/automations/presentation/composer/automation_composer_dialog.dart';
 import 'package:alera_automations/alera_automations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Opens New Automation from the scope the catalog is looking at.

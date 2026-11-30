@@ -13,7 +13,7 @@ import 'package:alera_mobile/src/features/runs/presentation/run_overview_tab.dar
 import 'package:alera_mobile/src/features/runs/presentation/run_status.dart';
 import 'package:alera_mobile/src/features/runs/presentation/run_task_screen.dart';
 import 'package:alera_mobile/src/features/runs/presentation/run_timeline_view.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Opens a run, optionally scrolled to one of its gates.

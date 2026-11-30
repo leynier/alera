@@ -1,7 +1,7 @@
 import 'package:alera/src/design_system/alera_preview.dart';
 import 'package:alera/src/features/runtime_host/domain/runtime_host_status.dart';
 import 'package:alera/src/features/runtime_host/presentation/runtime_host_status_panel.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 @AleraPreview(name: 'Runtime Chip Running', group: 'Status Bar')
 Widget runtimeHostStatusChipRunningPreview() => Material(

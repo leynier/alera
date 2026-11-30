@@ -1,5 +1,5 @@
 import 'package:alera/src/app/theme/alera_tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Pages loaded after the first one. The first page comes from a watched
 /// provider that refreshes on runtime events; any refresh or filter change

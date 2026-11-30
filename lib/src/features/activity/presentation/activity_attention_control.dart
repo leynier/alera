@@ -1,3 +1,4 @@
+import 'package:alera_agent_chat/alera_agent_chat.dart';
 import 'package:alera_automations/alera_automations.dart';
 
 import 'dart:async';
@@ -16,7 +17,7 @@ import 'package:alera/src/features/runs/application/run_board_pages.dart';
 import 'package:alera/src/features/runs/application/run_providers.dart';
 import 'package:alera/src/features/runs/domain/run_summary.dart';
 import 'package:alera/src/features/runs/presentation/run_status.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// The status-bar tooltip: the total, plus every section the host could not
@@ -87,6 +88,12 @@ class _ActivityAttentionControlState
             } else {
               navigation.open(section);
             }
+          case ActivitySection.chatTasks:
+            navigation
+              ..open(section)
+              ..filterChatTaskBucket(
+                count > 0 ? AgentChatTaskBucket.attention : null,
+              );
         }
       });
 
@@ -257,6 +264,10 @@ class const _ActivityAttentionCard({
         count == 0
             ? 'No automations need attention'
             : '$label ${count == 1 ? 'automation needs' : 'automations need'} attention',
+      ActivitySection.chatTasks =>
+        count == 0
+            ? 'No chat tasks need attention'
+            : '$label chat ${count == 1 ? 'task needs' : 'tasks need'} attention',
     };
   }
 }

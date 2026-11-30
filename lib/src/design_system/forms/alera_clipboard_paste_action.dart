@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Lets a field consume non-text clipboard content before Flutter pastes text.
 final class AleraClipboardPasteAction(final Future<bool> Function() _onPaste)

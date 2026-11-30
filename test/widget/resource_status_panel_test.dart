@@ -3,7 +3,7 @@ import 'package:alera/src/features/resource_manager/domain/resource_snapshot.dar
 import 'package:alera/src/features/resource_manager/domain/resource_tree.dart';
 import 'package:alera/src/features/resource_manager/presentation/resource_status_chip.dart';
 import 'package:alera/src/features/resource_manager/presentation/resource_status_panel.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 ResourceSnapshot _snapshot({bool warming = false, String? error}) =>

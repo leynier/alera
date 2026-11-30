@@ -4,10 +4,12 @@ publish_to: 'none'
 version: 0.109.0+567
 
 environment:
-  sdk: ^3.13.7
-  flutter: ">=3.47.8"
+  sdk: ^3.14.0
+  flutter: ">=3.50.1"
 
 dependencies:
+  alera_agent_chat:
+    path: packages/alera_agent_chat
   alera_automations:
     path: packages/alera_automations
   alera_configuration:
@@ -63,8 +65,9 @@ dependencies:
   pretty_qr_code: ^3.6.0
   sentry: ^9.28.0
   flutter_soloud: ^4.1.7
+  material_ui: ^1.11.1
 dev_dependencies:
-  alchemist: ^0.14.0
+  alchemist: ^0.15.0
   build_runner: ^2.16.0
   dart_mappable_builder: ^4.9.0
   drift_dev: ^2.34.5

@@ -7,7 +7,7 @@ import 'package:alera/src/features/projects/infra/runtime_project_hosts_client.d
 import 'package:alera/src/features/remote_hosts/application/remote_hosts_state.dart';
 import 'package:alera/src/features/remote_hosts/presentation/remote_host_status_badge.dart';
 import 'package:alera/src/features/workbench/domain/remote_workspace.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One host a project is on: where it lives there, its state, how many
 /// workspaces use it, and the control that forgets it. [removalBlockedReason]

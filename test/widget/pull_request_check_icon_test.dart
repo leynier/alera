@@ -1,5 +1,5 @@
 import 'package:alera/src/features/pull_requests/presentation/pull_request_check_icon.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Widget _wrap(Widget child) => MaterialApp(home: Scaffold(body: child));

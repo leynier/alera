@@ -19,7 +19,7 @@ import 'package:alera/src/features/workbench/presentation/workbench_pane_focus_r
 import 'package:alera/src/features/settings/domain/alera_settings.dart';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:alera/src/features/automations/presentation/automation_terminal_banner.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -179,12 +179,12 @@ class _TerminalSurfaceState extends ConsumerState<TerminalSurface> {
         !resolved.allowInTerminal) {
       return KeyEventResult.ignored;
     }
-    KeyboardCommandDispatcher(
+    final handled = KeyboardCommandDispatcher(
       ref: ref,
       context: context,
       terminalSession: widget.session,
     ).dispatch(resolved.id);
-    return KeyEventResult.handled;
+    return handled ? KeyEventResult.handled : KeyEventResult.ignored;
   }
 
   @override

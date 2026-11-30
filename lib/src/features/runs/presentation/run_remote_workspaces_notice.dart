@@ -1,7 +1,7 @@
 import 'package:alera/src/design_system/feedback/alera_inline_notice.dart';
 import 'package:alera/src/features/workbench/domain/remote_workspace.dart';
 import 'package:alera/src/features/workbench/domain/workspace.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 const String runRemoteWorkspacesNoticeMessage =
     'Runs use workspaces on This Device. Remote workspaces are not listed.';

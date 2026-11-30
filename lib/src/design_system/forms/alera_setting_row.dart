@@ -1,5 +1,5 @@
 import 'package:alera/src/app/theme/alera_tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A labeled settings row: title (+ optional description) on the left and a
 /// fixed-width control on the right. Pair it with any control widget

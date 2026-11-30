@@ -6,7 +6,7 @@ import 'package:alera/src/features/error_reporting/application/user_facing_error
 import 'package:alera/src/features/settings/infra/alera_cli_skill_service.dart';
 import 'package:alera/src/features/settings/presentation/panes/alera_skill_install_control.dart';
 import 'package:alera/src/features/settings/presentation/panes/application_support_section.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:logging/logging.dart';
 

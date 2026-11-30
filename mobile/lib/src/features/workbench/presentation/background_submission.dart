@@ -1,5 +1,5 @@
 import 'package:alera_mobile/src/features/workbench/application/background_operations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Captures everything before removing the route; completion must never pop

@@ -8,7 +8,7 @@ import 'package:alera/src/features/automations/domain/automation_authoring_reque
 import 'package:alera/src/features/automations/presentation/automation_destructive_actions.dart';
 import 'package:alera/src/features/automations/presentation/composer/automation_composer_dialog.dart';
 import 'package:alera_automations/alera_automations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 enum _MoreAction { clone, pauseAndCancel, trash }

@@ -8,7 +8,7 @@ import 'package:alera/src/features/account/infra/runtime_alera_account_repositor
 import 'package:alera/src/features/account/presentation/account_settings_pane.dart';
 import 'package:alera/src/features/workbench/infra/terminal_host/terminal_host_protocol.dart';
 import 'package:alera/src/shared/infra/runtime/runtime_change_coalescer.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

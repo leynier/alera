@@ -7,7 +7,7 @@ import 'package:alera/src/design_system/icons/alera_icons.dart';
 import 'package:alera/src/features/agent_profiles/domain/cursor_model_catalog.dart';
 import 'package:alera/src/features/agent_profiles/domain/cursor_model_variant.dart';
 import 'package:alera/src/features/agent_profiles/domain/managed_agent_profile_options.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 const String _familyPrefix = 'family:';
 const String _customPrefix = 'custom:';

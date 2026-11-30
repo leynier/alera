@@ -1,6 +1,6 @@
 import 'package:alera/src/design_system/alera_preview.dart';
 import 'package:alera/src/design_system/feedback/alera_sparkline.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 @AleraPreview(name: 'Rising', group: 'Sparkline')
 Widget aleraSparklineRisingPreview() =>

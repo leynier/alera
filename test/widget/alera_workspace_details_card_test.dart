@@ -9,7 +9,7 @@ import 'package:alera/src/design_system/icons/alera_icons.dart';
 import 'package:alera/src/design_system/surfaces/alera_workspace_details_card.dart';
 import 'package:alera/src/design_system/surfaces/alera_workspace_review_row.dart';
 import 'package:alera/src/design_system/surfaces/workspace_details_density.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

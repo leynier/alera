@@ -9,7 +9,7 @@ import 'package:alera/src/features/mcp_access/domain/mcp_grant.dart';
 import 'package:alera/src/features/mcp_access/presentation/mcp_access_control_group.dart';
 import 'package:alera/src/features/mcp_access/presentation/mcp_connected_apps_group.dart';
 import 'package:alera/src/features/mcp_access/presentation/mcp_runtime_name_group.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

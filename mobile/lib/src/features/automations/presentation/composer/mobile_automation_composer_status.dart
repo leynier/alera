@@ -5,7 +5,7 @@ import 'package:alera_mobile/src/design_system/feedback/alera_status_dot.dart';
 import 'package:alera_mobile/src/design_system/icons/alera_icons.dart';
 import 'package:alera_mobile/src/design_system/layout/alera_key_value_row.dart';
 import 'package:alera_mobile/src/features/automations/application/mobile_automation_composer_controller.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// The next scheduled times and what the runtime thinks of the draft, both

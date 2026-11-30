@@ -5,7 +5,7 @@ import 'package:alera/src/features/desktop_presence/infra/desktop_presence_chann
 import 'package:alera/src/features/app_window/application/app_window_controller.dart';
 import 'package:alera/src/features/app_window/application/app_window_state_repository.dart';
 import 'package:alera/src/features/app_window/domain/app_window_state.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

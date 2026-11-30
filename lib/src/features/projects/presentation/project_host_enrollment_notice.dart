@@ -3,7 +3,7 @@ import 'package:alera/src/design_system/feedback/alera_inline_notice.dart';
 import 'package:alera/src/features/projects/domain/project_host_enrollment.dart';
 import 'package:alera/src/features/projects/presentation/project_host_add_form.dart';
 import 'package:alera/src/features/projects/presentation/project_host_enrollment_controller.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// What New Workspace shows under the host picker when the project has no
 /// checkout on the selected host: the way to add it, or why it cannot be.

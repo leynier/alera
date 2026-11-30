@@ -19,7 +19,7 @@ import 'package:alera_mobile/src/features/workbench/presentation/pull_request_li
 import 'package:alera_mobile/src/features/workbench/presentation/pull_request_ship_sheet.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/archive_workspace_dialog.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/workspace_removal_launcher.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// The flows behind the Pull Request panel's controls: confirm, run the write

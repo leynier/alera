@@ -58,7 +58,7 @@ import 'package:alera/src/features/settings/domain/alera_settings.dart';
 import 'package:alera/src/features/workbench/presentation/workspace_details_overlay.dart';
 import 'package:alera/src/shared/infra/git/git_diff_models.dart';
 import 'package:alera/src/shared/infra/git/git_workspace_comparison.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -369,13 +369,7 @@ void main() {
     testWidgets('card remains readable with ${os.label} controls', (
       tester,
     ) async {
-      for (final (name, asset) in [
-        ('Inter', 'assets/fonts/Inter-Variable.ttf'),
-        ('JetBrains Mono', 'assets/fonts/JetBrainsMono-Variable.ttf'),
-      ]) {
-        final loader = FontLoader(name)..addFont(rootBundle.load(asset));
-        await loader.load();
-      }
+      // setUpAll loads the bundled Inter and JetBrains Mono fonts.
       final capture = GlobalKey();
       void action() {}
       await tester.pumpWidget(

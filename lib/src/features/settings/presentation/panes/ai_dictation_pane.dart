@@ -12,7 +12,7 @@ import 'package:alera/src/features/ai_dictation/presentation/ai_dictation_remote
 import 'package:alera/src/features/ai_dictation/presentation/ai_dictation_settings_test.dart';
 import 'package:alera/src/features/ai_dictation/infra/system_ai_dictation_recognizer.dart';
 import 'package:alera/src/features/settings/presentation/rows/settings_rows.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const _systemRecognitionConsentVersion = 1;

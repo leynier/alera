@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 abstract final class AleraTokens {
   // Core spacing ladder (matches desktop).
@@ -53,6 +53,10 @@ abstract final class AleraTokens {
   static const double emptyStateMaxWidth = 520.0;
   static const double conversationMaxWidth = 760.0;
   static const double chatBubbleMaxWidth = 620.0;
+
+  /// Share of a narrow transcript a sent message may span, so the bubble
+  /// still reads as right-aligned on a phone instead of filling the row.
+  static const double chatBubbleWidthFactor = 0.85;
   static const Size previewPhoneSize = Size(390, 844);
 
   // Control radii match desktop so ported DS widgets look identical.
@@ -105,6 +109,11 @@ abstract final class AleraTokens {
   static const Color onError = Color(0xFF2C0D0D);
   static const Color warning = Color(0xFFF59E0B);
   static const Color warningSubtle = Color(0x1FF59E0B);
+  static const Color syntaxKeyword = Color(0xFFC792EA);
+  static const Color syntaxOperator = Color(0xFF89DDFF);
+  static const Color syntaxFunction = Color(0xFF82AAFF);
+  static const Color syntaxLiteral = Color(0xFFFFCB6B);
+  static const Color syntaxVariable = Color(0xFFFFCC80);
   static const Color textSelection = Color(0x59E0E0E0);
   static const Color shadowSoft = Color(0x14000000);
   static const Color barrierDark = Color(0x8A000000);
@@ -113,6 +122,9 @@ abstract final class AleraTokens {
   static const Duration durationMid = Duration(milliseconds: 180);
   static const Duration durationSlow = Duration(milliseconds: 280);
   static const Duration durationSpin = Duration(milliseconds: 1200);
+
+  /// Refresh cadence of live elapsed-time labels such as "Working for 12s".
+  static const Duration elapsedTimeTick = Duration(seconds: 1);
 
   static const double monoFontSize = 12;
 

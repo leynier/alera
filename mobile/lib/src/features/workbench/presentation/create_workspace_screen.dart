@@ -37,7 +37,7 @@ import 'package:alera_mobile/src/features/workbench/presentation/prompt_attachme
 import 'package:alera_mobile/src/features/workbench/presentation/prompt_path_insertion.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/workspace_file_picker_sheet.dart';
 import 'package:alera_mobile/src/features/terminal/presentation/workspace_tabs_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 part 'create_workspace_linked_issue.dart';

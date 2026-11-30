@@ -5,7 +5,7 @@ class const KeyboardCommandMatch({
   required final int score,
 });
 
-const int defaultKeyboardCommandPaletteResultLimit = 50;
+const int defaultKeyboardCommandPaletteResultLimit = 64;
 
 /// Filters the central keyboard registry for Command Palette.
 List<KeyboardCommandMatch> filterKeyboardCommandPalette(

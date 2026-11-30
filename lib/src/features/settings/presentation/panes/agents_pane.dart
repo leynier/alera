@@ -1,5 +1,6 @@
 import 'package:alera/src/app/providers.dart';
 import 'package:alera/src/app/theme/alera_tokens.dart';
+import 'package:alera/src/design_system/forms/alera_dropdown_field.dart';
 import 'package:alera/src/design_system/forms/alera_setting_row.dart';
 import 'package:alera/src/design_system/layout/alera_settings_group.dart';
 import 'package:alera/src/features/settings/domain/alera_settings.dart';
@@ -9,7 +10,7 @@ import 'package:alera/src/features/settings/presentation/panes/alera_automations
 import 'package:alera/src/features/settings/presentation/panes/agents_cli_skill_control.dart';
 import 'package:alera/src/features/settings/presentation/panes/alera_orchestration_skill_control.dart';
 import 'package:alera/src/features/settings/presentation/rows/settings_rows.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Agent integration preferences: core and extra Alera skills, per-agent
@@ -175,6 +176,50 @@ class const AgentsSettingsPane({
                 value: agents.showTabTitlesInSidebar,
                 onChanged: (value) =>
                     controller.setShowTabTitlesInSidebar(value),
+              ),
+              AleraSettingRow(
+                title: 'Screen Reader Announcements',
+                description: 'What a screen reader hears while an agent chat works: when a turn starts, waits and ends, also each message the agent writes and keeps working after, or also each step.',
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: SizedBox(
+                    width: 200,
+                    child:
+                        AleraDropdownField<AgentChatScreenReaderAnnouncements>(
+                          key: const ValueKey<String>(
+                            'settings-screen-reader-announcements',
+                          ),
+                          value: agents.screenReaderAnnouncements,
+                          entries:
+                              <
+                                AleraDropdownFieldEntry<
+                                  AgentChatScreenReaderAnnouncements
+                                >
+                              >[
+                                for (final level
+                                    in AgentChatScreenReaderAnnouncements
+                                        .values)
+                                  AleraDropdownFieldEntry<
+                                    AgentChatScreenReaderAnnouncements
+                                  >(
+                                    value: level,
+                                    label: switch (level) {
+                                      AgentChatScreenReaderAnnouncements
+                                          .status =>
+                                        'Status Only',
+                                      AgentChatScreenReaderAnnouncements
+                                          .messages =>
+                                        'Status and Messages',
+                                      AgentChatScreenReaderAnnouncements
+                                          .everything =>
+                                        'Everything',
+                                    },
+                                  ),
+                              ],
+                          onChanged: controller.setScreenReaderAnnouncements,
+                        ),
+                  ),
+                ),
               ),
               SettingsSwitchRow(
                 title: 'Agent Status Notifications',

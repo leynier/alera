@@ -9,7 +9,7 @@ import 'package:alera/src/features/workbench/infra/terminal_clipboard.dart';
 import 'package:alera/src/features/workbench/presentation/terminal_composer_attachment_bar.dart';
 import 'package:alera/src/features/workbench/presentation/terminal_runtime.dart';
 import 'package:alera/src/shared/infra/uri/external_uri_launcher.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:alera/src/features/ai_dictation/presentation/ai_dictation_control.dart';
 import 'package:alera/src/features/ai_dictation/presentation/ai_dictation_target.dart';
 

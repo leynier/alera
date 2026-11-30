@@ -10,7 +10,7 @@ import 'package:alera/src/features/settings/presentation/panes/new_workspace_too
 import 'package:alera/src/features/automations/presentation/automation_settings_section.dart';
 import 'package:alera/src/features/settings/presentation/rows/settings_rows.dart';
 import 'package:alera/src/features/updater/presentation/update_settings_section.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// App-level preferences: storage, safety confirmations, runtime lifecycle,

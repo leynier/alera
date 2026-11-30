@@ -1,5 +1,5 @@
 import 'package:alera/src/features/diagnostics/application/diagnostics_providers.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Keeps the logger level and crash-reporting switch in sync with settings.

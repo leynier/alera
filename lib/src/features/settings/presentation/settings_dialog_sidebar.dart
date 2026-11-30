@@ -5,7 +5,7 @@ import 'package:alera/src/design_system/forms/alera_search_field.dart';
 import 'package:alera/src/design_system/layout/alera_section_header.dart';
 import 'package:alera/src/design_system/surfaces/alera_active_rail.dart';
 import 'package:alera/src/features/settings/presentation/settings_sections.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 const double _kSidebarWidth = 260;
 const double _kSidebarIconSize = 16;

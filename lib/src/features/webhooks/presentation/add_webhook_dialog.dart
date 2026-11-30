@@ -5,7 +5,7 @@ import 'package:alera/src/design_system/forms/alera_text_field.dart';
 import 'package:alera/src/design_system/layout/alera_dialog.dart';
 import 'package:alera/src/design_system/layout/alera_dialog_header.dart';
 import 'package:alera/src/features/webhooks/domain/runtime_webhook.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Creates the webhook; `kinds` is `null` when every event kind is selected.
 typedef WebhookCreator = Future<RuntimeWebhookCreation> Function(

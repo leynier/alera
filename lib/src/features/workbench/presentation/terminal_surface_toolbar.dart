@@ -11,7 +11,7 @@ import 'package:alera/src/features/workbench/domain/terminal_toolbar_placement.d
 import 'package:alera/src/features/workbench/infra/terminal_host/terminal_host_client_models.dart';
 import 'package:alera/src/features/workbench/presentation/terminal_pulse_dialog.dart';
 import 'package:alera/src/features/workbench/presentation/terminal_runtime.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class const TerminalSurfaceToolbar({
   super.key,

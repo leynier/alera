@@ -1,5 +1,5 @@
 import 'package:alera/src/design_system/layout/alera_horizontal_scroll_view.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Trailing toolbar or row actions sized to their intrinsic width so a
 /// sibling [Expanded] can use the rest of the parent [Row].

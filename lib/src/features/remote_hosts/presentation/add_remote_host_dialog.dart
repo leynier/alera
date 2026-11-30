@@ -10,7 +10,7 @@ import 'package:alera/src/features/remote_hosts/application/remote_hosts_control
 import 'package:alera/src/features/remote_hosts/presentation/add_remote_host_done_step.dart';
 import 'package:alera/src/features/remote_hosts/presentation/add_remote_host_install_step.dart';
 import 'package:alera/src/features/remote_hosts/presentation/remote_host_connection_form.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 enum AddRemoteHostStep(final String label) {

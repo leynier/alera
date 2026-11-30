@@ -74,7 +74,7 @@ import 'package:alera/src/features/workbench/presentation/workspace_external_act
 import 'package:alera/src/features/workbench/presentation/workspace_git_submission_dialog.dart';
 import 'package:alera/src/shared/infra/git/git_providers.dart';
 import 'package:alera/src/shared/infra/git/host_routed_git_backend.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 part 'workspace_details_overlay_actions.dart';

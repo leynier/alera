@@ -2,7 +2,7 @@ import 'package:alera/src/features/automations/application/automation_providers.
 import 'package:alera_automations/alera_automations.dart';
 import 'package:alera/src/features/automations/infra/runtime_automation_repository.dart';
 import 'package:alera/src/features/automations/presentation/automation_run_panel.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -76,6 +76,22 @@ void main() {
       'terminal:main-session-1',
     ]);
     expect(f.runtime.requestsOf('automation.takeOver'), isEmpty);
+  });
+
+  testWidgets('an agent chat run offers its chat instead of a terminal', (
+    tester,
+  ) async {
+    await mount(
+      tester,
+      run: <String, Object?>{
+        ...automationRunJson(tabId: null),
+        'chatId': 'chat-1',
+        'clientMessageId': 'automation:run-1:attempt-1',
+      },
+    );
+    expect(find.text('Open Chat'), findsOneWidget);
+    expect(find.text('Watch Terminal'), findsNothing);
+    expect(find.text('Open Workspace'), findsOneWidget);
   });
 
   testWidgets('Take Over is an explicit action with no extra dialog', (

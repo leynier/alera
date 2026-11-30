@@ -10,7 +10,7 @@ import 'package:alera/src/features/runtime_host/domain/runtime_host_status.dart'
 import 'package:alera/src/features/runtime_host/presentation/runtime_host_status_panel.dart';
 import 'package:alera/src/features/workbench/infra/terminal_host/terminal_host_client_models.dart';
 import 'package:alera/src/shared/infra/logging/app_logger.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class const RuntimeHostStatusBarControl({super.key})

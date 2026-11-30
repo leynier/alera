@@ -7,7 +7,7 @@ import 'package:alera/src/features/linked_issues/domain/linked_issue.dart';
 import 'package:alera/src/features/linked_issues/presentation/issue_url_field.dart';
 import 'package:alera/src/features/linked_issues/presentation/workspace_linked_issue_indicator.dart';
 import 'package:alera/src/features/linked_issues/presentation/workspace_linked_issue_menu.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 final _linkedAt = DateTime.utc(2026, 9, 12);

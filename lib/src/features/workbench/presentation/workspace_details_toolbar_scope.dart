@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Lets terminal controls share the workspace overlay without owning its state.
 class const WorkspaceDetailsToolbarScope({

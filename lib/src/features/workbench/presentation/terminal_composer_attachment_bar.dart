@@ -4,9 +4,10 @@ import 'package:alera/src/app/theme/alera_tokens.dart';
 import 'package:alera/src/design_system/buttons/alera_icon_button.dart';
 import 'package:alera/src/design_system/icons/alera_icons.dart';
 import 'package:alera/src/design_system/layout/alera_horizontal_scroll_view.dart';
+import 'package:alera/src/features/agent_chat/presentation/agent_chat_image_annotation_file.dart';
 import 'package:alera/src/features/workbench/domain/terminal_composer_attachment.dart';
 import 'package:alera/src/features/workbench/presentation/terminal_composer_image_preview.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class const TerminalComposerAttachmentBar({
   super.key,
@@ -14,6 +15,10 @@ class const TerminalComposerAttachmentBar({
   required final ValueChanged<String> onRemove,
   required final ValueChanged<String> onOpenFile,
   final bool enabled = true,
+
+  /// Swaps image [id] for the drawn copy at `path`; when set, the image
+  /// preview offers Draw on Image.
+  final void Function(String id, String path)? onReplaceImage,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -36,6 +41,7 @@ class const TerminalComposerAttachmentBar({
           onRemove: onRemove,
           onOpenFile: onOpenFile,
           enabled: enabled,
+          onReplaceImage: onReplaceImage,
         ),
       ),
     );
@@ -50,6 +56,7 @@ class const _AttachmentStrip({
   required final ValueChanged<String> onRemove,
   required final ValueChanged<String> onOpenFile,
   required final bool enabled,
+  required final void Function(String id, String path)? onReplaceImage,
 }) extends StatefulWidget {
   @override
   State<_AttachmentStrip> createState() => _AttachmentStripState();
@@ -80,6 +87,7 @@ class _AttachmentStripState extends State<_AttachmentStrip> {
             onRemove: () => widget.onRemove(attachment.id),
             onOpenFile: () => widget.onOpenFile(attachment.path),
             enabled: widget.enabled,
+            onReplaceImage: widget.onReplaceImage,
           );
         },
       ),
@@ -92,10 +100,23 @@ class const _TerminalComposerAttachmentChip({
   required final VoidCallback onRemove,
   required final VoidCallback onOpenFile,
   required final bool enabled,
+  required final void Function(String id, String path)? onReplaceImage,
 }) extends StatelessWidget {
   void _open(BuildContext context) {
     if (attachment.kind == TerminalComposerAttachmentKind.image) {
-      showTerminalComposerImagePreview(context, attachment.path);
+      final replace = enabled ? onReplaceImage : null;
+      showTerminalComposerImagePreview(
+        context,
+        attachment.path,
+        name: attachment.displayName,
+        onSaveDrawing: replace == null
+            ? null
+            : (png, fileName) async {
+                final path = await writeAgentChatAnnotatedImage(png, fileName);
+                replace(attachment.id, path);
+                return path;
+              },
+      );
       return;
     }
     onOpenFile();

@@ -7,13 +7,14 @@ import 'package:alera_mobile/src/features/terminal/application/terminal_provider
 import 'package:alera_mobile/src/features/terminal/presentation/workspace_tabs_screen.dart';
 import 'package:alera_mobile/src/features/workbench/application/workbench_providers.dart';
 import 'package:alera_mobile/src/features/workbench/application/workspace_hosts_controller.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_terminal_client.dart';
 import 'support/fake_workspace_hosts_client.dart';
 import 'support/source_control_fixtures.dart';
+import 'support/tooltip_finder.dart';
 
 const _remote = WorkspaceSummary(
   id: 'workspace-remote',
@@ -106,7 +107,7 @@ void main() {
     await _pumpWorkspace(tester, client);
 
     expect(find.byKey(const Key('workspace-title-host')), findsOneWidget);
-    expect(find.byTooltip('Studio Mac (macOS)'), findsOneWidget);
+    expect(findTooltip('Studio Mac (macOS)'), findsOneWidget);
 
     await _openWorkspacePanel(tester, 'Explorer');
     expect(find.text('readme.md'), findsOneWidget);

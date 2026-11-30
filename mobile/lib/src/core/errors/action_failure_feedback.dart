@@ -1,5 +1,5 @@
 import 'package:alera_mobile/src/core/errors/user_facing_error_message.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:logging/logging.dart';
 
 final Logger _logger = Logger('ActionFailure');

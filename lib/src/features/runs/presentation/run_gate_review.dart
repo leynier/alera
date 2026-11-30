@@ -6,7 +6,7 @@ import 'package:alera/src/design_system/layout/alera_section_header.dart';
 import 'package:alera/src/features/runs/domain/run_gate.dart';
 import 'package:alera/src/features/runs/domain/run_plan.dart';
 import 'package:alera/src/features/runs/presentation/run_status.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Review Plan, expanded inside a plan gate card: every stage with its
 /// tasks, specs and frozen inputs.

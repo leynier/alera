@@ -113,6 +113,62 @@ extension TerminalToolbarCornerMapperExtension on TerminalToolbarCorner {
   }
 }
 
+class AgentChatScreenReaderAnnouncementsMapper
+    extends EnumMapper<AgentChatScreenReaderAnnouncements> {
+  AgentChatScreenReaderAnnouncementsMapper._();
+
+  static AgentChatScreenReaderAnnouncementsMapper? _instance;
+  static AgentChatScreenReaderAnnouncementsMapper ensureInitialized() {
+    if (_instance == null) {
+      MapperContainer.globals.use(
+        _instance = AgentChatScreenReaderAnnouncementsMapper._(),
+      );
+    }
+    return _instance!;
+  }
+
+  static AgentChatScreenReaderAnnouncements fromValue(dynamic value) {
+    ensureInitialized();
+    return MapperContainer.globals.fromValue(value);
+  }
+
+  @override
+  AgentChatScreenReaderAnnouncements decode(dynamic value) {
+    switch (value) {
+      case r'status':
+        return AgentChatScreenReaderAnnouncements.status;
+      case r'messages':
+        return AgentChatScreenReaderAnnouncements.messages;
+      case r'everything':
+        return AgentChatScreenReaderAnnouncements.everything;
+      default:
+        throw MapperException.unknownEnumValue(value);
+    }
+  }
+
+  @override
+  dynamic encode(AgentChatScreenReaderAnnouncements self) {
+    switch (self) {
+      case AgentChatScreenReaderAnnouncements.status:
+        return r'status';
+      case AgentChatScreenReaderAnnouncements.messages:
+        return r'messages';
+      case AgentChatScreenReaderAnnouncements.everything:
+        return r'everything';
+    }
+  }
+}
+
+extension AgentChatScreenReaderAnnouncementsMapperExtension
+    on AgentChatScreenReaderAnnouncements {
+  String toValue() {
+    AgentChatScreenReaderAnnouncementsMapper.ensureInitialized();
+    return MapperContainer.globals.toValue<AgentChatScreenReaderAnnouncements>(
+      this,
+    ) as String;
+  }
+}
+
 class DiagnosticsLogLevelMapper extends EnumMapper<DiagnosticsLogLevel> {
   DiagnosticsLogLevelMapper._();
 
@@ -204,6 +260,8 @@ class AgentQuotaProviderIdMapper extends EnumMapper<AgentQuotaProviderId> {
         return AgentQuotaProviderId.zai;
       case r'opencode':
         return AgentQuotaProviderId.opencode;
+      case r'muse':
+        return AgentQuotaProviderId.muse;
       default:
         throw MapperException.unknownEnumValue(value);
     }
@@ -230,6 +288,8 @@ class AgentQuotaProviderIdMapper extends EnumMapper<AgentQuotaProviderId> {
         return r'zai';
       case AgentQuotaProviderId.opencode:
         return r'opencode';
+      case AgentQuotaProviderId.muse:
+        return r'muse';
     }
   }
 }
@@ -1490,6 +1550,7 @@ class AgentSettingsMapper extends ClassMapperBase<AgentSettings> {
     if (_instance == null) {
       MapperContainer.globals.use(_instance = AgentSettingsMapper._());
       AgentStatusHookSettingsMapper.ensureInitialized();
+      AgentChatScreenReaderAnnouncementsMapper.ensureInitialized();
       AgentQuotaSettingsMapper.ensureInitialized();
     }
     return _instance!;
@@ -1542,6 +1603,16 @@ class AgentSettingsMapper extends ClassMapperBase<AgentSettings> {
     opt: true,
     def: false,
   );
+  static AgentChatScreenReaderAnnouncements _$screenReaderAnnouncements(
+    AgentSettings v,
+  ) => v.screenReaderAnnouncements;
+  static const Field<AgentSettings, AgentChatScreenReaderAnnouncements>
+  _f$screenReaderAnnouncements = Field(
+    'screenReaderAnnouncements',
+    _$screenReaderAnnouncements,
+    opt: true,
+    def: AgentChatScreenReaderAnnouncements.status,
+  );
   static String? _$defaultAgentProfileId(AgentSettings v) =>
       v.defaultAgentProfileId;
   static const Field<AgentSettings, String> _f$defaultAgentProfileId = Field(
@@ -1565,6 +1636,7 @@ class AgentSettingsMapper extends ClassMapperBase<AgentSettings> {
         _f$agentStatusFinishedNotificationsEnabled,
     #keepComputerAwakeWhileAgentsWork: _f$keepComputerAwakeWhileAgentsWork,
     #showTabTitlesInSidebar: _f$showTabTitlesInSidebar,
+    #screenReaderAnnouncements: _f$screenReaderAnnouncements,
     #defaultAgentProfileId: _f$defaultAgentProfileId,
     #quotas: _f$quotas,
   };
@@ -1582,6 +1654,7 @@ class AgentSettingsMapper extends ClassMapperBase<AgentSettings> {
         _f$keepComputerAwakeWhileAgentsWork,
       ),
       showTabTitlesInSidebar: data.dec(_f$showTabTitlesInSidebar),
+      screenReaderAnnouncements: data.dec(_f$screenReaderAnnouncements),
       defaultAgentProfileId: data.dec(_f$defaultAgentProfileId),
       quotas: data.dec(_f$quotas),
     );
@@ -1663,6 +1736,7 @@ abstract class AgentSettingsCopyWith<$R, $In extends AgentSettings, $Out>
     bool? agentStatusFinishedNotificationsEnabled,
     bool? keepComputerAwakeWhileAgentsWork,
     bool? showTabTitlesInSidebar,
+    AgentChatScreenReaderAnnouncements? screenReaderAnnouncements,
     String? defaultAgentProfileId,
     AgentQuotaSettings? quotas,
   });
@@ -1695,6 +1769,7 @@ class _AgentSettingsCopyWithImpl<$R, $Out>
     bool? agentStatusFinishedNotificationsEnabled,
     bool? keepComputerAwakeWhileAgentsWork,
     bool? showTabTitlesInSidebar,
+    AgentChatScreenReaderAnnouncements? screenReaderAnnouncements,
     Object? defaultAgentProfileId = $none,
     AgentQuotaSettings? quotas,
   }) => $apply(
@@ -1709,6 +1784,8 @@ class _AgentSettingsCopyWithImpl<$R, $Out>
         #keepComputerAwakeWhileAgentsWork: keepComputerAwakeWhileAgentsWork,
       if (showTabTitlesInSidebar != null)
         #showTabTitlesInSidebar: showTabTitlesInSidebar,
+      if (screenReaderAnnouncements != null)
+        #screenReaderAnnouncements: screenReaderAnnouncements,
       if (defaultAgentProfileId != $none)
         #defaultAgentProfileId: defaultAgentProfileId,
       if (quotas != null) #quotas: quotas,
@@ -1732,6 +1809,10 @@ class _AgentSettingsCopyWithImpl<$R, $Out>
     showTabTitlesInSidebar: data.get(
       #showTabTitlesInSidebar,
       or: $value.showTabTitlesInSidebar,
+    ),
+    screenReaderAnnouncements: data.get(
+      #screenReaderAnnouncements,
+      or: $value.screenReaderAnnouncements,
     ),
     defaultAgentProfileId: data.get(
       #defaultAgentProfileId,

@@ -8,7 +8,7 @@ import 'package:alera_mobile/src/design_system/layout/alera_collapsible_section.
 import 'package:alera_mobile/src/design_system/layout/alera_key_value_row.dart';
 import 'package:alera_mobile/src/features/automations/application/mobile_automation_context.dart';
 import 'package:alera_mobile/src/features/automations/presentation/mobile_automation_lines.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 /// When it runs, where, how the last run went, where it is listed and who

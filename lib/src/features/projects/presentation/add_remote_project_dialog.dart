@@ -11,7 +11,7 @@ import 'package:alera/src/features/projects/domain/remote_project_request.dart';
 import 'package:alera/src/features/projects/presentation/remote_project_fields.dart';
 import 'package:alera/src/features/remote_hosts/application/remote_hosts_state.dart';
 import 'package:alera/src/features/workbench/domain/remote_workspace.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 typedef RegisterRemoteProject = Future<Project> Function(
   RemoteProjectRequest request,

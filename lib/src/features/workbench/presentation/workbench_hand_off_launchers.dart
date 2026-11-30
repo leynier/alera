@@ -6,7 +6,7 @@ import 'package:alera/src/features/projects/domain/project.dart';
 import 'package:alera/src/features/workbench/domain/workspace.dart';
 import 'package:alera/src/features/workbench/presentation/workspace_hand_off_dialog.dart';
 import 'package:alera/src/shared/infra/git/git_providers.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:alera/src/features/workbench/application/workspace_handoff_context.dart';
 import 'package:alera/src/features/workbench/infra/prompt_workspace_runtime_client.dart';

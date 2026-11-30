@@ -5,7 +5,7 @@ import 'package:alera/src/features/workbench/application/workspace_git_submissio
 import 'package:alera/src/features/workbench/presentation/workspace_git_submission_dialog.dart';
 import 'package:alera/src/shared/infra/git/git_diff_models.dart';
 import 'package:alera/src/shared/infra/git/git_workspace_comparison.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const snapshot = GitWorkspaceComparison(

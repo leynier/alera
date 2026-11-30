@@ -1,6 +1,6 @@
 import 'package:alera/src/design_system/alera_preview.dart';
 import 'package:alera/src/design_system/buttons/alera_tab_strip.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 @AleraPreview(name: 'Run tabs', group: 'Tab strip', size: Size(520, 120))
 Widget aleraTabStripPreview() => AleraTabStrip<String>(

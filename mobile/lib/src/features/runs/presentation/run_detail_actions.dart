@@ -13,7 +13,7 @@ import 'package:alera_mobile/src/features/runs/domain/run_models.dart';
 import 'package:alera_mobile/src/features/runs/infra/mobile_runtime_run_repository.dart';
 import 'package:alera_mobile/src/features/runs/presentation/run_resources_screen.dart';
 import 'package:alera_mobile/src/features/terminal/presentation/workspace_tabs_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Actions of a run, in the order the overflow sheet lists them.

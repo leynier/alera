@@ -1,5 +1,5 @@
 import 'package:alera/src/app/theme/alera_tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One fact in a detail view: a muted [label] in a fixed-width column
 /// ([AleraTokens.keyValueLabelWidth]) and a selectable [value] beside it, so a

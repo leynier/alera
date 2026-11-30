@@ -9,7 +9,7 @@ import 'package:alera_mobile/src/features/workspace_agent_comments/application/w
 import 'package:alera_mobile/src/features/workspace_agent_comments/domain/workspace_agent_comment_target.dart';
 import 'package:alera_mobile/src/features/workspace_agent_comments/presentation/workspace_agent_comment_dispatch_sheet.dart';
 import 'package:alera_mobile/src/features/workspace_agent_comments/presentation/workspace_agent_comment_draft_bar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 

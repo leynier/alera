@@ -1,7 +1,7 @@
 import 'package:alchemist/alchemist.dart';
 import 'package:alera/src/features/runs/presentation/recipe_catalog_pane.dart';
 import 'package:alera/src/features/workbench/application/workbench_controller.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:alera/src/features/runs/application/run_providers.dart';
 import 'package:flutter_test/flutter_test.dart';

@@ -69,6 +69,13 @@ String quotaSnapshotTitle({
     final account = accountId == 'go' ? 'Go' : 'Zen';
     return '$providerLabel - $account';
   }
+  if (provider == 'muse') {
+    // Muse names the subscription tier as the snapshot's display name.
+    final tier = displayName.trim();
+    return tier.isEmpty || tier == providerLabel
+        ? providerLabel
+        : '$providerLabel - $tier';
+  }
   if (provider != 'claude') {
     return providerLabel;
   }

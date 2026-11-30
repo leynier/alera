@@ -3,7 +3,7 @@ import 'package:alera/src/design_system/badges/alera_badge.dart';
 import 'package:alera/src/design_system/forms/alera_checkbox.dart';
 import 'package:alera/src/features/runs/domain/run_cleanup.dart';
 import 'package:alera/src/features/runs/domain/run_error_messages.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class RunCleanupReviewPanel extends StatefulWidget {
   const RunCleanupReviewPanel({

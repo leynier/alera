@@ -13,7 +13,7 @@ import 'package:alera/src/features/agent_task_dispatch/application/agent_task_di
 import 'package:alera/src/features/agent_task_dispatch/domain/agent_task_dispatch.dart';
 import 'package:alera/src/features/workbench/application/workspace_agent_status_projection.dart';
 import 'package:alera/src/features/workbench/presentation/widgets/agent_run_state_indicator.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 const _defaultDispatchEmptyMessage =
     'Add an agent profile in Settings, then send work here.';

@@ -11,7 +11,7 @@ import 'package:alera/src/features/resource_manager/presentation/resource_status
 import 'package:alera/src/features/workbench/application/workbench_controller.dart';
 import 'package:alera/src/features/workbench/domain/workspace.dart';
 import 'package:alera/src/shared/infra/runtime/runtime_host_providers.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Status-bar entry point for the resource manager: a chip that opens the

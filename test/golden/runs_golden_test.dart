@@ -5,7 +5,7 @@ import 'package:alera/src/features/runs/domain/run_detail_tab.dart';
 import 'package:alera/src/features/runs/domain/run_error_messages.dart';
 import 'package:alera/src/features/runs/domain/run_gate.dart';
 import 'package:alera/src/features/runs/presentation/new_run_dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

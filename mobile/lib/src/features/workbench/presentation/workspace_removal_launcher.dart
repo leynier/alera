@@ -1,7 +1,7 @@
 import 'package:alera_mobile/src/features/runtime/domain/workspace_summary.dart';
 import 'package:alera_mobile/src/features/workbench/application/workspace_list_controller.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/workspace_removal_dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Confirms and removes [workspace] using the same dialog as the workspace
 /// actions sheet. Returns true when the workspace was removed.

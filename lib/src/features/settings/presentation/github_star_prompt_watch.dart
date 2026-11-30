@@ -6,7 +6,7 @@ import 'package:alera/src/features/projects/domain/project.dart';
 import 'package:alera/src/features/settings/domain/alera_settings.dart';
 import 'package:alera/src/features/settings/domain/github_star_prompt_eligibility.dart';
 import 'package:alera/src/features/settings/infra/github_star_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Offers a one-time GitHub star prompt after the user has real project history.

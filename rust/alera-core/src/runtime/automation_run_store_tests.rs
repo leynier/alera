@@ -142,6 +142,46 @@ async fn completion_is_idempotent_and_heartbeat_updates_activity() {
 }
 
 #[tokio::test]
+async fn a_manual_run_before_its_time_keeps_a_one_time_automation() {
+    let directory = TempDir::new().unwrap();
+    let store = RuntimeStore::open(directory.path()).await.unwrap();
+    seed_profile(&store).await;
+    let definition = definition();
+    let actor = definition.created_by.clone();
+    store
+        .upsert_automation(definition.clone(), actor.clone())
+        .await
+        .unwrap();
+    let occurrence = AutomationOccurrence {
+        automation_id: definition.id.clone(),
+        key: "manual|early".into(),
+        scheduled_at: Utc::now(),
+        local_time: "2026-08-03T00:00".into(),
+    };
+    let run = store
+        .admit_automation_run(&definition, &occurrence, AutomationRunTrigger::Manual, true)
+        .await
+        .unwrap()
+        .unwrap();
+    store
+        .complete_automation_run(
+            &run.id,
+            AutomationRunStatus::Success,
+            Some("ok".into()),
+            None,
+            actor,
+        )
+        .await
+        .unwrap();
+    let kept = store
+        .find_automation(&definition.id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(kept.state, definition.state);
+}
+
+#[tokio::test]
 async fn lifecycle_identity_binds_actor_and_all_target_fields() {
     let directory = TempDir::new().unwrap();
     let store = RuntimeStore::open(directory.path()).await.unwrap();

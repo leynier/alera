@@ -17,7 +17,7 @@ import 'package:alera_mobile/src/features/workbench/application/workspace_text_s
 import 'package:alera_mobile/src/features/workbench/domain/workspace_search_rows.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/workspace_file_viewer_screen.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/workspace_path_display.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 part 'workspace_text_search_panel_inputs.dart';

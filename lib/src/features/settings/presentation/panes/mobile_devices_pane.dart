@@ -17,7 +17,7 @@ import 'package:alera/src/features/settings/presentation/panes/mobile_gateway_gr
 import 'package:alera/src/features/settings/presentation/panes/mobile_pairing_dialog.dart';
 import 'package:alera/src/features/settings/presentation/panes/mobile_pairing_offer_row.dart';
 import 'package:alera/src/features/settings/presentation/rows/settings_rows.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 

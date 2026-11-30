@@ -17,7 +17,7 @@ import 'package:alera_mobile/src/features/workbench/presentation/explorer_action
 import 'package:alera_mobile/src/features/workbench/presentation/explorer_panel_toolbar.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/workspace_file_viewer_screen.dart';
 import 'package:alera_mobile/src/features/workspace_agent_comments/presentation/workspace_agent_comment_queue.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class const ExplorerPanel({

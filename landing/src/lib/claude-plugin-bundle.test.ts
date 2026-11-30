@@ -79,6 +79,6 @@ describe('independent Claude web plugin', () => {
   });
 
   test('preserves the existing ChatGPT package byte for byte', () => {
-    expect(buildPluginBundle(root).sha256).toBe('a5edfa4b897f629c148ce8ce06e9f362bacb57039a48151a0e277303d7dfdf0b');
+    expect(buildPluginBundle(root).sha256).toBe('6001918e6a3820fa3e347bf26e6f939c3bb117842ae6931acd4c180a3a91a5f1');
   });
 });

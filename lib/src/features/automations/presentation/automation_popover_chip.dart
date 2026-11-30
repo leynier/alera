@@ -1,6 +1,6 @@
 import 'package:alera/src/design_system/chips/alera_property_chip.dart';
 import 'package:alera/src/design_system/surfaces/alera_popover.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// An [AleraPropertyChip] that opens its editor or choices in an
 /// [AleraPopover]: a composer property or a catalog filter. Without

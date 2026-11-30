@@ -13,7 +13,7 @@ import 'package:alera_mobile/src/features/workbench/domain/pull_request_agent_wa
 import 'package:alera_mobile/src/features/workbench/domain/pull_request_agent_watch_scope.dart';
 import 'package:alera_mobile/src/features/workbench/domain/pull_request_ship_follow_up.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/pull_request_ship_sheet.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

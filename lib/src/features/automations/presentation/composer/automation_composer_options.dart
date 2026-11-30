@@ -7,7 +7,7 @@ import 'package:alera/src/features/automations/presentation/composer/automation_
 import 'package:alera/src/features/automations/presentation/composer/automation_schedule_limits_options.dart';
 import 'package:alera/src/features/automations/presentation/composer/automation_workspace_options.dart';
 import 'package:alera_automations/alera_automations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// The options that apply to the current draft, grouped. Groups and fields

@@ -81,8 +81,10 @@ pub(super) fn title_prompt(initial: &str, recent: &str, instructions: &str) -> H
 }
 
 pub(super) fn parse_title(raw: &str) -> HostResult<String> {
-    let title = raw.trim().trim_matches('"').trim().replace('\u{2014}', "-");
+    let title = unquoted(raw.trim()).trim().replace('\u{2014}', "-");
+    // Some models echo the output schema's key instead of a title.
     if title.is_empty()
+        || title.eq_ignore_ascii_case("title")
         || title.chars().count() > 80
         || title.chars().any(char::is_control)
         || title.starts_with(['#', '`', '{', '['])
@@ -92,6 +94,25 @@ pub(super) fn parse_title(raw: &str) -> HostResult<String> {
         ));
     }
     Ok(title)
+}
+
+/// `text` without one pair of matching outer quotes, as T3 Code
+/// f083f26cd5: `Fix "foo"` keeps the quote that closes its quoted term.
+fn unquoted(text: &str) -> &str {
+    let Some(quote) = text
+        .chars()
+        .next()
+        .filter(|c| matches!(c, '"' | '\'' | '`'))
+    else {
+        return text;
+    };
+    let inner = text
+        .strip_prefix(quote)
+        .and_then(|rest| rest.strip_suffix(quote));
+    match inner {
+        Some(inner) if !inner.contains(quote) => inner,
+        _ => text,
+    }
 }
 
 #[cfg(test)]
@@ -112,6 +133,18 @@ mod tests {
         let prompt = title_prompt(&text, &text, "").unwrap();
         assert!(prompt.len() < 18 * 1024);
         assert!(title_prompt("", "", "").is_err());
+    }
+    #[test]
+    fn strips_only_matching_outer_quotes_and_refuses_a_bare_title() {
+        assert_eq!(parse_title("Fix \"foo\"").unwrap(), "Fix \"foo\"");
+        assert_eq!(parse_title("\"Fix login\"").unwrap(), "Fix login");
+        assert_eq!(parse_title("'Fix login'").unwrap(), "Fix login");
+        assert_eq!(
+            parse_title("\"Fix\" the \"login\"").unwrap(),
+            "\"Fix\" the \"login\""
+        );
+        assert!(parse_title("title").is_err());
+        assert!(parse_title(" \"Title\" ").is_err());
     }
     #[test]
     fn rejects_multiline_or_explanatory_output() {

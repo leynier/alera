@@ -2,7 +2,7 @@ import 'package:alera/src/app/theme/alera_tokens.dart';
 import 'package:alera/src/design_system/alera_preview.dart';
 import 'package:alera/src/design_system/surfaces/alera_active_rail.dart';
 import 'package:alera/src/design_system/surfaces/hover_container.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 @AleraPreview(name: 'Selected row', group: 'Active rail', size: Size(260, 140))
 Widget aleraActiveRailPreview() => Container(

@@ -15,7 +15,7 @@ import 'package:alera/src/features/remote_hosts/presentation/remote_host_header_
 import 'package:alera/src/features/remote_hosts/presentation/remote_host_projects_group.dart';
 import 'package:alera/src/features/remote_hosts/presentation/remote_host_runtime_update_flow.dart';
 import 'package:alera/src/features/remote_hosts/presentation/remote_host_state_strip.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

@@ -1,6 +1,6 @@
 import 'package:alera/src/app/theme/alera_tokens.dart';
 import 'package:alera/src/design_system/layout/alera_dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Compact confirmation modal with a title, supporting copy, and an equal-width
 /// Cancel + primary action footer. Pops `true` from the [Navigator] when the

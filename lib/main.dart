@@ -10,7 +10,7 @@ import 'package:alera/src/shared/infra/logging/logging_provider_observer.dart';
 import 'package:alera/src/shared/infra/performance/performance_trace.dart';
 import 'package:alera/src/shared/infra/storage/storage_providers.dart';
 import 'package:code_forge/code_forge.dart' as code_forge;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ghostty_vte_flutter/ghostty_vte_flutter.dart';
 import 'package:package_info_plus/package_info_plus.dart';

@@ -6,7 +6,7 @@ import 'package:alera/src/features/ai_dictation/domain/ai_dictation_settings.dar
 import 'package:alera/src/features/ai_dictation/infra/runtime_ai_dictation_credential_store.dart';
 import 'package:alera/src/features/ai_dictation/infra/ai_dictation_model_store.dart';
 import 'package:alera/src/features/settings/presentation/panes/ai_dictation_pane.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

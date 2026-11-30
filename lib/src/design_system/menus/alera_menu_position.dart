@@ -1,5 +1,5 @@
 import 'package:alera/src/app/theme/alera_tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Places a [showMenu] popup just below [anchor] (global bounds). The menu
 /// grows away from the nearer screen edge, so an anchor on the right keeps

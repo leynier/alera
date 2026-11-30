@@ -12,7 +12,7 @@ import 'package:alera_mobile/src/features/runs/domain/new_run_models.dart';
 import 'package:alera_mobile/src/features/runs/domain/run_error_messages.dart';
 import 'package:alera_mobile/src/features/runs/domain/run_models.dart';
 import 'package:alera_mobile/src/features/runs/presentation/run_detail_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Starts a run: objective, workspace, isolation, template and profiles.

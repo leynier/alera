@@ -19,7 +19,7 @@ import 'package:alera/src/features/pull_requests/presentation/pull_request_check
 import 'package:alera/src/features/pull_requests/presentation/workspace_review_launcher.dart';
 import 'package:alera/src/shared/infra/uri/uri_providers.dart';
 import 'package:alera/src/design_system/menus/alera_menu_position.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class const WorkspaceDetailsReviewRows({

@@ -4,7 +4,7 @@ import 'package:alera_automations/alera_automations.dart';
 import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
 import 'package:alera_mobile/src/features/automations/presentation/mobile_automation_run_row.dart';
 import 'package:alera_mobile/src/features/automations/presentation/mobile_automation_run_sheet.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 enum _HistoryTab(final String label) {
   runs('Runs'),

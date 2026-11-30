@@ -3,7 +3,7 @@ import 'package:alera/src/features/workspace_agent_comments/domain/workspace_age
 import 'package:alera/src/features/workspace_agent_comments/domain/workspace_agent_comment_location.dart';
 import 'package:alera/src/features/workspace_agent_comments/presentation/workspace_agent_comment_dialog.dart';
 import 'package:alera/src/shared/infra/git/git_diff_models.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 

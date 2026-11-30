@@ -15,7 +15,7 @@ import 'package:alera/src/features/automations/presentation/automation_destructi
 import 'package:alera/src/features/automations/presentation/composer/automation_composer_form.dart';
 import 'package:alera/src/features/settings/application/settings_controller.dart';
 import 'package:alera_automations/alera_automations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

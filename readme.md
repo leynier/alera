@@ -213,7 +213,7 @@ Current status: Linux packages are distributed through a repository whose metada
 
 ### Run From Source
 
-Alera is a Flutter desktop app. Use Flutter 3.47.8 or newer with Dart 3.13.7 or newer; CI tracks the Flutter 3.47 stable release line. You also need a working Rust toolchain (`rustup`), [Zig](https://ziglang.org/download/) 0.16.0, Git, and the native compiler toolchain for your desktop platform. The Rust workspace under `rust/` provides both the terminal-host sidecar (`alera-cli`) and the native layer (`alera_native`, compiled into the app through `flutter_rust_bridge`). Zig builds the vendored `ghostty_vte` terminal engine from its submodule.
+Alera is a Flutter desktop app. Use Flutter 3.50.1 or newer with Dart 3.14.0 or newer; CI tracks the Flutter 3.50 stable release line. You also need a working Rust toolchain (`rustup`), [Zig](https://ziglang.org/download/) 0.16.0, Git, and the native compiler toolchain for your desktop platform. The Rust workspace under `rust/` provides both the terminal-host sidecar (`alera-cli`) and the native layer (`alera_native`, compiled into the app through `flutter_rust_bridge`). Zig builds the vendored `ghostty_vte` terminal engine from its submodule.
 
 Linux source builds also need system development packages: install the [Ubuntu and Debian prerequisites](.github/CONTRIBUTING.md#local-setup) first.
 
@@ -229,7 +229,7 @@ flutter run -d windows
 flutter run -d linux
 ```
 
-On Windows, install Visual Studio 2022 with the **Desktop development with C++** workload and a Windows 10 or 11 SDK, Flutter 3.47.8 or newer, Git for Windows, and Rustup, then run the idempotent setup from PowerShell. It verifies the toolchain, enables Git long paths, installs Zig and LLVM through Scoop or WinGet when asked, repairs the required submodules, resolves packages, and runs the native-asset preflight:
+On Windows, install Visual Studio 2022 with the **Desktop development with C++** workload and a Windows 10 or 11 SDK, Flutter 3.50.1 or newer, Git for Windows, and Rustup, then run the idempotent setup from PowerShell. It verifies the toolchain, enables Git long paths, installs Zig and LLVM through Scoop or WinGet when asked, repairs the required submodules, resolves packages, and runs the native-asset preflight:
 
 ```powershell
 pwsh -File tool/development/setup_windows.ps1 -InstallMissingTools
@@ -251,7 +251,7 @@ A local build runs as **Alera Dev** (`dev.leynier.alera.dev`) so it can live nex
 | **Coordinate** | [Orchestration](https://alera.build/docs/orchestration) · [Runs and Activity](https://alera.build/docs/runs) · [Automations](https://alera.build/docs/automations) |
 | **Remote and mobile** | [Mobile companion](https://alera.build/docs/mobile) · [Remote access](https://alera.build/docs/remote-access) · [Remote hosts](https://alera.build/docs/remote-hosts) · [Accounts, push, and sync](https://alera.build/docs/accounts) |
 | **Operate** | [Quotas and resources](https://alera.build/docs/quotas) · [Alera CLI](https://alera.build/docs/cli) · [Troubleshooting](https://alera.build/docs/troubleshooting) |
-| **Architecture** | [`docs/architecture.md`](docs/architecture.md) · [`docs/remote-hosts-hub.md`](docs/remote-hosts-hub.md) · [`docs/orchestration.md`](docs/orchestration.md) · [`docs/runs.md`](docs/runs.md) · [`docs/agent-status-hooks.md`](docs/agent-status-hooks.md) · [`docs/performance.md`](docs/performance.md) |
+| **Architecture** | [`docs/architecture.md`](docs/architecture.md) · [`docs/remote-hosts-hub.md`](docs/remote-hosts-hub.md) · [`docs/orchestration.md`](docs/orchestration.md) · [`docs/runs.md`](docs/runs.md) · [`docs/agent-status-hooks.md`](docs/agent-status-hooks.md) · [`docs/performance.md`](docs/performance.md) · [`docs/rust-agent-providers.md`](docs/rust-agent-providers.md) |
 | **Contributing** | [`AGENTS.md`](AGENTS.md) · [`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md) · [`docs/testing.md`](docs/testing.md) · [`docs/ui-styleguide.md`](docs/ui-styleguide.md) · [`docs/landing-demo.md`](docs/landing-demo.md) |
 | **Trust** | [`docs/release-trust.md`](docs/release-trust.md) · [`SECURITY.md`](SECURITY.md) · [Privacy Policy](https://alera.build/privacy) |
 

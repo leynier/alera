@@ -249,6 +249,17 @@ class SettingsController extends _$SettingsController
     );
   });
 
+  Future<void> setScreenReaderAnnouncements(
+    AgentChatScreenReaderAnnouncements value,
+  ) => _serialize(() async {
+    if (state.agents.screenReaderAnnouncements == value) return;
+    await _save(
+      state.copyWith(
+        agents: state.agents.copyWith(screenReaderAnnouncements: value),
+      ),
+    );
+  });
+
   Future<void> setDefaultAgentProfile(String? profileId) => _serialize(
     () async {
       final normalized = profileId?.trim();

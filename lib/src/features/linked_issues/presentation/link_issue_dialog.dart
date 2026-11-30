@@ -4,7 +4,7 @@ import 'package:alera/src/features/linked_issues/application/linked_issue_reposi
 import 'package:alera/src/features/linked_issues/domain/linked_issue_link_result.dart';
 import 'package:alera/src/features/linked_issues/presentation/issue_url_field.dart';
 import 'package:alera/src/features/workbench/presentation/background_submission.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Links an issue in the background; metadata fetch warnings do not undo the link.
 Future<void> showLinkIssueDialog(

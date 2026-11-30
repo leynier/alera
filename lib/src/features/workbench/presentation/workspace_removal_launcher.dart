@@ -8,7 +8,7 @@ import 'package:alera/src/features/workbench/application/workspace_removal_depen
 import 'package:alera/src/features/workbench/domain/workspace.dart';
 import 'package:alera/src/features/workbench/domain/workspace_storage_impact.dart';
 import 'package:alera/src/features/workbench/presentation/workspace_removal_dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Runs the same confirmed workspace removal flow as the sidebar Remove action.

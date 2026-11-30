@@ -5,7 +5,7 @@ import 'package:alera/src/features/keep_alive/application/keep_alive_providers.d
 import 'package:alera/src/features/keep_alive/presentation/keep_alive_status_chip.dart';
 import 'package:alera/src/features/settings/application/settings_controller.dart';
 import 'package:alera/src/shared/infra/logging/app_logger.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class const KeepAliveStatusBarControl({super.key}) extends ConsumerWidget {

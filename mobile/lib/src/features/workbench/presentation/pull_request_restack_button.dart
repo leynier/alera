@@ -1,5 +1,5 @@
 import 'package:alera_mobile/src/design_system/icons/alera_icons.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Outlined Restack control shared by the empty composer and the linked review.
 class const PullRequestRestackButton({

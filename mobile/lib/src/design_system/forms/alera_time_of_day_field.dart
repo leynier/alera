@@ -1,6 +1,6 @@
 import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
 import 'package:alera_mobile/src/design_system/icons/alera_icons.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Formats a time of day the way [AleraTimeOfDayField] displays it: "09:30".
 String formatAleraTimeOfDay(int hour, int minute) =>

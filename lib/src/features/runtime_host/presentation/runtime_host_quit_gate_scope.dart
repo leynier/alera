@@ -6,7 +6,7 @@ import 'package:alera/src/features/runtime_host/domain/runtime_host_quit_decisio
 import 'package:alera/src/features/settings/application/settings_controller.dart';
 import 'package:alera/src/shared/infra/runtime/runtime_host_providers.dart';
 import 'package:alera/src/shared/infra/storage/storage_providers.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Binds the runtime stop-on-quit gate once the app database is ready.

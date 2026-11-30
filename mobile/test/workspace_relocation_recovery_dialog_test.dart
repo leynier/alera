@@ -4,7 +4,7 @@ import 'package:alera_mobile/src/app/theme/alera_theme.dart';
 import 'package:alera_mobile/src/features/runtime/domain/workspace_summary.dart';
 import 'package:alera_mobile/src/features/runtime/domain/workspace_relocation_recovery.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/workspace_relocation_recovery_dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 WorkspaceRelocationRecoverySnapshot history({

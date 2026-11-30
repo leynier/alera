@@ -19,8 +19,8 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 version: 0.52.0+567
 
 environment:
-  sdk: ^3.13.7
-  flutter: ">=3.47.8"
+  sdk: ^3.14.0
+  flutter: ">=3.50.1"
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions
@@ -29,6 +29,8 @@ environment:
 # the latest version available on pub.dev. To see which dependencies have newer
 # versions available, run `flutter pub outdated`.
 dependencies:
+  alera_agent_chat:
+    path: ../packages/alera_agent_chat
   alera_automations:
     path: ../packages/alera_automations
   alera_configuration:
@@ -47,6 +49,7 @@ dependencies:
   flutter_secure_storage: ^11.0.0
   flutter_svg: ^2.3.0
   gpt_markdown: ^1.2.1
+  re_highlight: ^0.0.3
   http: ^1.6.0
   image_picker: ^1.2.3
   lucide_icons_flutter: ^3.1.17
@@ -73,6 +76,8 @@ dependencies:
   path: ^1.9.1
   speech_to_text: ^7.4.0
   flutter_soloud: ^5.0.2
+  gal: ^3.0.1
+  material_ui: ^1.11.1
 
 dev_dependencies:
   shared_preferences_platform_interface: ^2.4.2

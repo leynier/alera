@@ -1,6 +1,6 @@
 import 'package:alera/src/app/theme/alera_tokens.dart';
 import 'package:alera/src/design_system/icons/alera_icons.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Linked (secondary) worktree marker: [AleraIcons.split] rotated 90 degrees
 /// clockwise so it does not collide with the upright current-branch

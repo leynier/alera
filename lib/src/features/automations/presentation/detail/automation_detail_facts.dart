@@ -3,7 +3,7 @@ import 'package:alera/src/design_system/layout/alera_key_value_row.dart';
 import 'package:alera/src/features/automations/application/automation_workbench_context.dart';
 import 'package:alera/src/features/automations/presentation/catalog/automation_catalog_row.dart';
 import 'package:alera_automations/alera_automations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// When it runs, where, how the last run went, where it is listed and who

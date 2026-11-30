@@ -39,6 +39,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-client-protocol"
+version = "0.1.0"
+dependencies = [
+ "alera-agent-transport",
+ "async-trait",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.20",
+ "tokio",
+]
+
+[[package]]
 name = "ahash"
 version = "0.8.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -62,10 +74,49 @@ dependencies = [
 ]
 
 [[package]]
-name = "alera-cli"
+name = "alera-agent-http"
+version = "0.1.0"
+dependencies = [
+ "alera-agent-transport",
+ "async-trait",
+ "bytes",
+ "futures-util",
+ "reqwest",
+ "thiserror 2.0.20",
+ "tokio",
+]
+
+[[package]]
+name = "alera-agent-transport"
 version = "0.1.0"
 dependencies = [
  "alera-core",
+ "async-trait",
+ "libc",
+ "regex",
+ "serde_json",
+ "thiserror 2.0.20",
+ "tokio",
+]
+
+[[package]]
+name = "alera-cli"
+version = "0.1.0"
+dependencies = [
+ "alera-agent-http",
+ "alera-agent-transport",
+ "alera-core",
+ "alera-provider-acp",
+ "alera-provider-acp-registry",
+ "alera-provider-antigravity",
+ "alera-provider-claude",
+ "alera-provider-codex",
+ "alera-provider-cursor",
+ "alera-provider-grok",
+ "alera-provider-muse",
+ "alera-provider-opencode",
+ "alera-provider-pi",
+ "alera-provider-protocol",
  "anyhow",
  "async-trait",
  "aws-lc-rs",
@@ -75,6 +126,7 @@ dependencies = [
  "chacha20poly1305",
  "chrono",
  "clap",
+ "cursor-agent-sdk",
  "dbus-secret-service-keyring-store",
  "dirs",
  "dunce",
@@ -93,7 +145,9 @@ dependencies = [
  "keyring-core",
  "libc",
  "md-5 0.11.0",
+ "muse-agent-sdk",
  "notify",
+ "opencode-agent-sdk",
  "png",
  "portable-pty",
  "rand 0.10.2",
@@ -152,6 +206,169 @@ dependencies = [
  "url",
  "uuid",
  "windows 0.62.2",
+ "yaml-rust2",
+]
+
+[[package]]
+name = "alera-provider-acp"
+version = "0.1.0"
+dependencies = [
+ "agent-client-protocol",
+ "alera-agent-transport",
+ "alera-provider-protocol",
+ "async-trait",
+ "base64 0.23.1",
+ "chrono",
+ "serde",
+ "serde_json",
+ "similar",
+ "tempfile",
+ "tokio",
+ "url",
+ "uuid",
+]
+
+[[package]]
+name = "alera-provider-acp-registry"
+version = "0.1.0"
+dependencies = [
+ "alera-agent-transport",
+ "alera-core",
+ "alera-provider-acp",
+ "alera-provider-protocol",
+ "async-trait",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.20",
+ "tokio",
+]
+
+[[package]]
+name = "alera-provider-antigravity"
+version = "0.1.0"
+dependencies = [
+ "alera-agent-transport",
+ "alera-provider-acp",
+ "alera-provider-protocol",
+ "async-trait",
+ "chrono",
+ "regex",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tempfile",
+ "thiserror 2.0.20",
+ "tokio",
+ "url",
+]
+
+[[package]]
+name = "alera-provider-claude"
+version = "0.1.0"
+dependencies = [
+ "alera-agent-transport",
+ "alera-provider-protocol",
+ "async-trait",
+ "base64 0.23.1",
+ "chrono",
+ "claude-agent-sdk",
+ "libc",
+ "serde_json",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
+name = "alera-provider-codex"
+version = "0.1.0"
+dependencies = [
+ "alera-agent-transport",
+ "alera-provider-protocol",
+ "async-trait",
+ "chrono",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
+name = "alera-provider-cursor"
+version = "0.1.0"
+dependencies = [
+ "alera-provider-protocol",
+ "async-trait",
+ "chrono",
+ "cursor-agent-sdk",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "alera-provider-grok"
+version = "0.1.0"
+dependencies = [
+ "alera-agent-transport",
+ "alera-core",
+ "alera-provider-acp",
+ "alera-provider-protocol",
+ "async-trait",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.20",
+ "tokio",
+]
+
+[[package]]
+name = "alera-provider-muse"
+version = "0.1.0"
+dependencies = [
+ "alera-agent-transport",
+ "alera-provider-protocol",
+ "async-trait",
+ "muse-agent-sdk",
+ "serde",
+ "serde_json",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
+name = "alera-provider-opencode"
+version = "0.1.0"
+dependencies = [
+ "alera-provider-protocol",
+ "async-trait",
+ "chrono",
+ "opencode-agent-sdk",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "alera-provider-pi"
+version = "0.1.0"
+dependencies = [
+ "alera-agent-transport",
+ "alera-provider-protocol",
+ "async-trait",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "alera-provider-protocol"
+version = "0.1.0"
+dependencies = [
+ "alera-agent-transport",
+ "async-trait",
+ "chrono",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.20",
+ "tokio",
+ "url",
+ "uuid",
  "yaml-rust2",
 ]
 
@@ -288,7 +505,7 @@ version = "1.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "40c48f72fd53cd289104fc64099abca73db4166ad86ea0b4341abe65af83dadc"
 dependencies = [
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -299,7 +516,7 @@ checksum = "291e6a250ff86cd4a820112fb8898808a366d8f9f58ce16d1f538353ad55747d"
 dependencies = [
  "anstyle",
  "once_cell_polyfill",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -813,7 +1030,7 @@ dependencies = [
  "cap-primitives",
  "cap-std",
  "io-lifetimes 3.0.1",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -830,7 +1047,7 @@ dependencies = [
  "maybe-owned",
  "rustix",
  "rustix-linux-procfs",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
  "winx",
 ]
 
@@ -1013,6 +1230,18 @@ name = "clap_lex"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c8d4a3bb8b1e0c1050499d1815f5ab16d04f0959b233085fb31653fbfc9d98f9"
+
+[[package]]
+name = "claude-agent-sdk"
+version = "0.1.0"
+dependencies = [
+ "alera-agent-transport",
+ "async-trait",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.20",
+ "tokio",
+]
 
 [[package]]
 name = "clipboard-win"
@@ -1238,6 +1467,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "12218662ccac37d9714f2191252553d67585b97df8c839cbe49e0bde278dc865"
 dependencies = [
  "cmov",
+]
+
+[[package]]
+name = "cursor-agent-sdk"
+version = "0.1.0"
+dependencies = [
+ "alera-agent-http",
+ "alera-agent-transport",
+ "async-trait",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.20",
+ "tokio",
 ]
 
 [[package]]
@@ -1500,7 +1742,7 @@ dependencies = [
  "libc",
  "option-ext",
  "redox_users 0.5.2",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1702,7 +1944,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3532,6 +3774,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "muse-agent-sdk"
+version = "0.1.0"
+dependencies = [
+ "alera-agent-transport",
+ "alera-core",
+ "async-trait",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.20",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "nalgebra"
 version = "0.34.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3941,6 +4197,22 @@ name = "once_cell_polyfill"
 version = "1.70.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
+
+[[package]]
+name = "opencode-agent-sdk"
+version = "0.1.0"
+dependencies = [
+ "alera-agent-http",
+ "alera-agent-transport",
+ "async-trait",
+ "base64 0.22.1",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.20",
+ "tokio",
+ "uuid",
+]
 
 [[package]]
 name = "openssl"
@@ -4497,7 +4769,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4829,7 +5101,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4898,7 +5170,7 @@ dependencies = [
  "security-framework 3.7.0",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5379,6 +5651,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e3a9fe34e3e7a50316060351f37187a3f546bce95496156754b601a5fa71b76e"
 
 [[package]]
+name = "similar"
+version = "3.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d2f8bec09ae8fae0f4f265a4559a9334be3929d8504e9b536df0a41302bd1733"
+dependencies = [
+ "bstr",
+]
+
+[[package]]
 name = "siphasher"
 version = "0.3.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5412,7 +5693,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4"
 dependencies = [
  "libc",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5745,10 +6026,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "once_cell",
  "rustix",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6182,7 +6463,7 @@ checksum = "f2f6fb2847f6742cd76af783a2a2c49e9375d0a111c7bef6f71cd9e738c72d6e"
 dependencies = [
  "memoffset",
  "tempfile",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6600,7 +6881,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

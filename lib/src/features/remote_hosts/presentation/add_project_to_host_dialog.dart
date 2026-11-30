@@ -16,7 +16,7 @@ import 'package:alera/src/features/projects/presentation/remote_project_fields.d
 import 'package:alera/src/features/remote_hosts/application/remote_hosts_state.dart';
 import 'package:alera/src/features/remote_hosts/presentation/remote_host_status_badge.dart';
 import 'package:alera/src/features/workbench/domain/remote_workspace.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 enum AddProjectToHostMode { existingProject, newRemoteProject }
 

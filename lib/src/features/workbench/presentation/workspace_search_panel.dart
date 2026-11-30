@@ -12,7 +12,7 @@ import 'package:alera/src/features/workbench/application/workspace_search_contro
 import 'package:alera/src/features/workbench/application/workspace_search_reveal.dart';
 import 'package:alera/src/features/workbench/domain/workspace.dart';
 import 'package:alera/src/rust/api/workspace_search.dart' as native;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 

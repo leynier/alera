@@ -4,7 +4,7 @@ import 'package:alera/src/features/automations/application/automation_providers.
 import 'package:alera/src/features/activity/application/activity_navigation.dart';
 import 'package:alera_automations/alera_automations.dart';
 import 'package:alera/src/features/automations/presentation/automation_run_row.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Runs whose own workspace is [workspaceId]. Kept apart from "Scheduled

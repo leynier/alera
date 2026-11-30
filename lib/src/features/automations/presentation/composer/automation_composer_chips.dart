@@ -10,7 +10,7 @@ import 'package:alera/src/features/automations/presentation/composer/automation_
 import 'package:alera/src/features/automations/presentation/composer/automation_reuse_policy_popover.dart';
 import 'package:alera/src/features/automations/presentation/composer/automation_schedule_popover.dart';
 import 'package:alera_automations/alera_automations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Schedule, destination, agent, reuse and options of the draft, one chip
@@ -41,7 +41,7 @@ class const AutomationComposerChips({
           provider: provider,
           hasError: flagged.contains(AutomationComposerProperty.destination),
         ),
-        if (draft.targetType != AutomationTargetType.existingTab)
+        if (draft.targetType?.usesAgentProfile ?? true)
           _AgentChip(
             provider: provider,
             hasError: flagged.contains(AutomationComposerProperty.agent),

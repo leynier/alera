@@ -1,5 +1,5 @@
 import 'package:alera/src/design_system/forms/alera_compact_input.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 final RegExp _timeOfDayPattern = RegExp(
   r'^(\d{1,2})(?:[:.]?(\d{2}))?\s*(?:([ap])\.?\s*(?:m\.?)?)?$',

@@ -10,7 +10,7 @@ import 'package:alera/src/features/error_reporting/presentation/action_failure_t
 import 'package:alera/src/features/error_reporting/presentation/error_notification_host.dart';
 import 'package:alera/src/features/settings/application/settings_controller.dart';
 import 'package:alera/src/features/settings/domain/alera_settings.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';

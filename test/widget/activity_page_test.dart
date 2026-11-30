@@ -1,3 +1,4 @@
+import 'package:alera_agent_chat/alera_agent_chat.dart';
 import 'package:alera_automations/alera_automations.dart';
 import 'package:alera/src/app/theme/alera_dark_theme.dart';
 import 'package:alera/src/features/activity/application/activity_attention.dart';
@@ -9,6 +10,7 @@ import 'package:alera/src/features/app_window/domain/app_foreground.dart';
 import 'package:alera/src/features/automations/application/automation_providers.dart';
 import 'package:alera/src/features/automations/infra/runtime_automation_repository.dart';
 import 'package:alera/src/features/automations/presentation/automations_section.dart';
+import 'package:alera/src/features/chat_tasks/application/chat_task_providers.dart';
 import 'package:alera/src/features/inbox/presentation/questions_section.dart';
 import 'package:alera/src/features/runs/application/run_providers.dart';
 import 'package:alera/src/features/runs/domain/run_detail_tab.dart';
@@ -17,16 +19,18 @@ import 'package:alera/src/features/runs/domain/run_summary.dart';
 import 'package:alera/src/features/runs/presentation/run_detail_page.dart';
 import 'package:alera/src/features/workbench/application/workbench_controller.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/automation_test_harness.dart';
+import '../support/chat_task_fakes.dart';
 import '../support/inbox_test_client.dart';
 import '../support/runs_fake_repository.dart';
 import '../support/runs_fixtures.dart';
 import '../support/runs_harness.dart';
+import '../support/tooltip_finder.dart';
 
 typedef _Fixture = ({
   ProviderContainer container,
@@ -45,6 +49,7 @@ _Fixture _fixture({bool realAttention = false}) {
       'revision': 1,
     })
     ..respond('inbox.threads', const <String, Object?>{'items': <Object?>[]});
+  final chatTasks = FakeChatTaskTransport();
   final automations = FakeAutomationRuntime()
     ..automations = <Map<String, Object?>>[
       automationJson(),
@@ -55,6 +60,9 @@ _Fixture _fixture({bool realAttention = false}) {
     runClockProvider.overrideWithValue(() => runsTestNow),
     appForegroundProvider.overrideWithValue(const AlwaysForeground()),
     ...inboxClientOverrides(inbox),
+    chatTaskRepositoryProvider.overrideWithValue(
+      RuntimeAgentChatOrchestrationRepository(chatTasks),
+    ),
   ];
   final container = realAttention
       ? ProviderContainer(
@@ -70,6 +78,7 @@ _Fixture _fixture({bool realAttention = false}) {
   addTearDown(board.dispose);
   addTearDown(inbox.events.close);
   addTearDown(automations.dispose);
+  addTearDown(chatTasks.dispose);
   return (
     container: container,
     board: board,
@@ -216,7 +225,7 @@ void main() {
     expect(f.container.read(activityAttentionProvider).total, 5);
     expect(find.text('5'), findsOneWidget);
     expect(
-      find.byTooltip('Open Activity · 5 items need attention'),
+      findTooltip('Open Activity · 5 items need attention'),
       findsOneWidget,
     );
 
@@ -226,9 +235,7 @@ void main() {
     expect(find.text('3'), findsOneWidget);
     expect(find.text('?'), findsNothing);
     expect(
-      find.byTooltip(
-        'Open Activity · 3 items need attention · Runs unavailable',
-      ),
+      findTooltip('Open Activity · 3 items need attention · Runs unavailable'),
       findsOneWidget,
     );
 

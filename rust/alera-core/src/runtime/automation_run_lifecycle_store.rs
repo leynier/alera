@@ -46,7 +46,7 @@ impl RuntimeStore {
         let saved = self.save_automation_run(&run).await?;
         self.finish_latest_automation_attempt(id, status, run.error.clone())
             .await?;
-        self.archive_one_time_automation_if_final(&run.automation_id, actor.clone())
+        self.archive_one_time_automation_if_final(&run, actor.clone())
             .await?;
         self.insert_automation_audit_event(
             Some(&run.automation_id),
@@ -240,7 +240,7 @@ impl RuntimeStore {
                 .await?;
             let _ = self
                 .archive_one_time_automation_if_final(
-                    &run.automation_id,
+                    &run,
                     AutomationActor {
                         kind: AutomationActorKind::ManagedAgent,
                         id: run.actor_id.clone(),

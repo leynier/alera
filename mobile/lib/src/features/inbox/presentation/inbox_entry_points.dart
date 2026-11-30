@@ -2,7 +2,7 @@ import 'package:alera_mobile/src/features/inbox/presentation/inbox_compose_scree
 import 'package:alera_mobile/src/features/inbox/presentation/inbox_thread_screen.dart';
 import 'package:alera_mobile/src/features/runs/application/activity_providers.dart';
 import 'package:alera_mobile/src/features/runs/domain/activity_section.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Asks an agent and opens the new question. Activity switches to Questions

@@ -15,7 +15,7 @@ import 'package:alera_mobile/src/features/inbox/domain/inbox_error_messages.dart
 import 'package:alera_mobile/src/features/inbox/presentation/inbox_delivery_labels.dart';
 import 'package:alera_mobile/src/features/inbox/presentation/inbox_follow_up_composer.dart';
 import 'package:alera_mobile/src/features/inbox/presentation/inbox_labels.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// One conversation with an agent: every question and reply, how the latest

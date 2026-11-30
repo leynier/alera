@@ -1,6 +1,6 @@
 import 'package:alera/src/design_system/alera_preview.dart';
 import 'package:alera/src/design_system/feedback/alera_job_card.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 @AleraPreview(name: 'Running', group: 'Job card', size: Size(420, 160))
 Widget aleraJobCardRunningPreview() => const AleraJobCard(

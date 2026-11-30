@@ -1,5 +1,5 @@
 import 'package:alera/src/app/theme/alera_tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Semantic tone of an [AleraBadge]. Status tones are for status semantics
 /// only; tags and counts stay [neutral].

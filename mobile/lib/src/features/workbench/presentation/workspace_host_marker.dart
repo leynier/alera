@@ -1,7 +1,7 @@
 import 'package:alera_mobile/src/app/theme/alera_tokens.dart';
 import 'package:alera_mobile/src/design_system/icons/alera_host_os_icon.dart';
 import 'package:alera_mobile/src/features/runtime/domain/mobile_workspace_host.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Operating system glyph of the host that owns a workspace. A long press
 /// shows the host alias, and screen readers get it as the label.

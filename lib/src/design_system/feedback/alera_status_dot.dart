@@ -1,5 +1,5 @@
 import 'package:alera/src/app/theme/alera_tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Small circular indicator. Green when [active]; muted gray otherwise. Used at
 /// the left of workspace/terminal rows to signal the currently active one.

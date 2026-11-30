@@ -8,7 +8,7 @@ import 'package:alera_mobile/src/features/automations/application/mobile_automat
 import 'package:alera_mobile/src/features/automations/presentation/mobile_automation_actions.dart';
 import 'package:alera_mobile/src/features/automations/presentation/mobile_automation_confirmations.dart';
 import 'package:alera_mobile/src/features/terminal/presentation/workspace_tabs_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Where a reusing automation returns to: not bound yet, bound (with Open
 /// and Unbind), or bound to a workspace that is gone. Hidden for automations

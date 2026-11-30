@@ -312,6 +312,11 @@ class const GeneralSettings({
       GeneralSettingsMapper.fromMap(Map<String, dynamic>.from(json));
 }
 
+/// What a screen reader hears of the open chat's turn: its status, also the
+/// messages the agent writes and keeps working after, or also each step.
+@MappableEnum()
+enum AgentChatScreenReaderAnnouncements { status, messages, everything }
+
 @MappableClass()
 class const AgentSettings({
   this.agentStatusHooks = AgentStatusHookSettings.defaults,
@@ -319,6 +324,7 @@ class const AgentSettings({
   this.agentStatusFinishedNotificationsEnabled = false,
   this.keepComputerAwakeWhileAgentsWork = false,
   this.showTabTitlesInSidebar = false,
+  this.screenReaderAnnouncements = AgentChatScreenReaderAnnouncements.status,
   this.defaultAgentProfileId,
   this.quotas = AgentQuotaSettings.defaults,
 }) with AgentSettingsMappable {
@@ -340,6 +346,9 @@ class const AgentSettings({
 
   /// Use each agent tab title in the workspace sidebar instead of latest activity.
   final bool showTabTitlesInSidebar;
+
+  /// How much of an agent chat's running turn a screen reader hears.
+  final AgentChatScreenReaderAnnouncements screenReaderAnnouncements;
 
   /// Runtime profile selected for flows that need an initial agent choice.
   final String? defaultAgentProfileId;

@@ -32,7 +32,7 @@ import 'package:alera/src/features/settings/presentation/settings_search_entries
 import 'package:alera/src/features/settings/presentation/text_actions_search_entries.dart';
 import 'package:alera/src/features/settings/presentation/settings_sections.dart';
 import 'package:alera/src/shared/infra/runtime/runtime_host_providers.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
@@ -52,6 +52,7 @@ class const SettingsDialog({
   final String initialSectionId = 'application',
   final String? initialProjectId,
   final String? initialHostId,
+  final String? initialProviderInstanceId,
 }) extends ConsumerStatefulWidget {
   @override
   ConsumerState<SettingsDialog> createState() => _SettingsDialogState();
@@ -397,6 +398,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
         paneKeys: _paneKeys,
         initialProjectId: widget.initialProjectId,
         initialHostId: widget.initialHostId,
+        initialProviderInstanceId: widget.initialProviderInstanceId,
       ),
     ];
 

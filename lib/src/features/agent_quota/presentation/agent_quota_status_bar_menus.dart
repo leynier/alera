@@ -101,7 +101,7 @@ class const _CollapsedQuotaBar({
                       snapshot.provider == AgentQuotaProviderId.claude ||
                           snapshot.provider == AgentQuotaProviderId.opencode
                       ? snapshot.displayName
-                      : null,
+                      : museTierLabel(snapshot),
                 ),
               )
               .join('\n\n');
@@ -123,7 +123,9 @@ class const _CollapsedQuotaBar({
                   for (final snapshot in snapshots)
                     if (snapshot.provider == AgentQuotaProviderId.claude ||
                         snapshot.provider == AgentQuotaProviderId.opencode)
-                      snapshot.key: snapshot.displayName,
+                      snapshot.key: snapshot.displayName
+                    else
+                      snapshot.key: ?museTierLabel(snapshot),
                 },
               ),
               child: Padding(

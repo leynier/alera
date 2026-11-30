@@ -6,7 +6,7 @@ import 'package:alera_mobile/src/design_system/icons/alera_icons.dart';
 import 'package:alera_mobile/src/features/automations/application/mobile_automation_context.dart';
 import 'package:alera_mobile/src/features/automations/presentation/mobile_automation_lines.dart';
 import 'package:alera_mobile/src/features/automations/presentation/mobile_automation_tone.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 const List<AutomationBucket?> _buckets = <AutomationBucket?>[
   null,

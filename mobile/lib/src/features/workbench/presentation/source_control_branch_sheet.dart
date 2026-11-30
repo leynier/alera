@@ -8,7 +8,7 @@ import 'package:alera_mobile/src/features/runtime/domain/mobile_workspace_panels
 import 'package:alera_mobile/src/features/runtime/domain/runtime_action_error_message.dart';
 import 'package:alera_mobile/src/features/workbench/application/source_control_branches.dart';
 import 'package:alera_mobile/src/features/workbench/presentation/source_control_commands.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 sealed class _BranchChoice {

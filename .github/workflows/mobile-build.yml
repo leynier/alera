@@ -8,6 +8,7 @@ on:
       - pubspec.yaml
       - pubspec.lock
       - mobile/**
+      - packages/alera_agent_chat/**
       - packages/alera_automations/**
       - packages/alera_configuration/**
       - third_party/xterm
@@ -58,14 +59,14 @@ jobs:
           preflight: 'false'
           rust: 'true'
 
-      - name: Select Java 17
+      - name: Select Java 21
         if: matrix.platform == 'android'
         shell: bash
         run: |
           set -euo pipefail
-          test -x "$JAVA_HOME_17_X64/bin/java"
-          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
-          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+          test -x "$JAVA_HOME_21_X64/bin/java"
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
 
       - name: Resolve Android Gradle plugins from Maven Central
         if: matrix.platform == 'android'

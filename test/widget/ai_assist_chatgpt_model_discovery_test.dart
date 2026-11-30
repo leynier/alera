@@ -12,7 +12,7 @@ import 'package:alera/src/features/settings/presentation/panes/ai_assist_setting
 import 'package:alera/src/features/settings/presentation/panes/chatgpt_account_settings.dart';
 import 'package:alera/src/features/workbench/infra/terminal_host/terminal_host_client.dart';
 import 'package:alera/src/shared/infra/runtime/runtime_host_providers.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

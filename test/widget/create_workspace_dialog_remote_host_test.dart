@@ -8,7 +8,7 @@ import 'package:alera/src/features/workbench/domain/workspace_creation_result.da
 import 'package:alera/src/features/workbench/presentation/create_workspace_dialog.dart';
 import 'package:alera/src/features/workbench/presentation/workspace_host_picker.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/remote_host_view_fixtures.dart';
