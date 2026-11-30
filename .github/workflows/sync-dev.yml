@@ -8,8 +8,9 @@ name: Sync main into dev
 #
 # A pull request opened with GITHUB_TOKEN does not trigger pull_request
 # workflows, so pr-ready is dispatched explicitly for main's head, the same way
-# release-cut.yml does for its version pull request. Merge the pull request
-# with a merge commit: a squash would leave the histories apart again.
+# release-cut.yml does for its version pull request. Auto-merge then lands it
+# with a merge commit once pr-ready passes: a squash would leave the histories
+# apart again. A conflict keeps it open for a person to resolve.
 on:
   push:
     branches:
@@ -29,7 +30,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       actions: write
-      contents: read
+      contents: write
       pull-requests: write
     steps:
       - name: Open or refresh the main into dev pull request
@@ -59,7 +60,7 @@ jobs:
             {
               echo "Brings the $ahead commit(s) on \`main\` that \`dev\` is missing back into \`dev\`."
               echo
-              echo "Merge this pull request with a **merge commit**, not a squash, after \`pr-ready\` passes. If it conflicts, resolve the conflict on a branch from \`dev\` instead of editing \`main\`."
+              echo "Auto-merge lands this pull request with a **merge commit** once \`pr-ready\` passes. Never squash it. If it conflicts, resolve the conflict on a branch from \`dev\` instead of editing \`main\`."
             } >"$body_file"
             pr_url="$(gh pr create \
               --repo "$GH_REPO" \
@@ -83,4 +84,6 @@ jobs:
               -f base_sha="$base_sha" \
               -f head_sha="$main_sha"
           fi
+          # Idempotent: re-enabling keeps the same merge method.
+          gh pr merge "$pr_url" --repo "$GH_REPO" --auto --merge
           echo "Sync pull request: $pr_url" | tee -a "$GITHUB_STEP_SUMMARY"

@@ -196,6 +196,11 @@ void main() {
     expect(source, contains('--head main'));
     expect(source, contains('gh workflow run pr.yml'));
     expect(source, contains('--ref main'));
+    expect(
+      source,
+      contains('gh pr merge "\$pr_url" --repo "\$GH_REPO" --auto --merge'),
+    );
+    expect(job['permissions']['contents'], 'write');
     expect(source, contains('merge commit'));
   });
 }
