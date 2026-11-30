@@ -125,7 +125,7 @@ void main() {
     final desktopEvents = desktop['on'] as YamlMap;
     final desktopPaths = desktopEvents['push']['paths'] as YamlList;
 
-    expect(rustPush['branches'], contains('main'));
+    expect(rustPush['branches'], contains('dev'));
     expect(rustPush['paths'], contains('rust/**'));
     expect(rustPush['paths'], contains('makefile'));
     expect(desktopPaths.where((path) => '$path'.startsWith('rust/')), isEmpty);
@@ -168,6 +168,16 @@ void main() {
     // the other checks read it.
     for (final check in checks.where((s) => s['name'] != 'Format')) {
       expect(check['run'], contains('--no-pub'));
+    }
+  });
+
+  test('branch-filtered pull request workflows cover dev and main', () {
+    for (final name in ['mobile-build.yml', 'windows-pty-job.yml']) {
+      final workflow = loadYaml(
+        File('.github/workflows/$name').readAsStringSync(),
+      ) as YamlMap;
+      final branches = workflow['on']['pull_request']['branches'] as YamlList;
+      expect(branches, containsAll(['dev', 'main']), reason: name);
     }
   });
 }

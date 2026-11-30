@@ -191,7 +191,14 @@ Each pull request should:
 
 If there is no visual change, say that explicitly in the PR description.
 
-Squash-merge pull requests after `pr-ready` passes. `main` does not use a merge queue.
+Open pull requests against `dev`, the default branch, and squash-merge them after `pr-ready` passes. `main` is the release branch: changes reach it only through a pull request from `dev`, squash-merged, and through the release-writer pull requests that **Cut Release** opens. Neither branch uses a merge queue.
+
+After every squash merge into `main`, from `dev` or from a release, merge `main` back into `dev` so the two histories meet again. Open a pull request from `main` into `dev` and merge it with a merge commit, never a squash; `protect dev` allows merge commits for exactly this. Skipping it makes the next `dev` pull request into `main` repeat changes `main` already has and conflict on the release version files.
+
+```bash
+gh pr create --base dev --head main --title 'chore: merge main into dev' --body 'Brings the latest main back into dev.'
+gh pr merge <number> --merge
+```
 
 ### Validate A Stack Before Merge
 
@@ -215,11 +222,11 @@ A non-dry cut must start at the current `main` commit. Its first run creates or 
 
 ### Main Ruleset Rollout
 
-The `protect main` ruleset requires `pr-ready`, allows only squash merges, requires resolved review threads, and blocks deletion and force-pushes. It has no merge-queue bypass. Do not activate it until the release-writer pull request has merged and its writer path is present on `main`.
+The `protect main` and `protect dev` rulesets require `pr-ready`, require resolved review threads, and block deletion and force-pushes. `protect main` allows only squash merges; `protect dev` also allows merge commits for the `main` back-merge. Neither has a merge-queue bypass. Both name their branch explicitly rather than the default branch, so changing the default branch never moves the protection. Do not activate it until the release-writer pull request has merged and its writer path is present on `main`.
 
 1. Run **Cut Release** on `main` with `dry_run=true`, preserve its successful run ID, and confirm the run title contains `dry_run=true`.
-2. Run `dart tool/github/main_ruleset.dart --repository leynier/alera --dry-run-run-id <run-id>` and review the exact payload. This preflight verifies the merged writer, successful dry run, live GitHub App IDs, and current ruleset state without changing the repository.
-3. Run the same command with `--apply`. The script creates the ruleset when none exists, updates `protect main` when it differs, refuses to touch unexpected extra rulesets, and verifies the effective rules on `main`.
+2. Run `dart tool/github/main_ruleset.dart --repository leynier/alera --dry-run-run-id <run-id>` and review the exact payload. This preflight verifies that `dev` is the default branch, the merged writer, successful dry run, live GitHub App IDs, and current ruleset state without changing the repository.
+3. Run the same command with `--apply`. The script creates each ruleset when it is missing, updates one that differs, refuses to touch unexpected extra rulesets, and verifies the effective rules on `main` and `dev`.
 4. Prove an ordinary direct push is rejected with a controlled empty-tree commit. The command below does not change the checkout or files. If GitHub unexpectedly accepts it, leave the harmless empty commit in history, fix the ruleset through the API or settings, and do not force-push it away.
 
 ```bash

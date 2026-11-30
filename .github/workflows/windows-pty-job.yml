@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - main
+      - dev
     paths:
       - rust/alera-cli/Cargo.toml
       - rust/alera-cli/src/pty_job_bootstrap.rs

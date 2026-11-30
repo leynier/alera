@@ -346,8 +346,15 @@ void main() {
       expect(script, contains("'required_review_thread_resolution': true"));
       expect(script, contains("'type': 'deletion'"));
       expect(script, contains("'type': 'non_fast_forward'"));
-      expect(script, contains('if (!options.apply)'));
-      expect(script, contains("method: 'PUT'"));
+      expect(script, contains('if (!apply)'));
+      expect(script, contains("'PUT'"));
+      expect(script, contains("'include': ['refs/heads/\$branch']"));
+      expect(script, isNot(contains('~DEFAULT_BRANCH')));
+      expect(script, contains("name: 'protect dev'"));
+      expect(
+        script,
+        contains("allowedMergeMethods: const ['squash', 'merge']"),
+      );
       expect(contributing, contains('### Main Ruleset Rollout'));
       expect(contributing, contains('--dry-run-run-id <run-id>'));
       expect(contributing, contains('squash-merge'));

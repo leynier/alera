@@ -1,18 +1,20 @@
 name: Warm CI caches
 
-# GitHub Actions caches are scoped per ref: a run reads its own scope plus the
-# base branch's, but only ever writes to its own. pr.yml and desktop-build.yml
-# are pull_request-only, so nothing ever wrote to main's scope and every pull
-# request started cold, downloaded the Flutter SDK, and then spent minutes
-# saving a private copy no other pull request could read. The repository sat at
-# 11.5 GB against a 10 GB limit, evicting continuously.
+# GitHub Actions caches are scoped per ref: a run reads its own scope, its base
+# branch's and the default branch's, but only ever writes to its own. pr.yml and
+# desktop-build.yml are pull_request-only, so nothing ever wrote to a shared
+# scope and every pull request started cold, downloaded the Flutter SDK, and
+# then spent minutes saving a private copy no other pull request could read.
+# The repository sat at 11.5 GB against a 10 GB limit, evicting continuously.
 #
-# This workflow populates main's scope so pull requests restore exact primary
-# hits, which also makes their cache save steps no-ops.
+# This workflow populates dev's scope. dev is the default branch, so pull
+# requests into dev or main and release runs on main all restore exact primary
+# hits from it, which also makes their cache save steps no-ops. Warming main as
+# well would only double the cache size.
 on:
   push:
     branches:
-      - main
+      - dev
     paths:
       - 'pubspec.lock'
       - 'third_party/**'
