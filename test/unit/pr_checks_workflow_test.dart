@@ -180,4 +180,22 @@ void main() {
       expect(branches, containsAll(['dev', 'main']), reason: name);
     }
   });
+
+  test('pushes to main open the main into dev sync and start its checks', () {
+    final source = File('.github/workflows/sync-dev.yml').readAsStringSync();
+    final workflow = loadYaml(source) as YamlMap;
+    final push = workflow['on']['push'] as YamlMap;
+    final job = workflow['jobs']['sync'] as YamlMap;
+
+    expect(push['branches'], ['main']);
+    expect(workflow['permissions'], {'contents': 'read'});
+    expect(job['permissions']['pull-requests'], 'write');
+    expect(job['permissions']['actions'], 'write');
+    expect(source, contains('compare/dev...main'));
+    expect(source, contains('--base dev'));
+    expect(source, contains('--head main'));
+    expect(source, contains('gh workflow run pr.yml'));
+    expect(source, contains('--ref main'));
+    expect(source, contains('merge commit'));
+  });
 }

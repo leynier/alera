@@ -193,7 +193,7 @@ If there is no visual change, say that explicitly in the PR description.
 
 Open pull requests against `dev`, the default branch, and squash-merge them after `pr-ready` passes. `main` is the release branch: changes reach it only through a pull request from `dev`, squash-merged, and through the release-writer pull requests that **Cut Release** opens. Neither branch uses a merge queue.
 
-After every squash merge into `main`, from `dev` or from a release, merge `main` back into `dev` so the two histories meet again. Open a pull request from `main` into `dev` and merge it with a merge commit, never a squash; `protect dev` allows merge commits for exactly this. Skipping it makes the next `dev` pull request into `main` repeat changes `main` already has and conflict on the release version files.
+After every squash merge into `main`, from `dev` or from a release, `main` must be merged back into `dev` so the two histories meet again. Skipping it makes the next `dev` pull request into `main` repeat changes `main` already has and conflict on the release version files. **Sync main into dev** (`sync-dev.yml`) runs on every push to `main`: when `dev` is missing commits from `main`, it opens the `chore: merge main into dev` pull request (or reuses the open one) and dispatches PR Checks for `main`'s head, because a pull request opened by `GITHUB_TOKEN` does not start them. Merge it with a merge commit, never a squash; `protect dev` allows merge commits for exactly this. If it conflicts, resolve the conflict on a branch from `dev` rather than on `main`. To open it by hand, for example before the workflow has reached `main`:
 
 ```bash
 gh pr create --base dev --head main --title 'chore: merge main into dev' --body 'Brings the latest main back into dev.'
