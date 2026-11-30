@@ -125,7 +125,7 @@ void main() {
     final desktopEvents = desktop['on'] as YamlMap;
     final desktopPaths = desktopEvents['push']['paths'] as YamlList;
 
-    expect(rustPush['branches'], contains('main'));
+    expect(rustPush['branches'], contains('dev'));
     expect(rustPush['paths'], contains('rust/**'));
     expect(rustPush['paths'], contains('makefile'));
     expect(desktopPaths.where((path) => '$path'.startsWith('rust/')), isEmpty);
@@ -169,5 +169,38 @@ void main() {
     for (final check in checks.where((s) => s['name'] != 'Format')) {
       expect(check['run'], contains('--no-pub'));
     }
+  });
+
+  test('branch-filtered pull request workflows cover dev and main', () {
+    for (final name in ['mobile-build.yml', 'windows-pty-job.yml']) {
+      final workflow = loadYaml(
+        File('.github/workflows/$name').readAsStringSync(),
+      ) as YamlMap;
+      final branches = workflow['on']['pull_request']['branches'] as YamlList;
+      expect(branches, containsAll(['dev', 'main']), reason: name);
+    }
+  });
+
+  test('pushes to main open the main into dev sync and start its checks', () {
+    final source = File('.github/workflows/sync-dev.yml').readAsStringSync();
+    final workflow = loadYaml(source) as YamlMap;
+    final push = workflow['on']['push'] as YamlMap;
+    final job = workflow['jobs']['sync'] as YamlMap;
+
+    expect(push['branches'], ['main']);
+    expect(workflow['permissions'], {'contents': 'read'});
+    expect(job['permissions']['pull-requests'], 'write');
+    expect(job['permissions']['actions'], 'write');
+    expect(source, contains('compare/dev...main'));
+    expect(source, contains('--base dev'));
+    expect(source, contains('--head main'));
+    expect(source, contains('gh workflow run pr.yml'));
+    expect(source, contains('--ref main'));
+    expect(
+      source,
+      contains('gh pr merge "\$pr_url" --repo "\$GH_REPO" --auto --merge'),
+    );
+    expect(job['permissions']['contents'], 'write');
+    expect(source, contains('merge commit'));
   });
 }

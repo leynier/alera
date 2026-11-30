@@ -1,14 +1,43 @@
 import 'dart:convert';
 import 'dart:io';
 
-Map<String, Object> desiredMainRuleset({required int githubActionsAppId}) => {
-  'name': 'protect main',
+/// The branch every release starts from. Only squash merges land on it.
+const releaseBranch = 'main';
+
+/// The default branch pull requests target. It also takes merge commits, so
+/// `main` can be merged back into it after a release or a `dev` merge without
+/// rewriting its history.
+const integrationBranch = 'dev';
+
+Map<String, Object> desiredMainRuleset({required int githubActionsAppId}) =>
+    _protectedBranchRuleset(
+      name: 'protect main',
+      branch: releaseBranch,
+      allowedMergeMethods: const ['squash'],
+      githubActionsAppId: githubActionsAppId,
+    );
+
+Map<String, Object> desiredDevRuleset({required int githubActionsAppId}) =>
+    _protectedBranchRuleset(
+      name: 'protect dev',
+      branch: integrationBranch,
+      allowedMergeMethods: const ['squash', 'merge'],
+      githubActionsAppId: githubActionsAppId,
+    );
+
+Map<String, Object> _protectedBranchRuleset({
+  required String name,
+  required String branch,
+  required List<String> allowedMergeMethods,
+  required int githubActionsAppId,
+}) => {
+  'name': name,
   'target': 'branch',
   'enforcement': 'active',
   'bypass_actors': <Object>[],
   'conditions': {
     'ref_name': {
-      'include': ['~DEFAULT_BRANCH'],
+      'include': ['refs/heads/$branch'],
       'exclude': <String>[],
     },
   },
@@ -18,12 +47,14 @@ Map<String, Object> desiredMainRuleset({required int githubActionsAppId}) => {
     {
       'type': 'pull_request',
       'parameters': {
-        'allowed_merge_methods': ['squash'],
+        'allowed_merge_methods': allowedMergeMethods,
         'dismiss_stale_reviews_on_push': false,
         'require_code_owner_review': false,
+        'require_extra_approval_for_unattributed_changes': true,
         'require_last_push_approval': false,
         'required_approving_review_count': 0,
         'required_review_thread_resolution': true,
+        'required_reviewers': <Object>[],
       },
     },
     {
@@ -46,8 +77,10 @@ Future<void> main(List<String> arguments) async {
     jsonDecode(await _ghApi('repos/$repository')),
     'repository',
   );
-  if (repositoryInfo['default_branch'] != 'main') {
-    throw StateError('$repository does not use main as its default branch.');
+  if (repositoryInfo['default_branch'] != integrationBranch) {
+    throw StateError(
+      '$repository does not use $integrationBranch as its default branch.',
+    );
   }
 
   await _verifyWriterOnMain(repository);
@@ -57,84 +90,84 @@ Future<void> main(List<String> arguments) async {
     await _ghApi('apps/github-actions'),
     'github-actions',
   );
-  final desired = desiredMainRuleset(githubActionsAppId: githubActionsAppId);
+  final desired = [
+    desiredMainRuleset(githubActionsAppId: githubActionsAppId),
+    desiredDevRuleset(githubActionsAppId: githubActionsAppId),
+  ];
   final existing = _jsonList(
     jsonDecode(await _ghApi('repos/$repository/rulesets')),
     'rulesets',
   );
+  final managedNames = {for (final ruleset in desired) ruleset['name']};
+  if (existing.any((ruleset) => !managedNames.contains(ruleset['name']))) {
+    throw StateError(
+      'Unexpected repository rulesets. '
+      'Review the live rulesets before applying anything.',
+    );
+  }
 
-  if (existing.isNotEmpty) {
-    if (existing.length != 1 || existing.single['name'] != desired['name']) {
-      throw StateError(
-        'Unexpected repository rulesets. '
-        'Review the live rulesets before applying anything.',
-      );
-    }
-    final id = existing.single['id'];
+  for (final ruleset in desired) {
+    final match = existing.where((live) => live['name'] == ruleset['name']);
+    await _applyRuleset(
+      repository,
+      ruleset,
+      id: match.isEmpty ? null : match.single['id'],
+      apply: options.apply,
+    );
+  }
+  if (options.apply) {
+    await _verifyEffectiveRules(repository, releaseBranch);
+    await _verifyEffectiveRules(repository, integrationBranch);
+  }
+}
+
+Future<void> _applyRuleset(
+  String repository,
+  Map<String, Object> desired, {
+  required Object? id,
+  required bool apply,
+}) async {
+  final name = desired['name'];
+  if (id != null) {
     final current = _jsonObject(
       jsonDecode(await _ghApi('repos/$repository/rulesets/$id')),
       'ruleset',
     );
     if (_sameManagedRuleset(current, desired)) {
-      stdout.writeln('The active protect main ruleset already matches.');
-      await _verifyEffectiveRules(repository);
+      stdout.writeln('The active $name ruleset already matches.');
       return;
     }
-    if (!options.apply) {
-      stdout.writeln(
-        'The active protect main ruleset differs from the desired payload.',
-      );
-      stdout.writeln(const JsonEncoder.withIndent('  ').convert(desired));
-      stdout.writeln(
-        'Re-run with --apply only after reviewing this payload and the dry-run.',
-      );
-      return;
-    }
-    final updated = _jsonObject(
-      jsonDecode(
-        await _ghApi(
-          'repos/$repository/rulesets/$id',
-          method: 'PUT',
-          body: desired,
-        ),
-      ),
-      'updated ruleset',
-    );
-    if (!_sameManagedRuleset(updated, desired)) {
-      throw StateError(
-        'GitHub updated the ruleset to a payload that does not match.',
-      );
-    }
-    await _verifyEffectiveRules(repository);
-    stdout.writeln('Updated protect main.');
-    return;
   }
-
-  if (!options.apply) {
-    stdout.writeln('Preflight passed. No ruleset was changed.');
+  if (!apply) {
+    stdout.writeln(
+      id == null
+          ? 'Preflight passed. $name does not exist yet; no ruleset was changed.'
+          : 'The active $name ruleset differs from the desired payload.',
+    );
     stdout.writeln(const JsonEncoder.withIndent('  ').convert(desired));
     stdout.writeln(
       'Re-run with --apply only after reviewing this payload and the dry-run.',
     );
     return;
   }
-
-  final created = _jsonObject(
+  final written = _jsonObject(
     jsonDecode(
-      await _ghApi('repos/$repository/rulesets', method: 'POST', body: desired),
+      await _ghApi(
+        id == null
+            ? 'repos/$repository/rulesets'
+            : 'repos/$repository/rulesets/$id',
+        method: id == null ? 'POST' : 'PUT',
+        body: desired,
+      ),
     ),
-    'created ruleset',
+    'written ruleset',
   );
-  if (!_sameManagedRuleset(created, desired)) {
+  if (!_sameManagedRuleset(written, desired)) {
     throw StateError(
-      'GitHub created a ruleset that does not match the payload.',
+      'GitHub wrote a $name ruleset that does not match the payload.',
     );
   }
-  await _verifyEffectiveRules(repository);
-  final links = created['_links'];
-  final html = links is Map<String, dynamic> ? links['html'] : null;
-  final url = html is Map<String, dynamic> ? html['href'] : null;
-  stdout.writeln('Activated protect main${url is String ? ': $url' : '.'}');
+  stdout.writeln(id == null ? 'Activated $name.' : 'Updated $name.');
 }
 
 Future<void> _verifyWriterOnMain(String repository) async {
@@ -185,9 +218,9 @@ Future<void> _verifyDryRun(String repository, int runId) async {
   }
 }
 
-Future<void> _verifyEffectiveRules(String repository) async {
+Future<void> _verifyEffectiveRules(String repository, String branch) async {
   final rules = _jsonList(
-    jsonDecode(await _ghApi('repos/$repository/rules/branches/main')),
+    jsonDecode(await _ghApi('repos/$repository/rules/branches/$branch')),
     'effective rules',
   );
   final types = rules.map((rule) => rule['type']).toSet();
@@ -198,7 +231,7 @@ Future<void> _verifyEffectiveRules(String repository) async {
     'required_status_checks',
   };
   if (!types.containsAll(expected)) {
-    throw StateError('The effective main rules are incomplete: $types');
+    throw StateError('The effective $branch rules are incomplete: $types');
   }
 }
 

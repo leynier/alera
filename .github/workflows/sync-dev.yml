@@ -1,0 +1,89 @@
+name: Sync main into dev
+
+# main only takes squash merges, from dev or from a Cut Release version pull
+# request, so after each one dev is missing main's new commit. Until main is
+# merged back, the next dev pull request into main repeats changes main already
+# has and conflicts on the release version files. This keeps one open pull
+# request from main into dev and starts its required checks.
+#
+# A pull request opened with GITHUB_TOKEN does not trigger pull_request
+# workflows, so pr-ready is dispatched explicitly for main's head, the same way
+# release-cut.yml does for its version pull request. Auto-merge then lands it
+# with a merge commit once pr-ready passes: a squash would leave the histories
+# apart again. A conflict keeps it open for a person to resolve.
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-dev
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Open or refresh the main into dev pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          compare="$(gh api "repos/$GH_REPO/compare/dev...main")"
+          ahead="$(jq -r .ahead_by <<<"$compare")"
+          if [[ "$ahead" == "0" ]]; then
+            echo "dev already contains main." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          main_sha="$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)"
+          base_sha="$(jq -r .merge_base_commit.sha <<<"$compare")"
+
+          pr_url="$(gh pr list \
+            --repo "$GH_REPO" \
+            --base dev \
+            --head main \
+            --state open \
+            --json url \
+            --jq '.[0].url // ""')"
+          if [[ -z "$pr_url" ]]; then
+            body_file="$RUNNER_TEMP/sync-dev-body.md"
+            {
+              echo "Brings the $ahead commit(s) on \`main\` that \`dev\` is missing back into \`dev\`."
+              echo
+              echo "Auto-merge lands this pull request with a **merge commit** once \`pr-ready\` passes. Never squash it. If it conflicts, resolve the conflict on a branch from \`dev\` instead of editing \`main\`."
+            } >"$body_file"
+            pr_url="$(gh pr create \
+              --repo "$GH_REPO" \
+              --base dev \
+              --head main \
+              --title 'chore: merge main into dev' \
+              --body-file "$body_file")"
+          fi
+
+          dispatches="$(gh run list \
+            --repo "$GH_REPO" \
+            --workflow pr.yml \
+            --branch main \
+            --event workflow_dispatch \
+            --json headSha \
+            --jq "[.[] | select(.headSha == \"$main_sha\")] | length")"
+          if [[ "$dispatches" == "0" ]]; then
+            gh workflow run pr.yml \
+              --repo "$GH_REPO" \
+              --ref main \
+              -f base_sha="$base_sha" \
+              -f head_sha="$main_sha"
+          fi
+          # Idempotent: re-enabling keeps the same merge method.
+          gh pr merge "$pr_url" --repo "$GH_REPO" --auto --merge
+          echo "Sync pull request: $pr_url" | tee -a "$GITHUB_STEP_SUMMARY"
