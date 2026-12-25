@@ -24,6 +24,7 @@ mod checkpoint_restore;
 mod conpty_startup;
 #[cfg(test)]
 mod driver_test_stub;
+mod shell_prompt;
 #[cfg(test)]
 pub use driver_test_stub::TestQueuedWrite;
 #[cfg(test)]

@@ -2,6 +2,9 @@ use anyhow::{anyhow, bail, Result};
 
 use super::{OrchestrationTask, OrchestrationTaskStatus, RuntimeStore};
 
+#[path = "orchestration_host_scope_store.rs"]
+mod host_scope;
+
 impl RuntimeStore {
     pub async fn reset_orchestration_tasks(&self) -> Result<()> {
         let mut tx = self.pool().begin().await?;

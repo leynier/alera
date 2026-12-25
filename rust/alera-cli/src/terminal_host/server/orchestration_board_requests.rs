@@ -46,9 +46,18 @@ impl ServerActor {
     pub(super) async fn handle_board_agent_hook(
         &mut self,
         event: crate::agent_status::AgentHookEvent,
-        relayed: bool,
+        relayed_from: Option<&str>,
     ) {
-        self.handle_agent_hook_event(event, relayed).await;
+        if let Some(host_id) = relayed_from {
+            if !self
+                .session_is_on_host(&event.terminal_session_id, host_id)
+                .await
+            {
+                return;
+            }
+        }
+        self.handle_agent_hook_event(event, relayed_from.is_some())
+            .await;
         self.broadcast_orchestration_board_change().await;
     }
 }

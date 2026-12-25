@@ -18,6 +18,8 @@ impl ServerActor {
         let Some(entries) = payload.get("entries").and_then(Value::as_array) else {
             return Err(HostError::format("entries must be an array."));
         };
+        // A remote host reports the state of its own terminals only.
+        let origin_host_id = optional_status_string(payload, "originHostId");
         let mut became_ready = Vec::new();
         for entry in entries {
             let Some(handle) = entry
@@ -27,6 +29,11 @@ impl ServerActor {
             else {
                 continue;
             };
+            if let Some(host_id) = &origin_host_id {
+                if !self.session_is_on_host(handle, host_id).await {
+                    continue;
+                }
+            }
             let removed = entry
                 .get("removed")
                 .and_then(Value::as_bool)

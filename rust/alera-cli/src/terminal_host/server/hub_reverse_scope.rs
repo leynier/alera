@@ -4,7 +4,9 @@
 //! queueing work for a coordinator all end in a program running on the host
 //! that owns the checkout. A remote host starts that on itself only: the
 //! desktop and the other hosts do not run things because a server asked, and
-//! it does not stop, gate or take over what runs there either. A terminal it
+//! it does not stop, gate, put to sleep or take over what runs there either, nor
+//! take the messages of its terminals. `orchestration.reset` is not here: its
+//! handler erases only what belongs to the asking host. A terminal it
 //! names is held to the same rule: tasks reach the terminal that coordinates
 //! them, so naming one elsewhere would hand it the work.
 
@@ -33,9 +35,11 @@ fn placement(request_type: &str, payload: &Value) -> Option<Placement> {
         | "project.registerRemote"
         | "project.checkout.register" => Placement::Host,
         "workspace.handOff" | "workspace.handOn" => Placement::Workspace("id"),
-        "agentProfile.launch" | "agentProfile.launchIdempotent" | "pullRequestWatch.start" => {
-            Placement::Workspace("workspaceId")
-        }
+        "agentProfile.launch"
+        | "agentProfile.launchIdempotent"
+        | "pullRequestWatch.start"
+        | "workspace.archive"
+        | "workspace.sleep" => Placement::Workspace("workspaceId"),
         // A task filed under no workspace joins the next run its coordinator
         // starts, wherever that is.
         "orchestration.agentSpawn"
@@ -55,6 +59,10 @@ fn placement(request_type: &str, payload: &Value) -> Option<Placement> {
         }
         "orchestration.transferCoordinator" => Placement::Task("task"),
         "orchestration.agentSpawnTimeout" => Placement::Terminal("terminal"),
+        // Everything but `all`, which only looks, marks what it returns as read.
+        "orchestration.check" if payload.get("all").and_then(Value::as_bool) != Some(true) => {
+            Placement::Terminal("terminal")
+        }
         _ => return None,
     })
 }
@@ -71,6 +79,21 @@ fn terminal_fields(request_type: &str) -> &'static [&'static str] {
         "orchestration.transferCoordinator" => &["to"],
         _ => &[],
     }
+}
+
+/// Every terminal a scoped request names. The hub looks these up among its live
+/// sessions too, because a session may have no stored tab.
+pub(super) fn named_terminals<'a>(request_type: &str, payload: &'a Value) -> Vec<&'a str> {
+    let placed = match placement(request_type, payload) {
+        Some(Placement::Terminal(key)) => Some(key),
+        _ => None,
+    };
+    terminal_fields(request_type)
+        .iter()
+        .copied()
+        .chain(placed)
+        .filter_map(|key| payload.get(key).and_then(Value::as_str).map(str::trim))
+        .collect()
 }
 
 /// Refuses work a satellite would start or steer anywhere but on itself. A
@@ -127,7 +150,21 @@ pub(super) async fn require_own_host(
             .await
             .map_err(store_error)?
             .map(|dispatch| dispatch.workspace_id),
-        Placement::Terminal(key) => terminal_workspace(store, named(key)?).await?,
+        Placement::Terminal(key) => {
+            let handle = named(key)?;
+            let workspace_id = terminal_workspace(store, handle).await?;
+            // A terminal the host opened by itself has no tab here, and neither
+            // has a closed one or a bare name that coordinates for the desktop.
+            if workspace_id.is_none()
+                && store
+                    .orchestration_handle_works_elsewhere(handle, origin_host_id)
+                    .await
+                    .map_err(store_error)?
+            {
+                return Err(elsewhere(request_type));
+            }
+            workspace_id
+        }
     };
     match workspace_id {
         Some(workspace_id) => {
@@ -177,9 +214,13 @@ fn own_host(origin_host_id: &str, host_id: &str, request_type: &str) -> HostResu
     }
 }
 
-fn elsewhere(request_type: &str) -> HostError {
+pub(super) fn elsewhere(request_type: &str) -> HostError {
+    let hint = match request_type {
+        "orchestration.check" => " To look at the messages without taking them, use --all; it answers at once and never waits.",
+        _ => "",
+    };
     HostError::state(format!(
-        "A remote host can only ask for {request_type} in its own workspaces. Run this command on the desktop instead."
+        "A remote host can only ask for {request_type} in its own workspaces. Run this command on the desktop instead.{hint}"
     ))
 }
 

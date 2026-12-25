@@ -23,7 +23,7 @@ const DIGESTS: &[(&str, i64, &str)] = &[
     (
         "alera-cli",
         19,
-        "4d21219bcd9131e7af7dfb3343e0a303e035c8be5da0efd3ec6901cb52bc2ca7",
+        "84dbbd1308e569b03514d883501bc6585138ff42f7e3787b9fb344131b7f42ad",
     ),
     (
         "alera-orchestration",
