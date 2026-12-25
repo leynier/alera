@@ -69,6 +69,9 @@ class AiDictationService({
   AiDictationRecordingPlan? _recordingPlan;
   String? _lastWarning;
   AiDictationStage _stage = .idle;
+
+  /// Kept after the session ends, so a late [stop] returns the result that the
+  /// recognizer's own final callback already inserted. [start] clears it.
   Future<AiDictationResult?>? _systemFinalization;
 
   bool get isRecording => _stage == AiDictationStage.recording;
@@ -102,6 +105,7 @@ class AiDictationService({
       );
     }
     _lastWarning = null;
+    _systemFinalization = null;
     _activeTargetId = targetId;
     if (settings.transcriptionEngine ==
             AiDictationTranscriptionEngine.systemOnDevice ||
@@ -370,7 +374,6 @@ class AiDictationService({
     _processingOperationId = null;
     _activeProvider = null;
     _recordingPlan = null;
-    _systemFinalization = null;
     _stage = AiDictationStage.idle;
     notifyListeners();
   }

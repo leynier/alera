@@ -1,7 +1,6 @@
 use std::process::Stdio;
 
 use alera_core::child_process::detached_windowless_async_command;
-use uuid::Uuid;
 
 use crate::cli::TerminalHostArgs;
 use crate::terminal_host::protocol::TerminalHostConfig;
@@ -11,7 +10,6 @@ pub(crate) fn spawn_replacement_runtime_host(
     config: TerminalHostConfig,
 ) -> anyhow::Result<()> {
     let executable = std::env::current_exe()?;
-    let token = Uuid::new_v4().to_string();
     let owner = super::runtime_owner::current_owner_identity()?;
     let mut command = detached_windowless_async_command(executable);
     command
@@ -20,8 +18,6 @@ pub(crate) fn spawn_replacement_runtime_host(
         .arg(&args.runtime_dir)
         .arg("--control-file")
         .arg(&args.control_file)
-        .arg("--token")
-        .arg(token)
         .arg("--empty-shutdown-delay-seconds")
         .arg(config.empty_shutdown_delay_seconds.to_string())
         .arg("--detached-session-shutdown-delay-seconds")

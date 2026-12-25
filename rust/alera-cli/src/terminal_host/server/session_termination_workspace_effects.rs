@@ -14,6 +14,7 @@ impl ServerActor {
                 project_id,
                 workspace_ids,
             } => {
+                self.close_removed_agent_chats().await;
                 if let Some(server) = self.codex.as_ref() {
                     server.clear_thread_hydrations().await;
                 }
@@ -25,11 +26,7 @@ impl ServerActor {
                 self.broadcast_authenticated(event("projectConfigsChanged", json!({})));
             }
             RuntimeMutationEffect::WorkspaceRemoved { workspace_id } => {
-                self.apply_agent_chat_workspace_op(
-                    &workspace_id,
-                    super::agent_chat_runtime::commands::ChatOp::Close,
-                )
-                .await;
+                self.close_removed_agent_chats().await;
                 if let Some(server) = self.codex.as_ref() {
                     server.clear_thread_hydrations().await;
                 }
@@ -42,13 +39,7 @@ impl ServerActor {
                 project_id,
                 workspace_ids,
             } => {
-                for workspace_id in &workspace_ids {
-                    self.apply_agent_chat_workspace_op(
-                        workspace_id,
-                        super::agent_chat_runtime::commands::ChatOp::Close,
-                    )
-                    .await;
-                }
+                self.close_removed_agent_chats().await;
                 if let Some(server) = self.codex.as_ref() {
                     server.clear_thread_hydrations().await;
                 }
@@ -61,11 +52,7 @@ impl ServerActor {
                 project_id,
                 workspace_id,
             } => {
-                self.apply_agent_chat_workspace_op(
-                    &workspace_id,
-                    super::agent_chat_runtime::commands::ChatOp::Close,
-                )
-                .await;
+                self.close_removed_agent_chats().await;
                 if let Some(server) = self.codex.as_ref() {
                     server.clear_thread_hydrations().await;
                 }
@@ -103,11 +90,7 @@ impl ServerActor {
                 self.broadcast_workspace_tabs_changed(workspace_id.as_deref());
             }
             RuntimeMutationEffect::WorkspaceTabsRemoved { workspace_id } => {
-                self.apply_agent_chat_workspace_op(
-                    &workspace_id,
-                    super::agent_chat_runtime::commands::ChatOp::Close,
-                )
-                .await;
+                self.close_removed_agent_chats().await;
                 if let Some(server) = self.codex.as_ref() {
                     server.clear_thread_hydrations().await;
                 }
@@ -158,3 +141,7 @@ impl ServerActor {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "session_termination_workspace_effects_tests.rs"]
+mod tests;

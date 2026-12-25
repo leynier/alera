@@ -25,6 +25,13 @@ final RegExp _keyedSecretPattern = RegExp(
   caseSensitive: false,
 );
 
+/// A scheme and its credential (`Bearer x`, `Basic y`) are one value: masking
+/// only the first word would leave the credential in the log.
+final RegExp _authorizationPattern = RegExp(
+  r'\b(authorization)\b\\?"?\s*[:=]\s*\\?"?[^\s",;}\)\\]+(?:[ \t]+[^\s",;}\)\\]+)?',
+  caseSensitive: false,
+);
+
 final RegExp _bearerPattern = RegExp(
   r'\bbearer\s+([A-Za-z0-9._\-+/=]+)',
   caseSensitive: false,
@@ -59,6 +66,10 @@ String redactLogText(String input) {
       output = output.replaceAll(secret, kRedactedPlaceholder);
     }
   }
+  output = output.replaceAllMapped(
+    _authorizationPattern,
+    (match) => '${match.group(1)}=$kRedactedPlaceholder',
+  );
   output = output.replaceAllMapped(
     _keyedSecretPattern,
     (match) => '${match.group(1)}=$kRedactedPlaceholder',

@@ -12,7 +12,6 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::net::TcpStream;
 use tokio::time::{sleep, timeout, Instant};
-use uuid::Uuid;
 
 mod persistence;
 
@@ -138,7 +137,6 @@ impl RuntimeHostRpcClient {
         tokio::fs::create_dir_all(runtime_dir).await?;
         crate::terminal_host::runtime_owner::ensure_no_live_owner(runtime_dir)?;
         let control_file = runtime_dir.join(RUNTIME_CONTROL_FILE_NAME);
-        let token = Uuid::new_v4().to_string();
         let executable = std::env::current_exe().context("failed to resolve current alera CLI")?;
         let mut command = detached_windowless_async_command(executable);
         command
@@ -147,8 +145,6 @@ impl RuntimeHostRpcClient {
             .arg(runtime_dir)
             .arg("--control-file")
             .arg(&control_file)
-            .arg("--token")
-            .arg(&token)
             .arg("--empty-shutdown-delay-seconds")
             .arg(DEFAULT_EMPTY_SHUTDOWN_DELAY_SECONDS.to_string())
             .arg("--detached-session-shutdown-delay-seconds")

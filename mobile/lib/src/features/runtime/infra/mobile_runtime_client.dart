@@ -327,6 +327,10 @@ class MobileRuntimeClient._(
     });
     unawaited(
       _sendTransport(encoded).catchError((error, stackTrace) {
+        if (error is RelayRequestTooLargeException) {
+          _pending.remove(id)?.completeError(error, stackTrace);
+          return;
+        }
         _handleSocketError(error, stackTrace);
       }),
     );
@@ -388,19 +392,6 @@ class MobileRuntimeClient._(
       // pending requests fail promptly and the host controller can recover,
       // rather than leaving the client half-open until every request times out.
       _handleSocketError(error, stackTrace);
-    }
-  }
-
-  Future<void> _sendTransport(String encoded) async {
-    final session = _relaySession;
-    if (session == null) {
-      _channel.sink.add(encoded);
-      return;
-    }
-    final payload = await session.seal(utf8.encode(encoded));
-    if (!isConnectionUsable) return;
-    for (final fragment in fragmentRelayPayload(payload)) {
-      _channel.sink.add(wrapRelayFrame(_relayClientId!, fragment));
     }
   }
 
