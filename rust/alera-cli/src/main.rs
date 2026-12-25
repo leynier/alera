@@ -355,6 +355,8 @@ async fn run_version_command(command: crate::cli::VersionCommand) -> i32 {
     let payload = json!({
         "cliVersion": version,
         "cliCommit": commit,
+        // Read by the desktop app before it starts this binary as its host.
+        "startsHostWithoutToken": true,
         "runtimeHostAvailable": host_status.is_some(),
         "runtimeHostVersion": host_status.as_ref().and_then(|value| value.get("runtimeHostVersion")),
         "runtimeHostCommit": host_status.as_ref().and_then(|value| value.get("runtimeHostCommit")),

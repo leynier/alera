@@ -303,6 +303,11 @@ final class _TerminalHostTestServer._(
   }
 }
 
+int _hostTokens = 0;
+
+/// A host makes its own token, so no two starts share one.
+String _newHostToken() => 'fake-host-token-${_hostTokens += 1}';
+
 final class _FakeTerminalHostLauncher({
   required final _TerminalHostTestServer server,
   final Future<void>? beforePublish,
@@ -316,13 +321,12 @@ final class _FakeTerminalHostLauncher({
   Future<void> start({
     required String runtimeDir,
     required String controlFilePath,
-    required String token,
     required TerminalHostConfig config,
   }) async {
     starts += 1;
     configs.add(config);
     controlFilePaths.add(controlFilePath);
-    server.token = token;
+    final token = server.token = _newHostToken();
     await beforePublish;
     await File(controlFilePath).parent.create(recursive: true);
     await File(controlFilePath).writeAsString(
@@ -398,7 +402,6 @@ final class _FailingStartupTerminalHostLauncher
   Future<void> start({
     required String runtimeDir,
     required String controlFilePath,
-    required String token,
     required TerminalHostConfig config,
   }) async {
     final controlFile = File(controlFilePath);
@@ -407,7 +410,7 @@ final class _FailingStartupTerminalHostLauncher
       jsonEncode(<String, Object?>{
         'protocolVersion': aleraTerminalHostProtocolVersion,
         'port': 1,
-        'token': token,
+        'token': _newHostToken(),
         'runtimeCapabilities': <String>[
           aleraRuntimeHostCapability,
           aleraRuntimeHostBootstrapCapability,
