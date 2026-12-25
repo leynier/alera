@@ -82,7 +82,7 @@ For the Setup tab, the runtime adds the shell-specific wrapper needed to replace
 Inside the Setup terminal:
 
 - the copy actions run first, through `alera workspace setup --id <workspace> --copies-only`, so their symlink and path-escape validation stays in Rust. That includes explicit `worktree.copy` rules and gitignored matches from `.worktreeinclude`;
-- every `setup` command then runs in order, each preceded by an echoed `> <command>` marker, and **a failing command does not stop the ones after it** - the output is right there to read;
+- every `setup` command then runs in order, each preceded by an echoed `> <command>` marker, and **a failing command does not stop the ones after it** - the output is right there to read. On Windows each command runs in its own `cmd`, as inline setup does, because `pnpm`, `npm` and `yarn` are batch files that would otherwise end the script; `cd` and `set` in one command therefore do not reach the next;
 - the script deletes itself when it finishes and preserves a non-zero result if any copy or setup action failed. A run interrupted before that leaves the script behind, and the host sweeps any leftovers the next time it starts;
 - the host closes the **Setup** terminal after a successful run. If the run fails, the terminal remains open with its output so the problem can be inspected and rerun.
 

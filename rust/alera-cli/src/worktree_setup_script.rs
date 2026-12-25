@@ -175,6 +175,9 @@ fn posix_script(
     script
 }
 
+/// A crash exits with a negative code, which `if errorlevel 1` misses.
+const CMD_KEEP_FAILURE: &str = "if %errorlevel% neq 0 set \"ALERA_SETUP_STATUS=1\"\r\n";
+
 fn windows_script(
     alera_executable: &Path,
     workspace_id: &str,
@@ -190,20 +193,22 @@ fn windows_script(
             alera_executable.display(),
             workspace_id,
         ));
-        script.push_str("if errorlevel 1 set \"ALERA_SETUP_STATUS=1\"\r\n");
+        script.push_str(CMD_KEEP_FAILURE);
     }
     script.push_str(&format!("cd /d \"{workspace_path}\"\r\n"));
     script.push_str("if errorlevel 1 exit /b 1\r\n");
     for command in commands {
         script.push_str(&format!("echo {}\r\n", cmd_echo_marker(command)));
-        script.push_str(command);
-        script.push_str("\r\n");
-        script.push_str("if errorlevel 1 set \"ALERA_SETUP_STATUS=1\"\r\n");
+        script.push_str(&format!(
+            "cmd /d /s /c \"{}\"\r\n",
+            cmd_child_command(command)
+        ));
+        script.push_str(CMD_KEEP_FAILURE);
     }
-    // Last line on purpose: cmd re-reads the file by offset, so deleting it
-    // earlier would truncate the run.
-    script.push_str("del /q \"%~f0\"\r\n");
-    script.push_str("exit /b %ALERA_SETUP_STATUS%\r\n");
+    // One line on purpose: cmd re-reads the file for every line, and for
+    // `exit /b`, so once it is deleted only a plain `exit` already read can
+    // still report the status. It ends the `cmd /c` this script runs in.
+    script.push_str("(del /q \"%~f0\" & exit %ALERA_SETUP_STATUS%)\r\n");
     script
 }
 
@@ -211,6 +216,27 @@ fn windows_script(
 /// shells, and closes/reopens the quoting around embedded single quotes.
 fn posix_quote(value: &str) -> String {
     format!("'{}'", value.replace('\'', "'\\''"))
+}
+
+/// A setup command as the quoted argument of a child `cmd /s /c`, which is how
+/// inline setup runs it too. `pnpm`, `npm` and `yarn` are batch files, and one
+/// started straight from a script never comes back to it. `/s` strips the outer
+/// quotes, so the child sees the command as written; the script itself reads
+/// the line first, expands `%` everywhere and acts on operators that the
+/// command's own quotes leave outside.
+fn cmd_child_command(command: &str) -> String {
+    let mut escaped = String::with_capacity(command.len());
+    let mut quoted = true;
+    for character in command.chars() {
+        match character {
+            '"' => quoted = !quoted,
+            '%' => escaped.push('%'),
+            '^' | '&' | '|' | '<' | '>' | '(' | ')' if !quoted => escaped.push('^'),
+            _ => {}
+        }
+        escaped.push(character);
+    }
+    escaped
 }
 
 /// Builds the `> <command>` marker line for cmd.exe. `echo` there has no
@@ -344,7 +370,9 @@ mod tests {
             "{script}"
         );
         assert!(
-            script.contains("echo ^> pnpm install\r\npnpm install\r\n"),
+            script.contains(
+                "echo ^> pnpm install\r\ncmd /d /s /c \"pnpm install\"\r\nif %errorlevel% neq 0 "
+            ),
             "{script}"
         );
         assert!(
@@ -352,15 +380,66 @@ mod tests {
             "{script}"
         );
         assert!(
-            script.contains("if errorlevel 1 set \"ALERA_SETUP_STATUS=1\"\r\n"),
+            script.contains("if %errorlevel% neq 0 set \"ALERA_SETUP_STATUS=1\"\r\n"),
             "{script}"
         );
         assert!(script.contains("if errorlevel 1 exit /b 1\r\n"), "{script}");
         assert!(!script.contains("&&"), "{script}");
         assert!(
-            script.ends_with("del /q \"%~f0\"\r\nexit /b %ALERA_SETUP_STATUS%\r\n"),
+            script.ends_with("(del /q \"%~f0\" & exit %ALERA_SETUP_STATUS%)\r\n"),
             "{script}"
         );
+    }
+
+    /// The script reads a line before the child `cmd` does, so whatever the
+    /// command's own quotes leave outside must reach the child untouched.
+    #[test]
+    fn a_child_command_reaches_cmd_as_written() {
+        assert_eq!(
+            cmd_child_command("pnpm install && pnpm build"),
+            "pnpm install && pnpm build"
+        );
+        assert_eq!(
+            cmd_child_command(r#"echo "a&b" ^& "%PATH%" > out"#),
+            r#"echo "a^&b" ^& "%%PATH%%" > out"#
+        );
+        assert_eq!(
+            cmd_child_command(r#"run "x (y)" "p|q""#),
+            r#"run "x ^(y^)" "p^|q""#
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_batch_file_command_does_not_end_the_windows_setup() {
+        let root = tempfile::tempdir().unwrap();
+        let shim = root.path().join("shim.cmd");
+        std::fs::write(&shim, "@echo off\r\n>>ran.txt echo %1\r\nexit /b %2\r\n").unwrap();
+        for (status, expected) in [("0", 0), ("7", 1)] {
+            let commands = [
+                "shim first 0 && shim second 0".to_string(),
+                format!("if exist shim.cmd (shim third {status})"),
+                "shim last 0".to_string(),
+            ];
+            let script = root.path().join("setup.cmd");
+            let workspace = root.path().display().to_string();
+            std::fs::write(
+                &script,
+                windows_script(Path::new("alera"), "ws", &workspace, &commands, false),
+            )
+            .unwrap();
+            let output = alera_core::child_process::windowless_command("cmd")
+                .args(["/d", "/c"])
+                .arg(&script)
+                .output()
+                .unwrap();
+            assert_eq!(output.status.code(), Some(expected));
+            assert!(!script.exists());
+            let ran = std::fs::read_to_string(root.path().join("ran.txt")).unwrap();
+            let ran: Vec<&str> = ran.split_whitespace().collect();
+            assert_eq!(ran, ["first", "second", "third", "last"]);
+            std::fs::remove_file(root.path().join("ran.txt")).unwrap();
+        }
     }
 
     #[test]
