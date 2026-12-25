@@ -2,7 +2,7 @@ use serde_json::{json, Value};
 
 use crate::terminal_host::host_error::{HostError, HostResult};
 
-use super::orchestration_validation::state_error;
+use super::orchestration_validation::{optional_string, state_error};
 use super::ServerActor;
 
 pub(super) fn validate_result_schema(
@@ -177,12 +177,23 @@ impl ServerActor {
         // default.
         let all =
             (!tasks && !messages) || payload.get("all").and_then(Value::as_bool).unwrap_or(false);
+        // A remote host resets its own workspaces and terminals only.
+        let host_id = optional_string(payload, "originHostId");
         if all || tasks {
+            let own_terminals = match &host_id {
+                Some(host_id) => Some(self.sessions_on_host(host_id).await),
+                None => None,
+            };
             let live_terminals = self
                 .sessions
                 .iter()
                 .filter(|(_, session)| session.running())
                 .map(|(terminal, _)| terminal.clone())
+                .filter(|terminal| {
+                    own_terminals
+                        .as_ref()
+                        .is_none_or(|own| own.contains(terminal))
+                })
                 .collect::<Vec<_>>();
             for terminal in live_terminals {
                 if self.is_workflow_terminal(&terminal).await {
@@ -191,19 +202,36 @@ impl ServerActor {
                     ));
                 }
             }
-            self.runtime_store
-                .reset_orchestration_tasks()
-                .await
-                .map_err(state_error)?;
-            for (_, handle) in self.coordinators.drain() {
-                handle.stop();
+            let stopped = match &host_id {
+                Some(host_id) => self
+                    .runtime_store
+                    .reset_orchestration_tasks_of_host(host_id)
+                    .await
+                    .map_err(state_error)?,
+                None => {
+                    self.runtime_store
+                        .reset_orchestration_tasks()
+                        .await
+                        .map_err(state_error)?;
+                    self.coordinators.keys().cloned().collect()
+                }
+            };
+            for run_id in stopped {
+                if let Some(handle) = self.coordinators.remove(&run_id) {
+                    handle.stop();
+                }
             }
         }
         if all || messages {
-            self.runtime_store
-                .reset_orchestration_messages()
-                .await
-                .map_err(state_error)?;
+            match &host_id {
+                Some(host_id) => {
+                    self.runtime_store
+                        .reset_orchestration_messages_of_host(host_id)
+                        .await
+                }
+                None => self.runtime_store.reset_orchestration_messages().await,
+            }
+            .map_err(state_error)?;
         }
         Ok(json!({
             "tasks": all || tasks,

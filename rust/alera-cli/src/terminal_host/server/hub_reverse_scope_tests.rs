@@ -81,6 +81,8 @@ async fn work_named_by_workspace_starts_on_the_asking_host_only() {
         ("agentProfile.launch", "workspaceId"),
         ("agentProfile.launchIdempotent", "workspaceId"),
         ("pullRequestWatch.start", "workspaceId"),
+        ("workspace.sleep", "workspaceId"),
+        ("workspace.archive", "workspaceId"),
         ("orchestration.agentSpawn", "workspace"),
         ("orchestration.run", "workspace"),
         ("orchestration.terminalPrune", "workspace"),
@@ -299,4 +301,132 @@ async fn records_are_read_and_edited_wherever_they_are() {
             "{verb}"
         );
     }
+}
+
+#[tokio::test]
+async fn only_the_messages_of_its_own_terminals_are_taken() {
+    let (_root, store) = store().await;
+    let desktop = task(&store, "on-local").await;
+    store
+        .create_scoped_orchestration_dispatch(
+            &desktop,
+            "closed-worker",
+            None,
+            "on-local",
+            "coord",
+            None,
+            "keep-open",
+        )
+        .await
+        .unwrap();
+    for (terminal, expected) in [
+        ("terminal-lab", true),
+        ("tab-lab", true),
+        ("opened-on-lab", true),
+        ("terminal-local", false),
+        ("tab-local", false),
+        ("terminal-other", false),
+        ("coord", false),
+        ("closed-worker", false),
+    ] {
+        for options in [json!({}), json!({"wait": true}), json!({"all": false})] {
+            let mut payload = json!({"terminal": terminal});
+            payload
+                .as_object_mut()
+                .unwrap()
+                .extend(options.as_object().unwrap().clone());
+            assert_eq!(
+                admitted(&store, "orchestration.check", payload.clone()).await,
+                expected,
+                "{payload}"
+            );
+        }
+        assert!(
+            admitted(
+                &store,
+                "orchestration.check",
+                json!({"terminal": terminal, "all": true})
+            )
+            .await,
+            "looking takes nothing"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_reset_erases_only_what_belongs_to_the_asking_host() {
+    let (root, store) = store().await;
+    let mut actor =
+        super::super::actor_test_harness::test_actor(&root, Default::default(), Default::default())
+            .await;
+    actor.runtime_store = store.clone();
+    let mut kept = Vec::new();
+    for host_id in ["lab", "local", "other"] {
+        let workspace_id = format!("on-{host_id}");
+        let task = task(&store, &workspace_id).await;
+        let run = store
+            .create_scoped_orchestration_coordinator_run("spec", None, 1000, &workspace_id, 1)
+            .await
+            .unwrap();
+        let dispatch = store
+            .create_scoped_orchestration_dispatch(
+                &task,
+                &format!("terminal-{host_id}"),
+                None,
+                &workspace_id,
+                "coord",
+                None,
+                "keep-open",
+            )
+            .await
+            .unwrap();
+        store
+            .insert_orchestration_message(alera_core::runtime::NewOrchestrationMessage {
+                from_handle: "terminal-local".into(),
+                to_handle: format!("terminal-{host_id}"),
+                subject: "hello".into(),
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        kept.push((host_id, task, run.id, dispatch.id));
+    }
+    let payload = super::super::hub_reverse_policy::apply_origin(
+        "orchestration.reset",
+        json!({"originHostId": "local"}),
+        "lab",
+    );
+    actor.orchestration_reset(&payload).await.unwrap();
+    for (host_id, task, run, dispatch) in kept {
+        let stays = host_id != "lab";
+        let found = [
+            store
+                .orchestration_task_by_id(&task)
+                .await
+                .unwrap()
+                .is_some(),
+            store
+                .orchestration_coordinator_run_by_id(&run)
+                .await
+                .unwrap()
+                .is_some(),
+            store
+                .orchestration_dispatch_by_id(&dispatch)
+                .await
+                .unwrap()
+                .is_some(),
+            !store
+                .all_orchestration_messages_for_handle(&format!("terminal-{host_id}"), None, 10)
+                .await
+                .unwrap()
+                .is_empty(),
+        ];
+        assert_eq!(found, [stays; 4], "{host_id}");
+    }
+    actor.orchestration_reset(&json!({})).await.unwrap();
+    assert!(store
+        .list_orchestration_tasks(None)
+        .await
+        .unwrap()
+        .is_empty());
 }
