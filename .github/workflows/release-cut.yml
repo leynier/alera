@@ -615,7 +615,7 @@ jobs:
             with:
               name: updater-${{ matrix.platform }}
               path: pages/
-              retention-days: 1
+              retention-days: 7
               if-no-files-found: error
 
           - name: Upload release asset artifact
@@ -623,7 +623,7 @@ jobs:
             with:
               name: release-${{ matrix.platform }}
               path: release-assets/
-              retention-days: 1
+              retention-days: 7
               if-no-files-found: error
 
           - name: Upload native runtime input
@@ -888,7 +888,7 @@ jobs:
         with:
           name: release-runtime
           path: release-assets/
-          retention-days: 1
+          retention-days: 7
           if-no-files-found: error
 
   build_android:
@@ -1058,17 +1058,17 @@ jobs:
     outputs:
       desktop_assets_public: >-
         ${{ needs.plan.outputs.desktop_should_release != 'true' ||
-          (steps.publish_desktop_release.outcome == 'success' &&
+          ((steps.publish_desktop_release.outcome == 'success' || steps.publication.outputs.desktop == 'resume') &&
             steps.publish_update_archive_r2.outcome == 'success') }}
       mobile_assets_public: >-
         ${{ needs.plan.outputs.mobile_should_release != 'true' ||
-          steps.publish_mobile_release.outcome == 'success' }}
+          steps.publish_mobile_release.outcome == 'success' || steps.publication.outputs.mobile == 'resume' }}
       landing_assets_ready: >-
         ${{ (needs.plan.outputs.desktop_should_release != 'true' ||
-          (steps.publish_desktop_release.outcome == 'success' &&
+          ((steps.publish_desktop_release.outcome == 'success' || steps.publication.outputs.desktop == 'resume') &&
             steps.publish_update_archive_r2.outcome == 'success')) &&
           (needs.plan.outputs.mobile_should_release != 'true' ||
-            steps.publish_mobile_release.outcome == 'success') }}
+            steps.publish_mobile_release.outcome == 'success' || steps.publication.outputs.mobile == 'resume') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -1232,6 +1232,52 @@ jobs:
           test -n "${CLOUDFLARE_ACCOUNT_ID:-}" || { echo "::error::CLOUDFLARE_ACCOUNT_ID secret is missing."; exit 1; }
           aws s3 ls "s3://${ALERA_R2_BUCKET}" --endpoint-url "$R2_ENDPOINT" >/dev/null
 
+      # A re-run finds a public release when an earlier attempt failed after
+      # publishing it. This runs before the first step that writes anything: it
+      # resumes only that exact release, and fails on any difference.
+      - name: Resolve what an earlier attempt already published
+        id: publication
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ENDPOINT: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          RELEASE_SHA: ${{ needs.plan.outputs.target_sha }}
+          CHANNEL: ${{ needs.plan.outputs.channel }}
+          DESKTOP_SHOULD_RELEASE: ${{ needs.plan.outputs.desktop_should_release }}
+          DESKTOP_TAG: ${{ needs.plan.outputs.desktop_tag }}
+          DESKTOP_VERSION: ${{ needs.plan.outputs.desktop_release_version }}
+          MOBILE_SHOULD_RELEASE: ${{ needs.plan.outputs.mobile_should_release }}
+          MOBILE_TAG: ${{ needs.plan.outputs.mobile_tag }}
+        run: |
+          set -euo pipefail
+          resolve() {
+            local product="$1" tag="$2" assets="$3"
+            shift 3
+            local publication
+            publication="$(dart tool/release/resolve_publication.dart \
+              --repository "$GITHUB_REPOSITORY" \
+              --tag "$tag" \
+              --commit "$RELEASE_SHA" \
+              --assets "$assets" \
+              "$@")"
+            echo "$product=$publication" >>"$GITHUB_OUTPUT"
+            echo "- $product $tag: $publication" >>"$GITHUB_STEP_SUMMARY"
+          }
+          if [[ "$DESKTOP_SHOULD_RELEASE" == "true" ]]; then
+            resolve desktop "$DESKTOP_TAG" release-assets \
+              --version "$DESKTOP_VERSION" \
+              --channel "$CHANNEL" \
+              --public public \
+              --runtime-archive "$ALERA_RUNTIME_ARCHIVE_FILE" \
+              --bucket "$ALERA_R2_BUCKET" \
+              --endpoint "$R2_ENDPOINT"
+          fi
+          if [[ "$MOBILE_SHOULD_RELEASE" == "true" ]]; then
+            resolve mobile "$MOBILE_TAG" mobile-release-assets
+          fi
+
       - name: Verify merged version commit and prepare tags
         id: release_commit
         env:
@@ -1306,7 +1352,7 @@ jobs:
           fi
 
       - name: Create draft desktop release
-        if: needs.plan.outputs.desktop_should_release == 'true'
+        if: steps.publication.outputs.desktop == 'publish'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.plan.outputs.desktop_tag }}
@@ -1344,7 +1390,7 @@ jobs:
           fi
 
       - name: Create draft mobile release
-        if: needs.plan.outputs.mobile_should_release == 'true'
+        if: steps.publication.outputs.mobile == 'publish'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.plan.outputs.mobile_tag }}
@@ -1386,7 +1432,7 @@ jobs:
       # at once; the public flips below still wait for every one of them.
       - parallel:
           - name: Upload desktop release assets
-            if: needs.plan.outputs.desktop_should_release == 'true'
+            if: steps.publication.outputs.desktop == 'publish'
             env:
               GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
               TAG: ${{ needs.plan.outputs.desktop_tag }}
@@ -1399,7 +1445,7 @@ jobs:
                 "public/$ALERA_RUNTIME_ARCHIVE_FILE"
 
           - name: Upload mobile release assets
-            if: needs.plan.outputs.mobile_should_release == 'true'
+            if: steps.publication.outputs.mobile == 'publish'
             env:
               GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
               TAG: ${{ needs.plan.outputs.mobile_tag }}
@@ -1410,7 +1456,7 @@ jobs:
                 mobile-release-assets/*
 
           - name: Attest desktop release assets
-            if: needs.plan.outputs.desktop_should_release == 'true'
+            if: steps.publication.outputs.desktop == 'publish'
             uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be
             with:
               subject-path: |
@@ -1419,13 +1465,13 @@ jobs:
                 public/${{ env.ALERA_RUNTIME_ARCHIVE_FILE }}
 
           - name: Attest mobile release assets
-            if: needs.plan.outputs.mobile_should_release == 'true'
+            if: steps.publication.outputs.mobile == 'publish'
             uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be
             with:
               subject-path: mobile-release-assets/*
 
       - name: Publish mobile release
-        if: needs.plan.outputs.mobile_should_release == 'true'
+        if: steps.publication.outputs.mobile == 'publish'
         id: publish_mobile_release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -1443,7 +1489,7 @@ jobs:
             --latest=false
 
       - name: Publish desktop release
-        if: needs.plan.outputs.desktop_should_release == 'true'
+        if: steps.publication.outputs.desktop == 'publish'
         id: publish_desktop_release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -1559,10 +1605,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DESKTOP_SHOULD_RELEASE: ${{ needs.plan.outputs.desktop_should_release }}
           DESKTOP_TAG: ${{ needs.plan.outputs.desktop_tag }}
-          DESKTOP_PUBLISHED: ${{ steps.publish_desktop_release.outcome == 'success' }}
+          DESKTOP_PUBLISHED: ${{ steps.publish_desktop_release.outcome == 'success' || steps.publication.outputs.desktop == 'resume' }}
           MOBILE_SHOULD_RELEASE: ${{ needs.plan.outputs.mobile_should_release }}
           MOBILE_TAG: ${{ needs.plan.outputs.mobile_tag }}
-          MOBILE_PUBLISHED: ${{ steps.publish_mobile_release.outcome == 'success' }}
+          MOBILE_PUBLISHED: ${{ steps.publish_mobile_release.outcome == 'success' || steps.publication.outputs.mobile == 'resume' }}
         run: |
           set +e
           delete_unpublished_release() {
