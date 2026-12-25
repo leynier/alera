@@ -81,6 +81,21 @@ fn terminal_fields(request_type: &str) -> &'static [&'static str] {
     }
 }
 
+/// Every terminal a scoped request names. The hub looks these up among its live
+/// sessions too, because a session may have no stored tab.
+pub(super) fn named_terminals<'a>(request_type: &str, payload: &'a Value) -> Vec<&'a str> {
+    let placed = match placement(request_type, payload) {
+        Some(Placement::Terminal(key)) => Some(key),
+        _ => None,
+    };
+    terminal_fields(request_type)
+        .iter()
+        .copied()
+        .chain(placed)
+        .filter_map(|key| payload.get(key).and_then(Value::as_str).map(str::trim))
+        .collect()
+}
+
 /// Refuses work a satellite would start or steer anywhere but on itself. A
 /// task, run or dispatch that does not exist is left to the handler, which
 /// names what is missing; one that is not filed under a workspace of the
@@ -199,9 +214,9 @@ fn own_host(origin_host_id: &str, host_id: &str, request_type: &str) -> HostResu
     }
 }
 
-fn elsewhere(request_type: &str) -> HostError {
+pub(super) fn elsewhere(request_type: &str) -> HostError {
     let hint = match request_type {
-        "orchestration.check" => " To look at the messages without taking them, use --all.",
+        "orchestration.check" => " To look at the messages without taking them, use --all; it answers at once and never waits.",
         _ => "",
     };
     HostError::state(format!(

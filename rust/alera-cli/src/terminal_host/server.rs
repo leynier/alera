@@ -267,6 +267,7 @@ mod orchestration_lease_sweep;
 #[cfg(test)]
 mod orchestration_lease_sweep_tests;
 mod orchestration_message_delivery;
+mod orchestration_message_origin;
 mod orchestration_message_requests;
 #[cfg(test)]
 mod orchestration_mobile_access_tests;
@@ -851,8 +852,12 @@ impl ServerActor {
             }
             ServerCommand::RequestedShutdown => self.dispose().await,
             ServerCommand::RequestedRestart => self.dispose().await,
-            ServerCommand::AgentHookEvent { event, relayed } => {
-                self.handle_board_agent_hook(event, relayed).await
+            ServerCommand::AgentHookEvent {
+                event,
+                relayed_from,
+            } => {
+                self.handle_board_agent_hook(event, relayed_from.as_deref())
+                    .await
             }
             ServerCommand::SshBootstrapProgress { progress } => {
                 self.handle_ssh_bootstrap_progress(progress)
@@ -1252,7 +1257,8 @@ impl ServerActor {
         if !running {
             return false;
         }
-        if self.orchestration_delivery_in_flight.contains(handle) {
+        if self.orchestration_delivery_in_flight.contains(handle) || self.is_at_shell_prompt(handle)
+        {
             return false;
         }
         if self.voice.home_session_id.as_deref() == Some(handle)
@@ -1353,6 +1359,11 @@ impl ServerActor {
             return;
         }
         if skip_auto_enter {
+            return;
+        }
+        // The agent may have exited after the paste; a message is for an agent only.
+        if !message_ids.is_empty() && session.is_at_shell_prompt() {
+            self.orchestration_delivery_in_flight.remove(&session_id);
             return;
         }
         if let Err(error) = session.queue_write(

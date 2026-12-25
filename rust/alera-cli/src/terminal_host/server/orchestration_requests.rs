@@ -86,6 +86,15 @@ impl ServerActor {
         // mobile allowlist itself; no orchestration verb is on it.
         self.require_authenticated_local_request(client_id, request_type)?;
         super::inbox_guards::reject_inbox_address(request_type, payload)?;
+        if let Some(host_id) = optional_string(payload, "originHostId") {
+            for handle in super::hub_reverse_scope::named_terminals(request_type, payload) {
+                if self.sessions.contains_key(handle)
+                    && !self.session_is_on_host(handle, &host_id).await
+                {
+                    return Err(super::hub_reverse_scope::elsewhere(request_type));
+                }
+            }
+        }
         match request_type {
             "orchestration.agentSpawn" => self.orchestration_agent_spawn(payload).await.map(Some),
             "orchestration.agentSpawnTimeout" => self

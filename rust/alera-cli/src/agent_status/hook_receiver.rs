@@ -100,7 +100,7 @@ async fn handle_hook(
         .inbox
         .send_wait(ServerCommand::AgentHookEvent {
             event,
-            relayed: false,
+            relayed_from: None,
         })
         .await;
     StatusCode::NO_CONTENT

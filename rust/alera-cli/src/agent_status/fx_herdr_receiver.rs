@@ -95,7 +95,7 @@ fn fx_herdr_response(line: &str, inbox: &ServerInbox) -> Value {
         if let Some(event) = fx_event(method, params) {
             let _ = inbox.send(ServerCommand::AgentHookEvent {
                 event,
-                relayed: false,
+                relayed_from: None,
             });
         }
     }

@@ -110,7 +110,9 @@ impl ServerActor {
                     session.workspace_id, task.workspace_id
                 )));
             }
-            if self.agent_presence.get(&to).is_none() && assumed_adapter.is_none() {
+            if (self.agent_presence.get(&to).is_none() || session.is_at_shell_prompt())
+                && assumed_adapter.is_none()
+            {
                 return Err(HostError::state(format!(
                     "no agent detected in terminal {to}; use --assume-agent <agent> for an audited injection override or dispatch without --inject and submit the returned bootstrap manually"
                 )));

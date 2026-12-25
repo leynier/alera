@@ -27,6 +27,13 @@ void main() {
       'ChatGPT (MCP)',
     );
     expect(const InboxOrigin(surface: 'mcp').label, 'MCP client');
+    expect(
+      InboxOrigin.fromJson(const <String, Object?>{
+        'surface': 'host',
+        'hostName': 'Lab',
+      }).label,
+      'Remote host Lab',
+    );
     expect(InboxQuestionStatus.delivered.open, isTrue);
     expect(InboxQuestionStatus.answered.open, isFalse);
   });
