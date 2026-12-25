@@ -207,6 +207,7 @@ mod host_service_requests;
 mod host_status;
 mod hub_reverse_policy;
 mod hub_reverse_requests;
+mod hub_reverse_scope;
 mod hub_self_client;
 #[cfg(test)]
 mod inbox_delivery_tests;
