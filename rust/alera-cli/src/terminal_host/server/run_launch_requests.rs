@@ -1,4 +1,4 @@
-use std::fs::File;
+use crate::managed_workspace::run::ResourceLock;
 
 use alera_core::runtime::{WorkflowLaunchInputs, WorkflowLaunchRecord, WorkspaceTabRecord};
 use serde_json::json;
@@ -73,7 +73,7 @@ pub(crate) enum WorkflowLaunchCommand {
         reply: WorkflowLaunchReply,
         record: Box<WorkflowLaunchRecord>,
         token: String,
-        locks: [File; 2],
+        locks: [ResourceLock; 2],
         result: Box<HostResult<WorkflowLaunchInputs>>,
     },
     SpawnValidated(Box<ValidatedWorkflowLaunch>),
@@ -84,7 +84,7 @@ pub(crate) struct ValidatedWorkflowLaunch {
     reply: WorkflowLaunchReply,
     record: WorkflowLaunchRecord,
     token: String,
-    locks: [File; 2],
+    locks: [ResourceLock; 2],
     frozen: WorkflowLaunchInputs,
     result: HostResult<()>,
 }
@@ -192,7 +192,7 @@ impl ServerActor {
         reply: WorkflowLaunchReply,
         record: WorkflowLaunchRecord,
         token: String,
-        locks: [File; 2],
+        locks: [ResourceLock; 2],
     ) {
         let store = self.runtime_store.clone();
         let inbox = self.inbox.clone();
@@ -227,7 +227,7 @@ impl ServerActor {
         reply: WorkflowLaunchReply,
         record: WorkflowLaunchRecord,
         token: String,
-        locks: [File; 2],
+        locks: [ResourceLock; 2],
         result: HostResult<WorkflowLaunchInputs>,
     ) {
         match result {
@@ -246,7 +246,7 @@ impl ServerActor {
         reply: WorkflowLaunchReply,
         record: WorkflowLaunchRecord,
         token: String,
-        locks: [File; 2],
+        locks: [ResourceLock; 2],
         frozen: WorkflowLaunchInputs,
     ) {
         let store = self.runtime_store.clone();
@@ -296,7 +296,7 @@ impl ServerActor {
         &mut self,
         reply: WorkflowLaunchReply,
         record: WorkflowLaunchRecord,
-        locks: [File; 2],
+        locks: [ResourceLock; 2],
         result: HostResult<WorkflowLaunchRecord>,
     ) {
         // Process teardown and durable settlement finish before releasing the fences.

@@ -162,6 +162,8 @@ Run the historical combination locally from a checkout with access to `origin`:
 bash tool/ci/host_compatibility.sh
 ```
 
+Inside a Cargo test binary, `RuntimeStore::open` on a directory without a database copies a store that the test process migrated once (`rust/alera-core/src/runtime/store_template.rs`). The `alera` binary that integration tests spawn, and every release build, still run the migrations. A test that needs them in-process must prepare the older database first or reopen its store; `a_seeded_store_matches_one_migrated_from_empty` runs them from an empty directory and compares the result with the copy.
+
 Runtime-owned Projects, Workspaces, Tabs, Layouts, tags, relations, and SSH targets should include Rust store tests plus Dart repository/provider tests. Relation tests must cover self-link rejection, cycle prevention, cross-project links, tag assignment, and cascade previews for descendants and tags. SSH target tests should use fakes or local fixtures unless the test is explicitly marked as a manual remote-host smoke.
 
 ## Mocking

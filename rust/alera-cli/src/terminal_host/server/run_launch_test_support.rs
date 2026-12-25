@@ -1,4 +1,4 @@
-use std::fs::File;
+use crate::managed_workspace::run::ResourceLock;
 
 use alera_core::runtime::{WorkflowLaunchInputs, WorkflowLaunchRecord};
 
@@ -12,7 +12,7 @@ impl ValidatedWorkflowLaunch {
         reply: WorkflowLaunchReply,
         record: WorkflowLaunchRecord,
         token: String,
-        locks: [File; 2],
+        locks: [ResourceLock; 2],
         frozen: WorkflowLaunchInputs,
         result: HostResult<()>,
     ) -> Self {
@@ -32,7 +32,7 @@ impl ValidatedWorkflowLaunch {
         WorkflowLaunchReply,
         WorkflowLaunchRecord,
         String,
-        [File; 2],
+        [ResourceLock; 2],
         WorkflowLaunchInputs,
         HostResult<()>,
     ) {

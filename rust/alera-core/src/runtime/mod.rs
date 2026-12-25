@@ -277,6 +277,8 @@ mod ssh_target_store;
 mod ssh_target_store_tests;
 mod store;
 mod store_error;
+#[cfg(debug_assertions)]
+mod store_template;
 mod text_actions_validation;
 mod voice_home;
 mod workbench_shared_state_models;
