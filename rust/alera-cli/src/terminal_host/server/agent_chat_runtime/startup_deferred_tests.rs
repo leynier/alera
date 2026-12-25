@@ -172,3 +172,39 @@ async fn failed_first_start_keeps_message_and_recovery_does_not_resend_it() {
     assert_eq!(snapshot["titleSource"], json!("derived"));
     harness.finish().await;
 }
+
+/// Whoever sent the message may send it again before the agent is up: a wake
+/// has two senders, and a person's client retries an answer it lost.
+#[tokio::test]
+async fn a_message_sent_again_while_the_agent_starts_runs_once() {
+    let harness = StartupHarness::new().await;
+    let chat_id = harness.create_paused_chat().await;
+    let first = harness.runtime.snapshot(&chat_id).await.unwrap();
+    let again = harness.send_first_message(&chat_id).await;
+    assert_eq!(again["delivery"], "started");
+    assert_eq!(again["turnId"], first["turns"][0]["turnId"]);
+
+    harness.gate.release.notify_one();
+    let control = harness.factory.control(&chat_id).await;
+    control.wait_turns(1).await;
+    control.complete(1, "Done.");
+    let snapshot = status(&harness, &chat_id, "ready").await;
+    assert_eq!(snapshot["turns"].as_array().unwrap().len(), 1);
+    assert!(snapshot["queue"].as_array().unwrap().is_empty());
+    assert_eq!(control.turns.lock().unwrap().len(), 1);
+    harness.finish().await;
+}
+
+#[tokio::test]
+async fn a_message_is_known_after_a_restart_even_if_its_agent_never_started() {
+    let harness = StartupHarness::new().await;
+    harness.create_paused_chat().await;
+    let stored: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM agentChatReceipts WHERE requestId = 'first-startup-message'",
+    )
+    .fetch_one(harness.store.pool())
+    .await
+    .unwrap();
+    assert_eq!(stored, 1);
+    harness.finish().await;
+}
