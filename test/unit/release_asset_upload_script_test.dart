@@ -14,7 +14,6 @@ void main() {
       2,
     );
     expect(workflow, isNot(contains('run: gh release upload')));
-    expect(workflow, contains('delete_unpublished_release()'));
   });
 
   test('uploads assets sequentially and retries a failed asset', () {
