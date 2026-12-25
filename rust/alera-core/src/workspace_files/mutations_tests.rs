@@ -112,3 +112,29 @@ fn create_rename_copy_move_and_delete_stay_inside_the_workspace() {
     );
     assert!(dir.path().join(".git/HEAD").exists());
 }
+
+#[test]
+fn a_failed_move_to_the_trash_deletes_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().to_str().unwrap();
+    fs::create_dir(dir.path().join("docs")).unwrap();
+    fs::write(dir.path().join("docs/guide.md"), "keep").unwrap();
+    fs::write(dir.path().join("notes.txt"), "keep").unwrap();
+    for entry in ["docs", "notes.txt"] {
+        let error =
+            delete_entry_with(root, entry, true, |_| Err("no trash here".into())).unwrap_err();
+        assert_eq!(error.kind, WorkspaceFileErrorKind::Io);
+        assert!(error.context.contains("was not deleted"), "{error}");
+        assert!(error.context.contains("no trash here"), "{error}");
+    }
+    assert!(dir.path().join("docs/guide.md").exists());
+    assert!(dir.path().join("notes.txt").exists());
+
+    let trashed = std::cell::Cell::new(false);
+    delete_entry_with(root, "notes.txt", true, |path| {
+        trashed.set(true);
+        fs::remove_file(path).map_err(|error| error.to_string())
+    })
+    .unwrap();
+    assert!(trashed.get());
+}
