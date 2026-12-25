@@ -344,6 +344,16 @@ jobs:
               | .version_id
             ' <<<"$deployments"
           )"
+          {
+            echo "previous_image=$previous_image"
+            echo "previous_worker_version=$previous_worker_version"
+          } >>"$GITHUB_OUTPUT"
+          # Only the automatic rollback of a deploy restores the relay states.
+          # Probing them here would block a manual rollback exactly when the
+          # production API is down.
+          if [[ "$DEPLOY_MODE" == "rollback" ]]; then
+            exit 0
+          fi
           previous_relay_status=""
           for _ in 1 2 3; do
             if previous_relay_status="$(
@@ -401,10 +411,8 @@ jobs:
               ;;
           esac
           {
-            echo "previous_image=$previous_image"
             echo "previous_relay_control_state=$previous_relay_control_state"
             echo "previous_relay_state=$previous_relay_state"
-            echo "previous_worker_version=$previous_worker_version"
           } >>"$GITHUB_OUTPUT"
 
       - name: Select Relay State
@@ -653,7 +661,7 @@ jobs:
 
       - name: Recover Worker Forward Manually With Relay Disabled
         id: manual_worker_forward_recovery
-        if: ${{ always() && env.DEPLOY_MODE == 'rollback' && steps.manual_worker.outcome != 'success' }}
+        if: ${{ always() && env.DEPLOY_MODE == 'rollback' && steps.manual_worker.outcome == 'failure' }}
         continue-on-error: true
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WRANGLER_API_TOKEN }}
@@ -673,7 +681,9 @@ jobs:
 
       - name: Roll Back Cloud Run Manually
         id: manual_cloud_run
-        if: ${{ env.DEPLOY_MODE == 'rollback' && always() }}
+        # The plan step writes production.tfplan before the guard reads it, so
+        # the file also exists when the guard rejected the plan.
+        if: ${{ always() && env.DEPLOY_MODE == 'rollback' && steps.plan.outcome == 'success' }}
         continue-on-error: true
         working-directory: infra/production
         env:

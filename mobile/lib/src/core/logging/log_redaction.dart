@@ -16,15 +16,44 @@ final RegExp _keyedSecretPattern = RegExp(
   caseSensitive: false,
 );
 
-/// A scheme and its credential (`Bearer x`, `Basic y`) are one value: masking
-/// only the first word would leave the credential in the log.
-final RegExp _authorizationPattern = RegExp(
+/// A bare `Authorization` value: the scheme and its credential.
+final RegExp _authorizationWordsPattern = RegExp(
   r'\b(authorization)\b\\?"?\s*[:=]\s*\\?"?[^\s",;}\)\\]+(?:[ \t]+[^\s",;}\)\\]+)?',
   caseSensitive: false,
 );
 
+/// Every form of an `Authorization` value: quoted, a list, the schemes that add
+/// `name=value` parts after commas, and two bare words that may have a
+/// backslash. Other text after a comma stays.
+final RegExp _authorizationPattern = () {
+  // No value runs into the next header, which is then masked by itself.
+  const go = r"""(?!\bauthorization\b\\?["']?\s*[:=])""";
+  const inDouble = '"(?:$go(?:\\\\$go.|[^"\\\\\\r\\n]))*';
+  const inSingle = "'(?:$go(?:\\\\$go.|[^'\\\\\\r\\n]))*";
+  // A JSON string inside another: `\"` closes it, `\\\"` is a quote in it.
+  const inEscaped =
+      r'\\"(?:'
+      '$go'
+      r'(?:\\\\\\"|\\[^"\r\n]|[^"\\\r\n]))*';
+  const word = '(?:$go(?:[^\\s",})\\\\]|\\\\(?!")))+';
+  const inList = '\\[(?:$go[^\\]\\r\\n])*\\]?';
+  const part =
+      '[\\w-]+=(?:$inEscaped(?:\\\\")?|$inDouble"?|$inSingle\'?|$word)';
+  // A header may go on in the next line, which then starts with a space.
+  const gap = r'(?:[ \t]|\r?\n[ \t])';
+  const withParts =
+      '(?:digest|oauth|hawk|mac|signature|vapid|hoba|mutual|gnap|dpop|'
+      'concealed|privatetoken|\\w+-[\\w-]+)$gap+$part(?:[ \\t]*,$gap*$part)*';
+  return RegExp(
+    r"""\b(authorization)\b\\?["']?\s*[:=]\s*"""
+    '(?:$inEscaped|$inDouble|$inSingle|$inList|$withParts|'
+    '$word(?:[ \\t]+$word)?)',
+    caseSensitive: false,
+  );
+}();
+
 final RegExp _bearerPattern = RegExp(
-  r'\bbearer\s+([A-Za-z0-9._\-+/=]+)',
+  r'\b(?:bearer\s+)+([A-Za-z0-9._\-+/=]+)',
   caseSensitive: false,
 );
 
@@ -46,6 +75,32 @@ void registerLogSecret(String value) {
 /// registrations into each other.
 void resetRegisteredLogSecrets() => _registeredSecrets.clear();
 
+/// Every rule reads the same text and what they find is joined, so no rule can
+/// hide from another the name that tells it where a secret is.
+String _maskSecrets(String text) {
+  final found = <(int, int, String)>[
+    for (final pattern in [
+      _authorizationPattern,
+      _authorizationWordsPattern,
+      _keyedSecretPattern,
+    ])
+      for (final match in pattern.allMatches(text))
+        (match.start, match.end, '${match.group(1)}='),
+    for (final match in _bearerPattern.allMatches(text))
+      (match.start, match.end, 'Bearer '),
+  ]..sort((a, b) => a.$1.compareTo(b.$1));
+  final output = StringBuffer();
+  var end = 0;
+  for (final (start, stop, label) in found) {
+    if (start >= end) {
+      output.write('${text.substring(end, start)}$label$kRedactedPlaceholder');
+    }
+    if (stop > end) end = stop;
+  }
+  output.write(text.substring(end));
+  return output.toString();
+}
+
 /// Replaces every known secret in [input] with [kRedactedPlaceholder].
 String redactLogText(String input) {
   var output = input;
@@ -54,16 +109,5 @@ String redactLogText(String input) {
       output = output.replaceAll(secret, kRedactedPlaceholder);
     }
   }
-  output = output.replaceAllMapped(
-    _authorizationPattern,
-    (match) => '${match.group(1)}=$kRedactedPlaceholder',
-  );
-  output = output.replaceAllMapped(
-    _keyedSecretPattern,
-    (match) => '${match.group(1)}=$kRedactedPlaceholder',
-  );
-  return output.replaceAllMapped(
-    _bearerPattern,
-    (_) => 'Bearer $kRedactedPlaceholder',
-  );
+  return _maskSecrets(output);
 }
