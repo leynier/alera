@@ -64,6 +64,8 @@ fn host_restart_replaces_the_process_and_accepts_a_new_connection() {
     let replacement_port = replacement["port"].as_u64().unwrap() as u16;
     let replacement_token = replacement["token"].as_str().unwrap();
     assert_ne!(replacement_token, token);
+    #[cfg(target_os = "linux")]
+    assert_token_stays_off_the_command_line(&replacement);
 
     let (mut replacement_writer, mut replacement_reader) = connect(replacement_port);
     handshake(
@@ -81,6 +83,51 @@ fn host_restart_replaces_the_process_and_accepts_a_new_connection() {
         json!(true),
         "replacement host did not answer: {status}"
     );
+}
+
+#[test]
+fn a_host_started_by_the_cli_keeps_its_token_off_the_command_line() {
+    let dir = tempfile::tempdir().unwrap();
+    let runtime_dir = dir.path().join("runtime");
+    let _runtime_guard = RuntimeGuard(runtime_dir.clone());
+    let started = alera_command_with_isolated_home(&runtime_dir)
+        .args([
+            "runtime",
+            "--runtime-dir",
+            runtime_dir.to_str().unwrap(),
+            "start",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        started.status.success(),
+        "{}",
+        String::from_utf8_lossy(&started.stderr)
+    );
+    let control_path = runtime_dir.join("runtime-host.json");
+    let control = wait_for_control(&control_path);
+    let token = control["token"].as_str().unwrap();
+    assert!(uuid::Uuid::parse_str(token).is_ok(), "the host minted it");
+    #[cfg(target_os = "linux")]
+    assert_token_stays_off_the_command_line(&control);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(&control_path)
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o077, 0, "only the owner reads the token");
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn assert_token_stays_off_the_command_line(control: &Value) {
+    let arguments = std::fs::read(format!("/proc/{}/cmdline", control["pid"])).unwrap();
+    let arguments = String::from_utf8_lossy(&arguments).replace('\0', " ");
+    assert!(arguments.contains("runtime-host"), "{arguments}");
+    assert!(!arguments.contains("--token"), "{arguments}");
+    assert!(!arguments.contains(control["token"].as_str().unwrap()));
 }
 
 fn spawn_host(runtime_dir: &Path, control_path: &Path, token: &str) -> (HostGuard, u16) {

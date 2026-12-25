@@ -150,6 +150,67 @@ async fn resolved_stall_gates_are_reported_until_the_task_leaves_stalled() {
 }
 
 #[tokio::test]
+async fn a_decision_is_not_applied_to_a_later_stall() {
+    let (_dir, store) = store().await;
+    let task_id = stalled_task(&store).await;
+    let answered = store
+        .create_orchestration_stall_gate(&task_id, "still alive?")
+        .await
+        .unwrap();
+    store
+        .resolve_gate(&answered.id, "killAndFailover", None)
+        .await
+        .unwrap();
+    assert_eq!(store.resolved_stall_gates().await.unwrap().len(), 1);
+    store
+        .resume_stalled_orchestration_dispatch(&task_id)
+        .await
+        .unwrap();
+    store
+        .stall_expired_orchestration_dispatches("2999-01-01 00:00:00")
+        .await
+        .unwrap();
+
+    // The question about the second stall is open: the first answer is not
+    // an answer to it.
+    let asked = store
+        .create_orchestration_stall_gate(&task_id, "and now?")
+        .await
+        .unwrap();
+    assert_ne!(asked.id, answered.id);
+    assert!(store.resolved_stall_gates().await.unwrap().is_empty());
+
+    store
+        .resolve_gate(&asked.id, "keepWaiting", None)
+        .await
+        .unwrap();
+    let decisions = store.resolved_stall_gates().await.unwrap();
+    assert_eq!(decisions.len(), 1);
+    assert_eq!(decisions[0].id, asked.id);
+}
+
+#[tokio::test]
+async fn a_stall_nobody_was_asked_about_finds_no_decision() {
+    let (_dir, store) = store().await;
+    let task_id = stalled_task(&store).await;
+    let answered = store
+        .create_orchestration_stall_gate(&task_id, "still alive?")
+        .await
+        .unwrap();
+    store
+        .resolve_gate(&answered.id, "keepWaiting", None)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE orchestrationTasks SET stalled_at = '2999-01-01 00:00:00' WHERE id = ?")
+        .bind(&task_id)
+        .execute(store.pool())
+        .await
+        .unwrap();
+
+    assert!(store.resolved_stall_gates().await.unwrap().is_empty());
+}
+
+#[tokio::test]
 async fn resuming_restarts_the_lease_instead_of_re_stalling() {
     let (_dir, store) = store().await;
     let task_id = stalled_task(&store).await;

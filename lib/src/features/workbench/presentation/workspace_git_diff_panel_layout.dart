@@ -105,6 +105,7 @@ extension on _WorkspaceGitDiffPanelState {
                 : 'No files match the current filter',
           );
         }
+        final filtered = _filterController.text.trim().isNotEmpty;
         return _GitDiffGroups(
           workspaceId: widget.workspace.id,
           groups: _groupsFor(status),
@@ -124,12 +125,18 @@ extension on _WorkspaceGitDiffPanelState {
           onStage: _stageEntry,
           onUnstage: _unstageEntry,
           onDiscard: _discardEntry,
-          onStageArea: _stageArea,
-          onUnstageArea: _unstageArea,
-          onDiscardArea: _discardAreaWithConfirmation,
-          onStagePath: _stage,
-          onUnstagePath: _unstage,
-          onDiscardPath: _discard,
+          onStageArea: filtered ? _stageVisible : _stageArea,
+          onUnstageArea: filtered ? _unstageVisible : _unstageArea,
+          onDiscardArea: filtered
+              ? _discardVisible
+              : _discardAreaWithConfirmation,
+          onStagePath: filtered ? (path) => _stageVisible(null, path) : _stage,
+          onUnstagePath: filtered
+              ? (path) => _unstageVisible(null, path)
+              : _unstage,
+          onDiscardPath: filtered
+              ? (path) => _discardVisible(null, path)
+              : _discard,
         );
       },
     );

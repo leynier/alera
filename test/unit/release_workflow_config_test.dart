@@ -54,6 +54,28 @@ void main() {
       expect(macInfo, contains('NSMicrophoneUsageDescription'));
     });
 
+    // sign_macos.sh turns on the hardened runtime, which denies the microphone
+    // without this entitlement even when Info.plist explains its use.
+    test('signs the macOS app with the microphone entitlement', () {
+      final sign = File('tool/release/sign_macos.sh').readAsStringSync();
+      final entitlements = File('macos/Runner/Release.entitlements')
+          .readAsStringSync();
+
+      expect(
+        sign,
+        contains('entitlements="macos/Runner/Release.entitlements"'),
+      );
+      expect(sign, contains(r'--entitlements "$entitlements"'));
+      expect(
+        entitlements,
+        matches(
+          RegExp(
+            r'<key>com\.apple\.security\.device\.audio-input</key>\s*<true/>',
+          ),
+        ),
+      );
+    });
+
     test('enables autonomous updates everywhere a package manager does not', () {
       final workflow = File('.github/workflows/release-cut.yml')
           .readAsStringSync()

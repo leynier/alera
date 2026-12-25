@@ -80,9 +80,12 @@ mixin _AzureDevOpsReviewActionAccess {
           'json',
         ], repoPath),
       );
-      return result is List && result.length == 1 && result.first is bool
-          ? result.first as bool
-          : null;
+      // `az devops invoke` prints the REST body, which wraps the list.
+      return switch (result) {
+        {'value': [final bool permitted]} => permitted,
+        [final bool permitted] => permitted,
+        _ => null,
+      };
     }
 
     final branch = review.baseBranch;

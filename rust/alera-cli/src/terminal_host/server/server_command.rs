@@ -203,6 +203,7 @@ pub enum ServerCommand {
     AutomationRemoteOwnerStatus {
         run_id: String,
         host_id: String,
+        session_id: Option<String>,
         state: Option<String>,
     },
     /// A forwarded request or a link operation finished off the actor.

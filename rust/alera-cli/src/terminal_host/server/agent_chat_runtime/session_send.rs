@@ -56,6 +56,18 @@ impl ChatSession {
         }
         let scope = self.client_message_scope();
         let digest = client_message_digest(&input, declines);
+        // Accepted, but its receipt is not stored yet.
+        if let Some(accepted) = self
+            .message_receipts
+            .iter()
+            .find(|receipt| receipt.request_id == input.client_message_id)
+        {
+            return if accepted.digest == digest {
+                Ok(accepted.receipt.clone())
+            } else {
+                Err(super::session_ops::receipt_conflict())
+            };
+        }
         match self
             .deps
             .store
@@ -114,6 +126,25 @@ impl ChatSession {
             receipt: response.clone(),
         });
         Ok(response)
+    }
+
+    /// Stores the receipts of messages that are committed. A chat that has to
+    /// start its agent commits the message before the receipt exists, so this
+    /// also runs when a flush finds nothing else to commit: otherwise the same
+    /// message, sent again while the agent starts, would run a second turn. A
+    /// receipt that cannot be stored stays for the next flush.
+    pub(super) async fn record_message_receipts(&mut self) {
+        for receipt in std::mem::take(&mut self.message_receipts) {
+            if let Err(error) = self
+                .deps
+                .store
+                .record_agent_chat_receipt(Some(&self.header.chat_id), &receipt)
+                .await
+            {
+                tracing::warn!(chat_id = %self.header.chat_id, %error, "agent chat message receipt was not stored");
+                self.message_receipts.push(receipt);
+            }
+        }
     }
 
     /// A stop reached the running turn, which has not ended yet.

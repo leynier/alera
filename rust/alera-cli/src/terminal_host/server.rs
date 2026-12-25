@@ -882,8 +882,14 @@ impl ServerActor {
             ServerCommand::AutomationRemoteOwnerStatus {
                 run_id,
                 host_id,
+                session_id,
                 state,
-            } => Box::pin(self.finish_automation_remote_owner_status(run_id, host_id, state)).await,
+            } => {
+                Box::pin(
+                    self.finish_automation_remote_owner_status(run_id, host_id, session_id, state),
+                )
+                .await
+            }
             ServerCommand::HostLinkRequestFinished {
                 client_id,
                 request_id,

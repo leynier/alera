@@ -51,6 +51,35 @@ void main() {
     },
   );
 
+  test('A terminal attached by an automatic retry stays usable', () async {
+    final client = FakeTerminalClient()
+      ..tabs = <WorkspaceTabSummary>[fakeTab(id: 'tab-1', title: 'Terminal 1')]
+      ..attachErrors.add(TimeoutException('first attach expired'));
+    final container = ProviderContainer(
+      overrides: [
+        terminalClientProvider('host-1').overrideWith((ref) async => client),
+      ],
+    );
+    addTearDown(container.dispose);
+    addTearDown(client.dispose);
+    final provider = terminalSessionControllerProvider('host-1', 'tab-1');
+    final subscription = container.listen(provider, (_, _) {});
+
+    await _waitUntil(
+      () => container.read(provider) is AsyncData<TerminalTabSession>,
+    );
+    expect(client.attachments, hasLength(2));
+    expect(client.calls, isNot(contains('detach session-tab-1')));
+
+    await container.read(provider.notifier).write(<int>[108, 115]);
+    expect(client.writes, <List<int>>[
+      <int>[108, 115],
+    ]);
+
+    subscription.close();
+    await _waitUntil(() => client.calls.contains('detach session-tab-1'));
+  });
+
   test('Disposing during the initial attach does not bind a driver', () async {
     final attachCompletion = Completer<void>();
     final client = FakeTerminalClient()
