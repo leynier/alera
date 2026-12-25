@@ -60,6 +60,10 @@ fn runtime_start_survives_its_launching_pty_closing() {
     ] {
         command.arg(argument);
     }
+    #[cfg(debug_assertions)]
+    if let Some((name, value)) = alera_core::cargo_test_process::child_marker() {
+        command.env(name, value);
+    }
     let mut child = pair.slave.spawn_command(command).unwrap();
     drop(pair.slave);
     assert!(child.wait().unwrap().success());

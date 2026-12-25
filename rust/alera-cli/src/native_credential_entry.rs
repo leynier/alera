@@ -6,6 +6,32 @@ use keyring_core::api::CredentialStoreApi;
 pub(crate) use keyring_core::{Entry, Error, Result};
 
 pub(crate) fn native_credential_entry(service: &str, user: &str) -> Result<Entry> {
+    // Tests, and the hosts they start, must never touch the developer's wallet.
+    #[cfg(debug_assertions)]
+    if alera_core::cargo_test_process::owns_current_process() {
+        return test_credential_entry(service, user);
+    }
+    platform_credential_entry(service, user)
+}
+
+/// Every caller on Linux falls back to a private file in its runtime directory
+/// when there is no Secret Service, which for a test is a temporary directory.
+#[cfg(all(debug_assertions, target_os = "linux"))]
+fn test_credential_entry(_service: &str, _user: &str) -> Result<Entry> {
+    Err(Error::NoStorageAccess(
+        "tests do not use the system credential store".into(),
+    ))
+}
+
+/// The other platforms have no file fallback, so the process keeps the values.
+#[cfg(all(debug_assertions, not(target_os = "linux")))]
+fn test_credential_entry(service: &str, user: &str) -> Result<Entry> {
+    Ok(Entry::new_with_credential(Box::new(
+        in_process_credential::InProcessCredential::new(service, user),
+    )))
+}
+
+fn platform_credential_entry(service: &str, user: &str) -> Result<Entry> {
     // Keep the v3 native stores and service/user mapping. Construct on each
     // attempt so an unavailable keyring can recover without restarting Alera.
     #[cfg(target_os = "linux")]
@@ -18,6 +44,74 @@ pub(crate) fn native_credential_entry(service: &str, user: &str) -> Result<Entry
     // interactive Keychain / Credential Manager session on those platforms.
     #[cfg(not(target_os = "linux"))]
     Entry::new(service, user)
+}
+
+#[cfg(all(debug_assertions, not(target_os = "linux")))]
+mod in_process_credential {
+    use std::any::Any;
+    use std::collections::HashMap;
+    use std::sync::{LazyLock, Mutex};
+
+    use keyring::credential::CredentialApi;
+    use keyring::{Error, Result};
+
+    type Key = (String, String);
+    static SECRETS: LazyLock<Mutex<HashMap<Key, Vec<u8>>>> = LazyLock::new(Default::default);
+
+    #[derive(Debug)]
+    pub(super) struct InProcessCredential(Key);
+
+    impl InProcessCredential {
+        pub(super) fn new(service: &str, user: &str) -> Self {
+            Self((service.to_owned(), user.to_owned()))
+        }
+    }
+
+    impl CredentialApi for InProcessCredential {
+        fn set_secret(&self, secret: &[u8]) -> Result<()> {
+            let mut secrets = SECRETS.lock().unwrap();
+            secrets.insert(self.0.clone(), secret.to_vec());
+            Ok(())
+        }
+
+        fn get_secret(&self) -> Result<Vec<u8>> {
+            let secrets = SECRETS.lock().unwrap();
+            secrets.get(&self.0).cloned().ok_or(Error::NoEntry)
+        }
+
+        fn delete_credential(&self) -> Result<()> {
+            let mut secrets = SECRETS.lock().unwrap();
+            secrets.remove(&self.0).map(drop).ok_or(Error::NoEntry)
+        }
+
+        fn as_any(&self) -> &dyn Any {
+            self
+        }
+    }
+}
+
+#[cfg(test)]
+mod isolation_tests {
+    use super::*;
+
+    #[test]
+    fn a_test_never_gets_a_system_credential() {
+        let entry = native_credential_entry("dev.leynier.alera.isolation-test", "user");
+        #[cfg(target_os = "linux")]
+        assert!(matches!(entry, Err(Error::NoStorageAccess(_))));
+        #[cfg(not(target_os = "linux"))]
+        {
+            let entry = entry.unwrap();
+            assert!(entry
+                .get_credential()
+                .is::<in_process_credential::InProcessCredential>());
+            entry.set_password("synthetic").unwrap();
+            let same = native_credential_entry("dev.leynier.alera.isolation-test", "user").unwrap();
+            assert_eq!(same.get_password().unwrap(), "synthetic");
+            same.delete_credential().unwrap();
+            assert!(matches!(entry.get_password(), Err(Error::NoEntry)));
+        }
+    }
 }
 
 #[cfg(all(test, target_os = "linux"))]
@@ -61,7 +155,7 @@ mod tests {
             .unwrap();
 
         let result = (|| -> Result<()> {
-            let entry = native_credential_entry(service, &user)?;
+            let entry = platform_credential_entry(service, &user)?;
             assert_eq!(entry.get_password()?, "synthetic-original");
             entry.set_password("synthetic-updated")?;
             assert_eq!(original.get_password()?, "synthetic-updated");

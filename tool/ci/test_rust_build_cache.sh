@@ -117,6 +117,7 @@ verify_runtime_identity release-sha 1.2.3 ALERA_BUILD_VERSION=1.2.3
 
 cat > "$stage/bin/cargo" <<'CARGO'
 #!/usr/bin/env bash
+[[ "$DBUS_SESSION_BUS_ADDRESS" == unix:path=*/alera-bus-*/bus ]] || exit 1
 printf '%s\t%s\t%s\n' "${ALERA_BUILD_COMMIT-unset}" "${ALERA_BUILD_VERSION-unset}" "$*" >> "$ALERA_TEST_CARGO_LOG"
 CARGO
 chmod +x "$stage/bin/cargo"
@@ -142,6 +143,25 @@ assert_contains "$test_call" ' --lib --bins --tests'
 [[ "$build_call" == "$test_call --no-run" ]] || fail 'Warming changed Cargo selectors'
 [[ "$ignored_call" == "$test_call some_test -- --exact --ignored" ]] || \
   fail 'Running one ignored test changed Cargo selectors'
+
+# A run whose tests pass but reach the session bus must still fail.
+bus_client='import os, socket, sys
+if sys.argv[1] == "connect":
+    path = os.environ["DBUS_SESSION_BUS_ADDRESS"].removeprefix("unix:path=")
+    socket.socket(socket.AF_UNIX).connect(path)
+sys.exit(int(sys.argv[2]))'
+run_trapped() {
+  trap_status=0
+  python3 "$root/tool/ci/session_bus_trap.py" python3 -c "$bus_client" "$@" \
+    2> "$stage/trap-output" || trap_status=$?
+}
+run_trapped quiet 0
+[[ "$trap_status" == 0 && ! -s "$stage/trap-output" ]] || fail 'The session bus trap failed a clean run'
+run_trapped quiet 7
+[[ "$trap_status" == 7 ]] || fail 'The session bus trap changed the exit status'
+run_trapped connect 0
+[[ "$trap_status" == 1 ]] || fail 'A test that reached the session bus was accepted'
+assert_contains "$(cat "$stage/trap-output")" 'reached the desktop session bus'
 
 # The runner serializes only the PTY binary and keeps every other argument.
 for name in orchestration_review_regressions-0a1b alera_core-0a1b; do

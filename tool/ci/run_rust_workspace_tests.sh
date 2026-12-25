@@ -16,6 +16,13 @@ case "$#:${1:-}" in
   *) usage ;;
 esac
 
+# Fails the run if a test reaches the desktop keyring.
+if [[ -z "${ALERA_SESSION_BUS_TRAPPED:-}" ]]; then
+  export ALERA_SESSION_BUS_TRAPPED=1
+  exec python3 "$(dirname "${BASH_SOURCE[0]}")/session_bus_trap.py" bash "${BASH_SOURCE[0]}" "$@"
+fi
+unset ALERA_SESSION_BUS_TRAPPED
+
 # Check binaries are never distributed; release builds keep their real SHA.
 export ALERA_BUILD_COMMIT=unknown
 unset ALERA_BUILD_VERSION
