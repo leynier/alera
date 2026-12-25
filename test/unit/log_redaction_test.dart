@@ -16,6 +16,27 @@ void main() {
       expect(redacted, contains(kRedactedPlaceholder));
     });
 
+    test('masks the whole credential of an authorization header', () {
+      for (final header in <String>[
+        'Authorization: Bearer abc.def.ghi',
+        'authorization=Basic abc.def.ghi',
+        'Authorization: token abc.def.ghi',
+        'Proxy-Authorization: Bearer abc.def.ghi',
+        'Authorization: abc.def.ghi',
+        '{"authorization":"Bearer abc.def.ghi","host":"example.com"}',
+        r'{\"authorization\":\"Basic abc.def.ghi\"}',
+      ]) {
+        final redacted = redactLogText('request failed ($header)');
+
+        expect(redacted, isNot(contains('abc.def.ghi')), reason: header);
+        expect(redacted, contains(kRedactedPlaceholder), reason: header);
+      }
+      expect(
+        redactLogText('{"authorization":"Bearer x.y","host":"example.com"}'),
+        contains('example.com'),
+      );
+    });
+
     test('masks bearer headers', () {
       final redacted = redactLogText(
         'sent Bearer eyJhbGciOiJIUzI1NiJ9.payload upstream',
