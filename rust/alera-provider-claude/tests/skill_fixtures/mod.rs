@@ -64,7 +64,7 @@ pub(crate) fn skill_path(root: &Path, name: &str) -> String {
 }
 
 /// Options whose environment points Claude's config and home at [config_dir]
-/// and clears an inherited plugin cache override.
+/// and clears the overrides a test run inside Claude Code inherits.
 pub(crate) fn options(config_dir: &Path, cwd: Option<&Path>) -> ClaudeAgentOptions {
     let mut options = ClaudeAgentOptions::default();
     let config = config_dir.to_string_lossy().into_owned();
@@ -78,6 +78,9 @@ pub(crate) fn options(config_dir: &Path, cwd: Option<&Path>) -> ClaudeAgentOptio
     options
         .env
         .insert("CLAUDE_CODE_PLUGIN_DIRS".into(), String::new());
+    options
+        .env
+        .insert("CLAUDE_CODE_TASK_LIST_ID".into(), String::new());
     options.cwd = cwd.map(Path::to_path_buf);
     options
 }

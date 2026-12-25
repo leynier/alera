@@ -407,12 +407,16 @@ async fn an_id_only_execute_approval_grants_the_client_terminal() {
         let create = receive_id(&mut receiver, json!(77)).await;
         assert!(create.get("error").is_none(), "{create}");
     });
+    // Only this poll starts the terminal, after a login shell that can be slow.
+    tokio::select! {
+        event = provider.next_event() => panic!("the terminal request surfaced: {event:?}"),
+        result = remote => result.unwrap(),
+    }
     assert!(
         tokio::time::timeout(Duration::from_millis(200), provider.next_event())
             .await
             .is_err()
     );
-    remote.await.unwrap();
     provider.close().await.unwrap();
 }
 

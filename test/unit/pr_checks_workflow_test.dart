@@ -83,7 +83,7 @@ void main() {
         r'orchestration_review_regressions-*) exec "$@" --test-threads=1',
       ),
     );
-    expect(rustTests, contains('--lib --bins'));
+    expect(rustTests, contains('--lib --bins --tests'));
     expect(rustChecks, contains('ALERA_BUILD_COMMIT=unknown'));
     expect(rustChecks, contains('tool/ci/test_rust_build_cache.sh'));
     final cargoTests = rustTests

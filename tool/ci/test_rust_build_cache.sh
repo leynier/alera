@@ -137,10 +137,8 @@ build_call="$(cat "$stage/build-calls")"
 ignored_call="$(cat "$stage/ignored-calls")"
 assert_contains "$test_call" $'unknown\tunset\ttest --workspace --locked '
 assert_contains "$test_call" 'rust_test_runner.sh'
-assert_contains "$test_call" ' --lib --bins '
-for file in "$root"/rust/alera-cli/tests/*.rs; do
-  assert_contains "$test_call " " --test $(basename "$file" .rs) "
-done
+# `--tests` is what selects the integration tests of every crate.
+assert_contains "$test_call" ' --lib --bins --tests'
 [[ "$build_call" == "$test_call --no-run" ]] || fail 'Warming changed Cargo selectors'
 [[ "$ignored_call" == "$test_call some_test -- --exact --ignored" ]] || \
   fail 'Running one ignored test changed Cargo selectors'
