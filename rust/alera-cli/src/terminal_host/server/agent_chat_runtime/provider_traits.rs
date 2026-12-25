@@ -191,7 +191,7 @@ pub(crate) fn capabilities_json(provider: &str, live: Option<&ProviderCapabiliti
         "nativeTurnIds": caps.native_turn_ids,
         "multipleThreads": caps.multiple_threads,
         // Codex interrupts a child thread's turn; Claude stops a task.
-        "stopSubagent": matches!(provider, "claude" | "codex"),
+        "stopSubagent": matches!(provider, "claudeAgent" | "codex"),
         "attachments": traits.as_ref().is_some_and(|t| t.images || t.files),
         "images": traits.as_ref().is_some_and(|t| t.images),
         "files": traits.as_ref().is_some_and(|t| t.files),
@@ -233,6 +233,7 @@ mod tests {
             assert_eq!(capabilities["attachments"], true, "{provider}");
             assert_eq!(capabilities["images"], true, "{provider}");
             assert_eq!(capabilities["files"], true, "{provider}");
+            assert_eq!(capabilities["stopSubagent"], true, "{provider}");
         }
         let cursor = capabilities_json("cursor", None);
         assert_eq!(cursor["images"], true);
