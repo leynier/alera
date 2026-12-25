@@ -393,6 +393,7 @@ impl ChatSession {
         let header_changed = !header_delta(&self.committed, &self.header).is_empty();
         if self.pending.is_empty() && self.receipt.is_none() && !header_changed {
             self.pending.deadline = None;
+            self.record_message_receipts().await;
             self.emit_notices().await;
             return Ok(());
         }
@@ -430,13 +431,7 @@ impl ChatSession {
                 self.committed = next;
                 self.pending = PendingItems::default();
                 self.receipt = None;
-                for receipt in std::mem::take(&mut self.message_receipts) {
-                    let _ = self
-                        .deps
-                        .store
-                        .record_agent_chat_receipt(Some(&self.header.chat_id), &receipt)
-                        .await;
-                }
+                self.record_message_receipts().await;
                 self.deps
                     .sink
                     .emit(ChatRuntimeEvent::Changed {
