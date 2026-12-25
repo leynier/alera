@@ -1,85 +1,52 @@
-//! The command line Alera hands to the platform shell when it runs a tool on
-//! a user's behalf (`gh`, `az`, `ollama`, setup scripts).
+//! How Alera runs a tool on a user's behalf (`gh`, `az`, `ollama`, setup
+//! scripts). The desktop bridge and the sidecar's `host.process.run` both build
+//! their commands here, so a tool invoked for a remote workspace runs exactly
+//! as it would have locally.
 //!
-//! Every app-side spawn used to go through Dart's `runInShell: true`, and call
-//! sites depend on what that buys: on Windows the shell is what resolves the
-//! `.cmd`/`.bat` shims that `ollama`, `claude` or `npm` install, because
-//! `CreateProcess` only ever appends `.exe`. The quoting rules below mirror
-//! Dart's `_getShellArguments` so moving the spawn into Rust does not change
-//! what any existing call site runs. The desktop bridge and the sidecar's
-//! `host.process.run` both build their commands here, so a tool invoked for a
-//! remote workspace runs exactly as it would have locally.
+//! Arguments carry text from outside (a pull request title, a branch, a
+//! prompt), so none of it may be read as shell syntax:
+//!
+//! - On unix the tool runs through `/bin/sh -c` with every token single-quoted.
+//! - On Windows no shell line is built, because `cmd.exe` has no quoting that
+//!   keeps every argument literal. The name is resolved here, which is what
+//!   finds the `.cmd`/`.bat` shims that `ollama`, `claude` or `npm` install
+//!   (`CreateProcess` only ever appends `.exe`), and the standard library quotes
+//!   the arguments, applying its batch-file escaping, or refusing an argument it
+//!   cannot pass safely, when the target is a `.cmd` or `.bat`.
 
-#[cfg(any(feature = "async-process", windows))]
+#[cfg(any(feature = "async-process", windows, test))]
 use std::collections::HashMap;
+#[cfg(any(windows, test))]
+use std::path::{Path, PathBuf};
 
-/// How a command reaches its shell. Windows needs a raw command line because
-/// `cmd.exe` does not read the backslash escaping `std::process::Command`
-/// applies to ordinary arguments.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ShellInvocation {
-    Posix {
-        program: String,
-        arguments: Vec<String>,
-    },
-    Windows {
-        program: String,
-        raw_arguments: String,
-    },
-}
-
-pub fn shell_invocation(executable: &str, arguments: &[String]) -> ShellInvocation {
-    if cfg!(windows) {
-        windows_shell_invocation(executable, arguments)
-    } else {
-        posix_shell_invocation(executable, arguments)
-    }
-}
-
-pub fn posix_shell_invocation(executable: &str, arguments: &[String]) -> ShellInvocation {
+/// The `/bin/sh -c` line for a tool.
+#[cfg(any(all(feature = "async-process", not(windows)), test))]
+fn posix_shell_line(executable: &str, arguments: &[String]) -> String {
     let mut line = single_quoted(executable);
     for argument in arguments {
         line.push(' ');
         line.push_str(&single_quoted(argument));
     }
-    ShellInvocation::Posix {
-        program: "/bin/sh".to_string(),
-        arguments: vec!["-c".to_string(), line],
-    }
-}
-
-/// `/d` skips AutoRun scripts, and `/s` makes `cmd.exe` strip the outer quotes
-/// of the `/c` argument and take everything between them verbatim. That is what
-/// lets each token carry its own quotes without further escaping.
-pub fn windows_shell_invocation(executable: &str, arguments: &[String]) -> ShellInvocation {
-    let mut line = String::from("/d /s /c \"");
-    line.push_str(&double_quoted(executable));
-    for argument in arguments {
-        line.push(' ');
-        line.push_str(&double_quoted(argument));
-    }
-    line.push('"');
-    ShellInvocation::Windows {
-        program: "cmd.exe".to_string(),
-        raw_arguments: line,
-    }
+    line
 }
 
 /// `'` cannot be escaped inside single quotes, so it is spliced in as a
 /// double-quoted fragment: `'` + `"'"` + `'`.
+#[cfg(any(all(feature = "async-process", not(windows)), test))]
 fn single_quoted(value: &str) -> String {
     format!("'{}'", value.replace('\'', "'\"'\"'"))
 }
 
-fn double_quoted(value: &str) -> String {
-    format!("\"{}\"", value.replace('"', "\\\""))
-}
+/// What `cmd.exe` does for a tool that is not installed, which callers tell
+/// apart from a tool that failed. Constant, so it carries no outside text.
+#[cfg(any(windows, test))]
+const WINDOWS_MISSING_TOOL_LINE: &str = "/d /s /c \"echo The tool is not recognized as an internal or external command. 1>&2& exit /b 9009\"";
 
-/// The async command for `executable arguments...` run through the platform
-/// shell: windowless, in its own process group on unix (the shell does not
-/// necessarily exec the tool, so killing the shell alone can leave the real
-/// process holding the output pipes), with the parent environment kept unless
-/// `include_parent_environment` is false.
+/// The async command for `executable arguments...`: windowless, in its own
+/// process group on unix (the shell does not necessarily exec the tool, so
+/// killing the shell alone can leave the real process holding the output
+/// pipes), with the parent environment kept unless `include_parent_environment`
+/// is false.
 #[cfg(feature = "async-process")]
 pub fn shell_command(
     executable: &str,
@@ -88,30 +55,29 @@ pub fn shell_command(
     environment: Option<&HashMap<String, String>>,
     include_parent_environment: bool,
 ) -> tokio::process::Command {
-    #[cfg(windows)]
-    let executable = resolve_windows_executable(executable, working_directory, environment);
     #[cfg(not(windows))]
-    let executable = executable.to_string();
-    let mut command = match shell_invocation(&executable, arguments) {
-        ShellInvocation::Posix { program, arguments } => {
+    let mut command = {
+        let mut command = crate::child_process::windowless_async_command("/bin/sh");
+        command.args(["-c", &posix_shell_line(executable, arguments)]);
+        command.process_group(0);
+        command
+    };
+    #[cfg(windows)]
+    let mut command = match resolve_windows_program(
+        executable,
+        working_directory,
+        windows_variable(environment, "PATH").as_deref(),
+        windows_variable(environment, "PATHEXT").as_deref(),
+        |candidate| candidate.is_file(),
+    ) {
+        Some(program) => {
             let mut command = crate::child_process::windowless_async_command(program);
             command.args(arguments);
             command
         }
-        ShellInvocation::Windows {
-            program,
-            raw_arguments,
-        } => {
-            #[cfg_attr(not(windows), allow(unused_mut))]
-            let mut command = crate::child_process::windowless_async_command(program);
-            #[cfg(windows)]
-            {
-                command.raw_arg(&raw_arguments);
-            }
-            #[cfg(not(windows))]
-            {
-                let _ = raw_arguments;
-            }
+        None => {
+            let mut command = crate::child_process::windowless_async_command("cmd.exe");
+            command.raw_arg(WINDOWS_MISSING_TOOL_LINE);
             command
         }
     };
@@ -124,63 +90,62 @@ pub fn shell_command(
     if let Some(environment) = environment {
         command.envs(environment);
     }
-    #[cfg(unix)]
-    command.process_group(0);
     command.kill_on_drop(true);
     command
 }
 
-/// `cmd.exe /c` resolves a bare name against `PATH` and `PATHEXT` the same way
-/// `CreateProcess` would, except that it also finds `.cmd` and `.bat` shims.
-/// Resolving here first lets a call site that passed a working directory or an
-/// explicit `PATH` see those honoured, since `cmd.exe` reads its own.
 #[cfg(windows)]
-fn resolve_windows_executable(
+fn windows_variable(environment: Option<&HashMap<String, String>>, name: &str) -> Option<String> {
+    environment
+        .and_then(|values| {
+            values
+                .iter()
+                .find(|(key, _)| key.eq_ignore_ascii_case(name))
+                .map(|(_, value)| value.clone())
+        })
+        .or_else(|| std::env::var(name).ok())
+}
+
+/// The file a tool name stands for. A bare name is looked up in `path` with the
+/// `path_extensions`; the working directory is never searched, so a repository
+/// cannot plant its own `gh.cmd`. A name with a directory is taken as a path
+/// from the working directory, with the same extensions.
+#[cfg(any(windows, test))]
+fn resolve_windows_program(
     executable: &str,
     working_directory: Option<&str>,
-    environment: Option<&HashMap<String, String>>,
-) -> String {
-    if executable.contains(['/', '\\']) {
-        return executable.to_string();
-    }
-    let environment_value = |name: &str| {
-        environment
-            .and_then(|values| {
-                values
-                    .iter()
-                    .find(|(key, _)| key.eq_ignore_ascii_case(name))
-                    .map(|(_, value)| value.clone())
-            })
-            .or_else(|| std::env::var(name).ok())
-    };
-    let extensions = if std::path::Path::new(executable).extension().is_some() {
-        vec![String::new()]
+    path: Option<&str>,
+    path_extensions: Option<&str>,
+    is_file: impl Fn(&Path) -> bool,
+) -> Option<PathBuf> {
+    let directories: Vec<PathBuf> = if executable.contains(['/', '\\']) {
+        vec![working_directory.map(PathBuf::from).unwrap_or_default()]
     } else {
-        environment_value("PATHEXT")
-            .unwrap_or_else(|| ".COM;.EXE;.BAT;.CMD".to_string())
+        path.unwrap_or_default()
             .split(';')
-            .filter(|extension| !extension.is_empty())
-            .map(str::to_string)
+            .map(|directory| directory.trim().trim_matches('"'))
+            .filter(|directory| !directory.is_empty())
+            .map(PathBuf::from)
             .collect()
     };
-    let mut directories = Vec::new();
-    if let Some(working_directory) = working_directory {
-        directories.push(std::path::PathBuf::from(working_directory));
-    } else if let Ok(current_directory) = std::env::current_dir() {
-        directories.push(current_directory);
-    }
-    if let Some(path) = environment_value("PATH") {
-        directories.extend(std::env::split_paths(&path));
-    }
-    for directory in directories {
-        for extension in &extensions {
-            let candidate = directory.join(format!("{executable}{extension}"));
-            if candidate.is_file() {
-                return candidate.to_string_lossy().into_owned();
-            }
-        }
-    }
-    executable.to_string()
+    let as_named = Path::new(executable).extension().map(|_| "");
+    let extensions: Vec<&str> = as_named
+        .into_iter()
+        .chain(
+            path_extensions
+                .unwrap_or(".COM;.EXE;.BAT;.CMD")
+                .split(';')
+                .filter(|extension| !extension.is_empty()),
+        )
+        .collect();
+    directories
+        .iter()
+        .flat_map(|directory| {
+            extensions
+                .iter()
+                .map(move |extension| directory.join(format!("{executable}{extension}")))
+        })
+        .find(|candidate| is_file(candidate))
 }
 
 #[cfg(test)]
@@ -192,65 +157,127 @@ mod tests {
     }
 
     #[test]
-    fn posix_invocation_single_quotes_every_token() {
-        let invocation = posix_shell_invocation("gh", &args(&["pr", "list", "--json", "number"]));
+    fn posix_line_single_quotes_every_token() {
         assert_eq!(
-            invocation,
-            ShellInvocation::Posix {
-                program: "/bin/sh".to_string(),
-                arguments: vec![
-                    "-c".to_string(),
-                    "'gh' 'pr' 'list' '--json' 'number'".to_string()
-                ],
+            posix_shell_line("gh", &args(&["pr", "list", "--json", "number"])),
+            "'gh' 'pr' 'list' '--json' 'number'"
+        );
+        assert_eq!(
+            posix_shell_line("echo", &args(&["it's fine"])),
+            "'echo' 'it'\"'\"'s fine'"
+        );
+    }
+
+    #[test]
+    fn windows_names_resolve_to_shims_on_path_and_never_to_the_checkout() {
+        let shim = Path::new("bin").join("gh.CMD");
+        let planted = Path::new("repo").join("gh.CMD");
+        let present = |candidate: &Path| candidate == shim || candidate == planted;
+        let resolve = |path| {
+            resolve_windows_program("gh", Some("repo"), Some(path), Some(".EXE;.CMD"), present)
+        };
+        assert_eq!(resolve("other;\"bin\""), Some(shim.clone()));
+        assert_eq!(resolve("other"), None, "a missing tool stays missing");
+    }
+
+    #[test]
+    fn windows_names_with_an_extension_or_a_directory_are_used_as_given() {
+        let exact = Path::new("bin").join("glab.exe");
+        assert_eq!(
+            resolve_windows_program("glab.exe", None, Some("bin"), None, |path| path == exact),
+            Some(exact)
+        );
+        let versioned = Path::new("bin").join("python3.12.EXE");
+        assert_eq!(
+            resolve_windows_program("python3.12", None, Some("bin"), None, |path| path
+                == versioned),
+            Some(versioned)
+        );
+        let script = Path::new("repo").join("tools/setup.CMD");
+        assert_eq!(
+            resolve_windows_program("tools/setup", Some("repo"), Some("bin"), None, |path| path
+                == script),
+            Some(script)
+        );
+    }
+
+    #[test]
+    fn a_missing_windows_tool_reads_like_the_shells_own_answer() {
+        assert!(WINDOWS_MISSING_TOOL_LINE.contains("is not recognized as an internal"));
+        assert!(WINDOWS_MISSING_TOOL_LINE.ends_with("exit /b 9009\""));
+    }
+
+    #[cfg(all(windows, feature = "async-process"))]
+    mod windows {
+        use super::*;
+
+        const OUTSIDE_TEXT: &[&str] = &[
+            r#"a" & echo injected> planted.txt & ""#,
+            "50% of %PATH%",
+            "plain | more > planted.txt",
+            r#"he said "hi""#,
+            "^caret^ (group)",
+        ];
+
+        async fn run(
+            directory: &Path,
+            executable: &str,
+            arguments: &[String],
+        ) -> crate::captured_process::CapturedProcessOutput {
+            let command = shell_command(
+                executable,
+                arguments,
+                Some(directory.to_str().unwrap()),
+                None,
+                true,
+            );
+            crate::captured_process::run_command(command, executable, None, 65536, None)
+                .await
+                .unwrap()
+        }
+
+        #[tokio::test]
+        async fn arguments_reach_a_program_literally() {
+            let directory = tempfile::tempdir().unwrap();
+            std::fs::write(
+                directory.path().join("print.ps1"),
+                "[Console]::Out.Write(($args -join \"`n\"))",
+            )
+            .unwrap();
+            let mut arguments = args(&["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"]);
+            arguments.push("print.ps1".into());
+            arguments.extend(args(OUTSIDE_TEXT));
+            let output = run(directory.path(), "powershell", &arguments).await;
+            assert_eq!(output.stdout, OUTSIDE_TEXT.join("\n"), "{}", output.stderr);
+            assert!(!directory.path().join("planted.txt").exists());
+        }
+
+        #[tokio::test]
+        async fn arguments_never_run_as_commands_in_a_batch_shim() {
+            let directory = tempfile::tempdir().unwrap();
+            std::fs::write(
+                directory.path().join("shim.cmd"),
+                "@echo off\r\n> ran.txt echo ran\r\n",
+            )
+            .unwrap();
+            for text in OUTSIDE_TEXT {
+                let output = run(directory.path(), "./shim", &args(&[text])).await;
+                assert_eq!(output.exit_code, 0, "{text}: {}", output.stderr);
+                assert!(directory.path().join("ran.txt").exists());
+                assert!(!directory.path().join("planted.txt").exists(), "{text}");
             }
-        );
-    }
+        }
 
-    #[test]
-    fn posix_invocation_splices_single_quotes() {
-        let ShellInvocation::Posix { arguments, .. } =
-            posix_shell_invocation("echo", &args(&["it's fine"]))
-        else {
-            panic!("expected a posix invocation");
-        };
-        assert_eq!(arguments[1], "'echo' 'it'\"'\"'s fine'");
-    }
-
-    #[test]
-    fn windows_invocation_double_quotes_every_token() {
-        let invocation = windows_shell_invocation("gh", &args(&["pr", "list"]));
-        assert_eq!(
-            invocation,
-            ShellInvocation::Windows {
-                program: "cmd.exe".to_string(),
-                raw_arguments: "/d /s /c \"\"gh\" \"pr\" \"list\"\"".to_string(),
-            }
-        );
-    }
-
-    #[test]
-    fn windows_invocation_escapes_embedded_double_quotes() {
-        let ShellInvocation::Windows { raw_arguments, .. } =
-            windows_shell_invocation("echo", &args(&[r#"he said "hi""#]))
-        else {
-            panic!("expected a windows invocation");
-        };
-        assert_eq!(
-            raw_arguments,
-            "/d /s /c \"\"echo\" \"he said \\\"hi\\\"\"\""
-        );
-    }
-
-    #[test]
-    fn windows_invocation_quotes_paths_with_spaces() {
-        let ShellInvocation::Windows { raw_arguments, .. } =
-            windows_shell_invocation(r"C:\Program Files\Git\bin\git.exe", &args(&["--version"]))
-        else {
-            panic!("expected a windows invocation");
-        };
-        assert_eq!(
-            raw_arguments,
-            "/d /s /c \"\"C:\\Program Files\\Git\\bin\\git.exe\" \"--version\"\""
-        );
+        #[tokio::test]
+        async fn a_missing_tool_exits_like_the_shell() {
+            let directory = tempfile::tempdir().unwrap();
+            let output = run(directory.path(), "alera-no-such-tool", &[]).await;
+            assert_eq!(output.exit_code, 9009);
+            assert!(
+                output.stderr.contains("is not recognized"),
+                "{}",
+                output.stderr
+            );
+        }
     }
 }
