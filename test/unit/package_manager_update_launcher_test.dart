@@ -138,6 +138,22 @@ void main() {
       expect(runner.killed, isTrue);
     });
 
+    // A helper left alive would upgrade next to the one of a second attempt.
+    test('ends a Scoop helper that never reports ready', () async {
+      final runner = _RecordingProcessRunner();
+
+      await expectLater(
+        launcher(
+          runner,
+          onExit: () {},
+          handoffTimeout: const Duration(milliseconds: 200),
+        ).upgradeAndRestart(_scoop),
+        throwsA(isA<TimeoutException>()),
+      );
+      expect(runner.survivingStarts, hasLength(1));
+      expect(runner.killed, isTrue);
+    });
+
     // A marker left by an earlier attempt would make the app exit immediately,
     // before this run's helper had done anything.
     test('discards a stale handoff marker', () async {
