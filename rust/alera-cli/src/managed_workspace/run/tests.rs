@@ -255,3 +255,17 @@ async fn workflow_worktrees_stale_replay_does_not_poison_ready_integration() {
     drop(lock);
     assert_eq!(fixture.integration().await.phase, Phase::Ready);
 }
+
+/// A child process between `fork` and `exec` shares the open lock file.
+#[test]
+fn a_released_resource_is_free_while_a_child_still_holds_the_file() {
+    let runtime = tempfile::tempdir().unwrap();
+    let id = Uuid::new_v4().to_string();
+    let lock = resource_lock(runtime.path(), &id).unwrap().unwrap();
+    let _inherited = lock.0.try_clone().unwrap();
+    assert!(resource_lock(runtime.path(), &id).unwrap().is_none());
+
+    drop(lock);
+
+    assert!(resource_lock(runtime.path(), &id).unwrap().is_some());
+}

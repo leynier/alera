@@ -94,8 +94,12 @@ async fn oversized_workflow_claim_preserves_cleanup_identity() {
                 record: Box::new(record),
                 token: oversized_message(),
                 locks: [
-                    tempfile::tempfile().expect("claim lock"),
-                    tempfile::tempfile().expect("attempt lock"),
+                    crate::managed_workspace::run::ResourceLock(
+                        tempfile::tempfile().expect("claim lock"),
+                    ),
+                    crate::managed_workspace::run::ResourceLock(
+                        tempfile::tempfile().expect("attempt lock"),
+                    ),
                 ],
                 result: Box::new(Err(HostError::state("claim failed"))),
             },
@@ -134,8 +138,12 @@ async fn oversized_spawn_validation_preserves_cleanup_identity() {
             record,
             oversized_message(),
             [
-                tempfile::tempfile().expect("claim lock"),
-                tempfile::tempfile().expect("attempt lock"),
+                crate::managed_workspace::run::ResourceLock(
+                    tempfile::tempfile().expect("claim lock"),
+                ),
+                crate::managed_workspace::run::ResourceLock(
+                    tempfile::tempfile().expect("attempt lock"),
+                ),
             ],
             frozen,
             Err(HostError::state("spawn validation failed")),

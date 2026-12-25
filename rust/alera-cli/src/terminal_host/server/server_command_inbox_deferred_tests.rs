@@ -153,8 +153,10 @@ fn claimed_command(id: &str) -> ServerCommand {
         record: Box::new(launch_record(id)),
         token: format!("token-{id}"),
         locks: [
-            tempfile::tempfile().expect("claim lock"),
-            tempfile::tempfile().expect("attempt lock"),
+            crate::managed_workspace::run::ResourceLock(tempfile::tempfile().expect("claim lock")),
+            crate::managed_workspace::run::ResourceLock(
+                tempfile::tempfile().expect("attempt lock"),
+            ),
         ],
         result: Box::new(Err(HostError::state("claim failed"))),
     })
@@ -167,8 +169,12 @@ fn spawn_validated_command(id: &str) -> ServerCommand {
             launch_record(id),
             format!("token-{id}"),
             [
-                tempfile::tempfile().expect("claim lock"),
-                tempfile::tempfile().expect("attempt lock"),
+                crate::managed_workspace::run::ResourceLock(
+                    tempfile::tempfile().expect("claim lock"),
+                ),
+                crate::managed_workspace::run::ResourceLock(
+                    tempfile::tempfile().expect("attempt lock"),
+                ),
             ],
             workflow_inputs(),
             Err(HostError::state("spawn validation failed")),

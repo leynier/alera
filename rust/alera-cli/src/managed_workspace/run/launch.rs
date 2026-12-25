@@ -9,7 +9,7 @@ pub(crate) enum PreparedLaunch {
         record: WorkflowLaunchRecord,
         token: String,
         // Keep both resources fenced until the actor finishes the launch.
-        locks: [File; 2],
+        locks: [ResourceLock; 2],
     },
 }
 

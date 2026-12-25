@@ -122,7 +122,7 @@ async fn resume_with_integration_lock(
     runtime_dir: &Path,
     id: &str,
     revision: i64,
-    _integration_lock: Option<&File>,
+    _integration_lock: Option<&ResourceLock>,
 ) -> Result<WorkflowWorkspaceRecord> {
     let _lock = resource_lock(runtime_dir, id)?.ok_or_else(|| {
         anyhow!("workflow workspace preparation is already running; inspect or retry shortly")
@@ -363,7 +363,18 @@ async fn attention(
         .await
 }
 
-fn resource_lock(runtime_dir: &Path, id: &str) -> Result<Option<File>> {
+/// Holds a workflow resource. Closing the file is not enough to release it: a
+/// child process that another thread is starting shares the open file until it
+/// calls `exec`, and would keep the resource busy after this owner is done.
+pub(crate) struct ResourceLock(pub(crate) File);
+
+impl Drop for ResourceLock {
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
+}
+
+fn resource_lock(runtime_dir: &Path, id: &str) -> Result<Option<ResourceLock>> {
     Uuid::parse_str(id)?;
     let directory = runtime_dir.join("workflow-workspaces");
     prepare_private_runtime_directory(&directory)?;
@@ -371,7 +382,7 @@ fn resource_lock(runtime_dir: &Path, id: &str) -> Result<Option<File>> {
     // Never unlink a lock inode: another request/process could otherwise acquire
     // a replacement inode while the original operation still owns its lock.
     match file.try_lock() {
-        Ok(()) => Ok(Some(file)),
+        Ok(()) => Ok(Some(ResourceLock(file))),
         Err(std::fs::TryLockError::WouldBlock) => Ok(None),
         Err(std::fs::TryLockError::Error(error)) => Err(error.into()),
     }

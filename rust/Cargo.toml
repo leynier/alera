@@ -64,5 +64,10 @@ libc = "0.2.189"
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 arboard = "3.6.1"
 
+# Unoptimized SQLite spends most of a debug run or test parsing the schema that
+# every store open checks. This crate rarely changes, so it is built once.
+[profile.dev.package.libsqlite3-sys]
+opt-level = 2
+
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }

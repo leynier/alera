@@ -5,7 +5,7 @@ use alera_core::runtime::{
 
 pub(crate) struct PreparedCleanup {
     pub claim: WorkflowCleanupClaim,
-    _locks: Vec<File>,
+    _locks: Vec<ResourceLock>,
 }
 
 /// Runs on the bounded blocking lane. Locks survive the actor's process check
@@ -54,7 +54,7 @@ async fn lock_resources(
     store: &RuntimeStore,
     runtime_dir: &Path,
     preview: &WorkflowCleanupPreview,
-) -> Result<Vec<File>> {
+) -> Result<Vec<ResourceLock>> {
     let integration = store
         .workflow_integration_workspace(&preview.run_id)
         .await?;

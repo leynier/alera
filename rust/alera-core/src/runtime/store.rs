@@ -66,9 +66,34 @@ impl RuntimeStore {
     async fn open_with_reset(runtime_dir: &Path, owns_runtime: bool) -> Result<Self> {
         prepare_private_runtime_directory(runtime_dir)?;
         let path = runtime_dir.join(RUNTIME_DATABASE_FILE_NAME);
-        open_private_runtime_file(&path)?;
+        #[cfg(debug_assertions)]
+        if super::store_template::seed_new_store(&path).await? {
+            let store = Self::connect(&path).await?;
+            harden_sqlite_files(&path)?;
+            return Ok(store);
+        }
+        Self::open_and_migrate(runtime_dir, &path, owns_runtime).await
+    }
+
+    pub(super) async fn open_and_migrate(
+        runtime_dir: &Path,
+        path: &Path,
+        owns_runtime: bool,
+    ) -> Result<Self> {
+        open_private_runtime_file(path)?;
+        let store = Self::connect(path).await?;
+        store.migrate().await?;
+        store
+            .migrate_orchestration_v3(Some(runtime_dir), owns_runtime)
+            .await?;
+        store.install_runtime_event_triggers().await?;
+        harden_sqlite_files(path)?;
+        Ok(store)
+    }
+
+    async fn connect(path: &Path) -> Result<Self> {
         let options = SqliteConnectOptions::new()
-            .filename(&path)
+            .filename(path)
             .create_if_missing(true)
             .journal_mode(SqliteJournalMode::Wal)
             .synchronous(SqliteSynchronous::Normal)
@@ -82,19 +107,12 @@ impl RuntimeStore {
             .max_connections(RUNTIME_STORE_MAX_CONNECTIONS)
             .connect_with(options)
             .await?;
-        let store = RuntimeStore {
+        Ok(RuntimeStore {
             pool,
             board_notification_revision: Default::default(),
             inbox_notification_revision: Default::default(),
             conversation_notification_revision: Default::default(),
-        };
-        store.migrate().await?;
-        store
-            .migrate_orchestration_v3(Some(runtime_dir), owns_runtime)
-            .await?;
-        store.install_runtime_event_triggers().await?;
-        harden_sqlite_files(&path)?;
-        Ok(store)
+        })
     }
 
     pub fn pool(&self) -> &SqlitePool {
