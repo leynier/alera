@@ -13,7 +13,10 @@ const EXPECTED_OWNER_CONFLICT_PREFIX: &str =
 pub(crate) async fn run(args: TerminalHostArgs) -> i32 {
     let runtime_dir = args.runtime_dir.trim().to_string();
     let control_file = args.control_file.trim().to_string();
-    let token = args.token.trim().to_string();
+    let token = match args.token.as_deref() {
+        Some(token) => token.trim().to_string(),
+        None => uuid::Uuid::new_v4().to_string(),
+    };
     if required_option_error(&runtime_dir, "runtime-dir")
         || required_option_error(&control_file, "control-file")
         || required_option_error(&token, "token")
@@ -134,7 +137,7 @@ pub(crate) async fn run_automation_host(args: AutomationHostArgs) -> i32 {
             .join("runtime-host.json")
             .to_string_lossy()
             .into_owned(),
-        token,
+        token: Some(token),
         empty_shutdown_delay_seconds:
             crate::terminal_host::protocol::DEFAULT_EMPTY_SHUTDOWN_DELAY_SECONDS,
         detached_session_shutdown_delay_seconds:
