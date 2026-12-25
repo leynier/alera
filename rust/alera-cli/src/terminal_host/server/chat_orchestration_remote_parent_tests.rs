@@ -133,12 +133,47 @@ async fn a_remote_host_starts_and_steers_agents_only_in_its_own_workspaces() {
             );
         }
     }
-    let message = json!({"chatId":"desktop-chat", "message":"run this"});
-    let error = ask(&service, &router, "send", &message, None).await;
-    assert_eq!(
-        error.unwrap_err().wire_response(0)["errorCode"],
-        "chat_scope_denied"
-    );
+    router
+        .store
+        .create_chat_orchestration_task(
+            alera_core::runtime::NewChatOrchestrationTask {
+                task_id: "desktop-task".into(),
+                kind: alera_core::runtime::ChatOrchestrationTaskKind::Delegate,
+                caller_scope: "desktop".into(),
+                parent_task_id: None,
+                parent_chat_id: None,
+                child_chat_id: Some("desktop-chat".into()),
+                project_id: None,
+                workspace_id: Some("desktop".into()),
+                host_id: Some("local".into()),
+                target: alera_core::runtime::ChatOrchestrationTarget::Chat {
+                    chat_id: "desktop-chat".into(),
+                },
+                title: None,
+                role: None,
+                brief: "work".into(),
+                notify: alera_core::runtime::ChatOrchestrationNotify::Never,
+                launch_options: None,
+            },
+            None,
+        )
+        .await
+        .unwrap();
+    for (verb, payload) in [
+        (
+            "send",
+            json!({"chatId":"desktop-chat", "message":"run this"}),
+        ),
+        ("interrupt", json!({"chatId":"desktop-chat"})),
+        ("cancel", json!({"taskId":"desktop-task"})),
+    ] {
+        let error = ask(&service, &router, verb, &payload, None).await;
+        assert_eq!(
+            error.unwrap_err().wire_response(0)["errorCode"],
+            "chat_scope_denied",
+            "{verb}"
+        );
+    }
 
     // Its own workspace is still its to use.
     let own = json!({"chatId":"remote-chat", "runtimeMode":"approval-required"});

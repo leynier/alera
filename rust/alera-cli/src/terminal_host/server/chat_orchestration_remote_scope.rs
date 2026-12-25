@@ -26,6 +26,24 @@ pub(super) async fn require_own_host(
         OrchestrationRequest::Send(input) if !from_chat => ParsedTarget::Chat {
             chat_id: input.chat_id,
         },
+        // A chat only stops its own descendants; the service checks that.
+        OrchestrationRequest::Interrupt { chat_id, .. } if !from_chat => {
+            ParsedTarget::Chat { chat_id }
+        }
+        OrchestrationRequest::Cancel { task_id, .. } if !from_chat => {
+            let task = router
+                .store
+                .chat_orchestration_task(&task_id)
+                .await
+                .map_err(|error| HostError::from_anyhow(&error))?;
+            match task {
+                Some(task) => ParsedTarget::Workspace {
+                    workspace_id: task.workspace_id.ok_or_else(another_host)?,
+                },
+                // An unknown task is the service's to report.
+                None => return Ok(()),
+            }
+        }
         _ => return Ok(()),
     };
     let workspace_id = match target {

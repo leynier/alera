@@ -3,7 +3,10 @@
 //! Launching an agent, running a project's setup, cloning a repository and
 //! queueing work for a coordinator all end in a program running on the host
 //! that owns the checkout. A remote host starts that on itself only: the
-//! desktop and the other hosts do not run things because a server asked.
+//! desktop and the other hosts do not run things because a server asked, and
+//! it does not stop, gate or take over what runs there either. A terminal it
+//! names is held to the same rule: tasks reach the terminal that coordinates
+//! them, so naming one elsewhere would hand it the work.
 
 use alera_core::runtime::RuntimeStore;
 use serde_json::Value;
@@ -16,13 +19,13 @@ enum Placement {
     /// `hostId`, already defaulted by `apply_origin`.
     Host,
     Workspace(&'static str),
-    /// Tasks and runs filed under no workspace start no worker.
-    TaskWorkspace(&'static str),
     Task(&'static str),
     Run(&'static str),
+    Dispatch(&'static str),
+    Terminal(&'static str),
 }
 
-fn placement(request_type: &str) -> Option<Placement> {
+fn placement(request_type: &str, payload: &Value) -> Option<Placement> {
     Some(match request_type {
         "workspace.createShared"
         | "workspace.createManaged"
@@ -33,19 +36,47 @@ fn placement(request_type: &str) -> Option<Placement> {
         "agentProfile.launch" | "agentProfile.launchIdempotent" | "pullRequestWatch.start" => {
             Placement::Workspace("workspaceId")
         }
-        "orchestration.agentSpawn" | "orchestration.run" => Placement::Workspace("workspace"),
-        "orchestration.taskCreate" | "orchestration.taskCreateContracted" => {
-            Placement::TaskWorkspace("workspace")
-        }
-        "orchestration.dispatch" => Placement::Task("task"),
-        "orchestration.taskRecover" => Placement::Task("id"),
+        // A task filed under no workspace joins the next run its coordinator
+        // starts, wherever that is.
+        "orchestration.agentSpawn"
+        | "orchestration.run"
+        | "orchestration.taskCreate"
+        | "orchestration.taskCreateContracted"
+        | "orchestration.terminalPrune" => Placement::Workspace("workspace"),
+        "orchestration.dispatch" | "orchestration.gateCreate" => Placement::Task("task"),
+        "orchestration.taskRecover" | "orchestration.taskCancel" => Placement::Task("id"),
+        "orchestration.dispatchInterrupt" => Placement::Dispatch("id"),
         "orchestration.planPropose" => Placement::Run("run"),
+        "orchestration.runStop" => Placement::Run("id"),
+        "orchestration.transferCoordinator"
+            if payload.get("run").is_some_and(|run| !run.is_null()) =>
+        {
+            Placement::Run("run")
+        }
+        "orchestration.transferCoordinator" => Placement::Task("task"),
+        "orchestration.agentSpawnTimeout" => Placement::Terminal("terminal"),
         _ => return None,
     })
 }
 
-/// Refuses work a satellite would start anywhere but on itself. Records that
-/// do not exist are left to the handler, which names what is missing.
+/// The terminals a payload names as coordinator, sender or worker.
+fn terminal_fields(request_type: &str) -> &'static [&'static str] {
+    match request_type {
+        "orchestration.taskCreate" | "orchestration.taskCreateContracted" => {
+            &["coordinator", "createdBy"]
+        }
+        "orchestration.agentSpawn" => &["from", "terminal"],
+        "orchestration.dispatch" => &["from", "to"],
+        "orchestration.run" => &["from"],
+        "orchestration.transferCoordinator" => &["to"],
+        _ => &[],
+    }
+}
+
+/// Refuses work a satellite would start or steer anywhere but on itself. A
+/// task, run or dispatch that does not exist is left to the handler, which
+/// names what is missing; one that is not filed under a workspace of the
+/// asking host is not its to touch.
 pub(super) async fn require_own_host(
     store: &RuntimeStore,
     origin_host_id: &str,
@@ -59,50 +90,82 @@ pub(super) async fn require_own_host(
             .map(str::trim)
             .filter(|value| !value.is_empty())
     };
-    let workspace_id = match placement(request_type) {
-        None => return Ok(()),
-        Some(Placement::Host) => {
+    let Some(placement) = placement(request_type, payload) else {
+        return Ok(());
+    };
+    for field in terminal_fields(request_type) {
+        let Some(handle) = text(field) else { continue };
+        match terminal_workspace(store, handle).await? {
+            Some(workspace_id) => {
+                own_workspace(store, origin_host_id, &workspace_id, request_type).await?
+            }
+            // A run adopts the unfiled tasks of whoever starts it, and a name
+            // that is no terminal may be the desktop's.
+            None if request_type == "orchestration.run" => return Err(elsewhere(request_type)),
+            None => {}
+        }
+    }
+    let named = |key: &str| text(key).ok_or_else(|| elsewhere(request_type));
+    let workspace_id = match placement {
+        Placement::Host => {
             let host_id = crate::ssh_remote::normalized_host_id(text("hostId"));
             return own_host(origin_host_id, &host_id, request_type);
         }
-        Some(Placement::Workspace(key)) => match text(key) {
-            Some(id) => id.to_string(),
-            None => return Err(elsewhere(request_type)),
-        },
-        Some(Placement::TaskWorkspace(key)) => match text(key) {
-            Some(id) => id.to_string(),
-            None => return Ok(()),
-        },
-        Some(Placement::Task(key)) => {
-            let Some(id) = text(key) else { return Ok(()) };
-            match store
-                .orchestration_task_by_id(id)
-                .await
-                .map_err(store_error)?
-            {
-                Some(task) => task.workspace_id,
-                None => return Ok(()),
-            }
-        }
-        Some(Placement::Run(key)) => {
-            let Some(id) = text(key) else { return Ok(()) };
-            match store
-                .orchestration_coordinator_run_by_id(id)
-                .await
-                .map_err(store_error)?
-            {
-                Some(run) => run.workspace_id,
-                None => return Ok(()),
-            }
-        }
+        Placement::Workspace(key) => Some(named(key)?.to_string()),
+        Placement::Task(key) => store
+            .orchestration_task_by_id(named(key)?)
+            .await
+            .map_err(store_error)?
+            .map(|task| task.workspace_id),
+        Placement::Run(key) => store
+            .orchestration_coordinator_run_by_id(named(key)?)
+            .await
+            .map_err(store_error)?
+            .map(|run| run.workspace_id),
+        Placement::Dispatch(key) => store
+            .orchestration_dispatch_by_id(named(key)?)
+            .await
+            .map_err(store_error)?
+            .map(|dispatch| dispatch.workspace_id),
+        Placement::Terminal(key) => terminal_workspace(store, named(key)?).await?,
     };
+    match workspace_id {
+        Some(workspace_id) => {
+            own_workspace(store, origin_host_id, &workspace_id, request_type).await
+        }
+        None => Ok(()),
+    }
+}
+
+/// The workspace of the terminal `handle` names, by session or tab.
+async fn terminal_workspace(store: &RuntimeStore, handle: &str) -> HostResult<Option<String>> {
+    if let Some(tab) = store
+        .find_workspace_tab(handle)
+        .await
+        .map_err(store_error)?
+    {
+        return Ok(Some(tab.workspace_id));
+    }
+    let tabs = store.list_all_workspace_tabs().await.map_err(store_error)?;
+    Ok(tabs
+        .into_iter()
+        .find(|tab| super::requests::terminal_session_id_from_tab(tab).as_deref() == Some(handle))
+        .map(|tab| tab.workspace_id))
+}
+
+async fn own_workspace(
+    store: &RuntimeStore,
+    origin_host_id: &str,
+    workspace_id: &str,
+    request_type: &str,
+) -> HostResult<()> {
     match store
-        .find_workspace(&workspace_id)
+        .find_workspace(workspace_id)
         .await
         .map_err(store_error)?
     {
         Some(workspace) => own_host(origin_host_id, &workspace.host_id, request_type),
-        None => Ok(()),
+        None => Err(elsewhere(request_type)),
     }
 }
 

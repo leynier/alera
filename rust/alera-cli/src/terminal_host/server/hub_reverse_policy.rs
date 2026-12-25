@@ -272,8 +272,16 @@ pub(super) fn apply_origin(request_type: &str, payload: Value, origin_host_id: &
     };
     payload.insert("originHostId".into(), json!(origin_host_id));
     // The hub answers as a local client, so fields only a local caller may
-    // set (who asked, and resolving other clients' editors) never pass.
-    for local_only in ["externalOrigin", "origin", "resolution"] {
+    // set (who asked, resolving other clients' editors, and which of the
+    // desktop's automation runs a launch belongs to) never pass.
+    for local_only in [
+        "externalOrigin",
+        "origin",
+        "resolution",
+        "automationRunId",
+        "automationAttemptId",
+        "automationOwned",
+    ] {
         payload.remove(local_only);
     }
     let host_id = payload.get("hostId");

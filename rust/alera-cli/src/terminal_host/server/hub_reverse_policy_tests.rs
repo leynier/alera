@@ -207,6 +207,14 @@ fn the_origin_becomes_the_default_host_for_checkout_placing_verbs_only() {
         "a lookup does not grow a host"
     );
 
+    let launch = apply_origin(
+        "agentProfile.launch",
+        json!({"workspaceId": "w1", "automationRunId": "run", "automationOwned": true,
+            "automationAttemptId": "attempt"}),
+        "lab",
+    );
+    assert_eq!(launch, json!({"workspaceId": "w1", "originHostId": "lab"}));
+
     let not_an_object = apply_origin("project.list", Value::Null, "lab");
     assert_eq!(not_an_object, json!({"originHostId": "lab"}));
 }

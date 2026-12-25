@@ -31,6 +31,14 @@ async fn store() -> (tempfile::TempDir, RuntimeStore) {
         }))
         .unwrap();
         store.upsert_workspace(workspace).await.unwrap();
+        // The session id is not always the tab id.
+        let tab = serde_json::from_value(json!({
+            "id": format!("tab-{host_id}"), "workspaceId": id, "kind": "terminal", "title": "t",
+            "createdAt": now, "updatedAt": now,
+            "payload": {"terminalSessionId": format!("terminal-{host_id}")}
+        }))
+        .unwrap();
+        store.upsert_workspace_tab(tab).await.unwrap();
     }
     (root, store)
 }
@@ -75,6 +83,7 @@ async fn work_named_by_workspace_starts_on_the_asking_host_only() {
         ("pullRequestWatch.start", "workspaceId"),
         ("orchestration.agentSpawn", "workspace"),
         ("orchestration.run", "workspace"),
+        ("orchestration.terminalPrune", "workspace"),
         ("orchestration.taskCreate", "workspace"),
         ("orchestration.taskCreateContracted", "workspace"),
         ("workspace.handOff", "id"),
@@ -84,7 +93,14 @@ async fn work_named_by_workspace_starts_on_the_asking_host_only() {
             admitted(&store, verb, json!({key: "on-lab"})).await,
             "{verb}"
         );
-        for elsewhere in ["on-local", "on-other", " on-local "] {
+        for elsewhere in [
+            "on-local",
+            "on-other",
+            " on-local ",
+            "global",
+            "unknown",
+            "",
+        ] {
             assert!(
                 !admitted(&store, verb, json!({key: elsewhere})).await,
                 "{verb} in {elsewhere}"
@@ -92,9 +108,133 @@ async fn work_named_by_workspace_starts_on_the_asking_host_only() {
         }
     }
     assert!(!admitted(&store, "agentProfile.launch", json!({})).await);
+}
+
+/// The next run of a coordinator adopts its tasks that have no workspace, so
+/// such a task would reach a worker of the desktop.
+#[tokio::test]
+async fn a_task_without_a_workspace_is_refused() {
+    let (_root, store) = store().await;
+    for verb in [
+        "orchestration.taskCreate",
+        "orchestration.taskCreateContracted",
+    ] {
+        for payload in [
+            json!({"spec": "x"}),
+            json!({"spec": "x", "coordinator": "terminal-local"}),
+            json!({"spec": "x", "coordinator": "terminal-local", "workspace": "global"}),
+            json!({"spec": "x", "coordinator": "terminal-local", "workspace": null}),
+        ] {
+            assert!(!admitted(&store, verb, payload.clone()).await, "{payload}");
+        }
+    }
+    let unfiled = task(&store, "global").await;
+    for verb in ["orchestration.dispatch", "orchestration.gateCreate"] {
+        assert!(!admitted(&store, verb, json!({"task": unfiled})).await);
+    }
+}
+
+#[tokio::test]
+async fn terminals_of_the_desktop_are_never_named_as_coordinator_or_worker() {
+    let (_root, store) = store().await;
+    let own = task(&store, "on-lab").await;
+    let start = |extra: Value| {
+        let mut payload = json!({"workspace": "on-lab", "task": own});
+        payload
+            .as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        payload
+    };
+    for (verb, field) in [
+        ("orchestration.taskCreate", "coordinator"),
+        ("orchestration.taskCreate", "createdBy"),
+        ("orchestration.taskCreateContracted", "coordinator"),
+        ("orchestration.agentSpawn", "from"),
+        ("orchestration.agentSpawn", "terminal"),
+        ("orchestration.dispatch", "to"),
+        ("orchestration.dispatch", "from"),
+        ("orchestration.run", "from"),
+        ("orchestration.transferCoordinator", "to"),
+        ("orchestration.agentSpawnTimeout", "terminal"),
+    ] {
+        for own_terminal in ["terminal-lab", "tab-lab"] {
+            assert!(
+                admitted(&store, verb, start(json!({field: own_terminal}))).await,
+                "{verb} {field}"
+            );
+        }
+        for elsewhere in ["terminal-local", "tab-local", "terminal-other"] {
+            assert!(
+                !admitted(&store, verb, start(json!({field: elsewhere}))).await,
+                "{verb} {field} {elsewhere}"
+            );
+        }
+    }
+    // A run adopts what its coordinator left unfiled, so a bare name could
+    // take tasks of the desktop.
+    assert!(!admitted(&store, "orchestration.run", start(json!({"from": "coord"}))).await);
     assert!(
-        admitted(&store, "orchestration.taskCreate", json!({"spec": "x"})).await,
-        "a task filed under no workspace starts no worker"
+        admitted(
+            &store,
+            "orchestration.taskCreate",
+            start(json!({"coordinator": "coord"}))
+        )
+        .await
+    );
+}
+
+#[tokio::test]
+async fn work_of_the_desktop_is_not_stopped_gated_or_taken_over() {
+    let (_root, store) = store().await;
+    for (workspace_id, expected) in [("on-lab", true), ("on-local", false), ("on-other", false)] {
+        let task = task(&store, workspace_id).await;
+        let run = store
+            .create_scoped_orchestration_coordinator_run("spec", None, 1000, workspace_id, 1)
+            .await
+            .unwrap();
+        let dispatch = store
+            .create_scoped_orchestration_dispatch(
+                &task,
+                &format!("worker-{workspace_id}"),
+                None,
+                workspace_id,
+                "coord",
+                None,
+                "keep-open",
+            )
+            .await
+            .unwrap();
+        for (verb, payload) in [
+            (
+                "orchestration.taskCancel",
+                json!({"id": task, "force": true}),
+            ),
+            ("orchestration.gateCreate", json!({"task": task})),
+            (
+                "orchestration.dispatchInterrupt",
+                json!({"id": dispatch.id, "force": true}),
+            ),
+            (
+                "orchestration.runStop",
+                json!({"id": run.id, "force": true}),
+            ),
+            (
+                "orchestration.transferCoordinator",
+                json!({"task": task, "run": null}),
+            ),
+            ("orchestration.transferCoordinator", json!({"run": run.id})),
+        ] {
+            assert_eq!(
+                admitted(&store, verb, payload.clone()).await,
+                expected,
+                "{verb} {payload} in {workspace_id}"
+            );
+        }
+    }
+    assert!(
+        !admitted(&store, "orchestration.runStop", json!({"force": true})).await,
+        "without an id it stops the only active run"
     );
 }
 
