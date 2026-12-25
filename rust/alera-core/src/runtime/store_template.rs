@@ -15,8 +15,7 @@ use std::path::Path;
 use anyhow::{ensure, Result};
 use tokio::sync::OnceCell;
 
-use super::store::RUNTIME_DATABASE_FILE_NAME;
-use super::RuntimeStore;
+use super::{RuntimeStore, RUNTIME_DATABASE_FILE_NAME};
 use crate::cargo_test_process;
 
 static TEMPLATE: OnceCell<Vec<u8>> = OnceCell::const_new();
