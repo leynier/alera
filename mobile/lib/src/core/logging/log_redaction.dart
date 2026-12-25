@@ -16,12 +16,24 @@ final RegExp _keyedSecretPattern = RegExp(
   caseSensitive: false,
 );
 
-/// A scheme and its credential (`Bearer x`, `Basic y`) are one value: masking
-/// only the first word would leave the credential in the log.
-final RegExp _authorizationPattern = RegExp(
-  r'\b(authorization)\b\\?"?\s*[:=]\s*\\?"?[^\s",;}\)\\]+(?:[ \t]+[^\s",;}\)\\]+)?',
-  caseSensitive: false,
-);
+/// The whole value of an `Authorization` header, because every part of it may
+/// be the credential. A quoted value ends at its own closing quote. A bare one
+/// is the scheme, its credential, and the `name=value` parts that Digest and
+/// AWS signatures add after commas.
+final RegExp _authorizationPattern = () {
+  const inDouble = r'"(?:\\.|[^"\\\r\n])*';
+  const inSingle = r"'(?:\\.|[^'\\\r\n])*";
+  // A JSON string inside another: `\"` closes it, `\\\"` is a quote in it.
+  const inEscaped = r'\\"(?:\\{2,}"|\\[^"]|[^"\\\r\n])*';
+  const word = r"""[^\s"',(){}\[\]\\]+""";
+  const part = '[\\w-]+=(?:$inDouble"?|$inSingle\'?|$word)';
+  return RegExp(
+    r"""\b(authorization)\b\\?["']?\s*[:=]\s*"""
+    '(?:$inEscaped|$inDouble|$inSingle|'
+    '$word(?:[ \\t]+(?:$part|$word))?(?:[ \\t]*,[ \\t]*$part)*)',
+    caseSensitive: false,
+  );
+}();
 
 final RegExp _bearerPattern = RegExp(
   r'\bbearer\s+([A-Za-z0-9._\-+/=]+)',

@@ -122,6 +122,35 @@ void main() {
   });
 
   group('redaction', () {
+    test('masks every part of an authorization header', () {
+      for (final header in <String>[
+        'Authorization: Digest username="Mufasa", realm="r", response="s3cret"',
+        'Authorization: Digest username=Mufasa,response=s3cret, qop=auth',
+        r'{"authorization":"Digest username=\"Mufasa\", response=\"s3cret\"","host":"example.com"}',
+        r'{\"authorization\":\"Digest username=\\\"Mufasa\\\", response=\\\"s3cret\\\"\",\"host\":\"example.com\"}',
+        'Authorization: AWS4-HMAC-SHA256 Credential=Mufasa/s3/aws4_request, '
+            'SignedHeaders=host;x-amz-date, Signature=s3cret',
+        "{'Authorization': 'Basic s3cret', 'host': 'example.com'}",
+        "{'Authorization': 'Digest username=\"Mufasa\", response=\"s3cret\"', 'host': 'example.com'}",
+        "curl -H 'Authorization: Bearer s3cret' https://example.com",
+        '{Authorization: Bearer s3cret, host: example.com}',
+        'Authorization: Digest username="Mufasa", response="s3cret cut',
+      ]) {
+        final redacted = redactLogText(header);
+
+        expect(redacted, isNot(contains('s3cret')), reason: header);
+        expect(redacted, isNot(contains('Mufasa')), reason: header);
+        expect(redacted, contains(kRedactedPlaceholder), reason: header);
+        expect(
+          redacted.contains('example.com'),
+          header.contains('example.com'),
+          reason: header,
+        );
+      }
+      const plain = 'authorization failed for example.com, retry=3';
+      expect(redactLogText(plain), plain);
+    });
+
     test('masks the whole credential of an authorization header', () {
       for (final header in <String>[
         'Authorization: Bearer abc.def.ghi',

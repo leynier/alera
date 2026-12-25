@@ -31,6 +31,28 @@ fn keyed_secret_pattern() -> &'static Regex {
     })
 }
 
+/// The parts of an `Authorization` value the keyed rule does not reach: the
+/// comma-separated `name=value` list after a scheme (Digest, AWS signatures),
+/// and a header inside a JSON string that is itself inside a string.
+fn authorization_pattern() -> &'static Regex {
+    static PATTERN: OnceLock<Regex> = OnceLock::new();
+    PATTERN.get_or_init(|| {
+        let part = concat!(
+            r#"[\w-]+=(?:"(?:[^"\\\r\n]|\\.)*"?|'(?:[^'\\\r\n]|\\.)*'?"#,
+            r#"|[^\s"',(){}\[\]\\]+)"#,
+        );
+        Regex::new(&format!(
+            concat!(
+                r#"(?i)(?P<head>authorization["']?[ \t]*[:=][ \t]*[a-z0-9_-]+[ \t]+)"#,
+                r"{part}(?:[ \t]*,[ \t]*{part})*",
+                r#"|(?P<nested>authorization\\"[ \t]*:[ \t]*\\")(?:\\{{2,}}"|\\[^"]|[^"\\\r\n])*"#,
+            ),
+            part = part
+        ))
+        .expect("authorization pattern is valid")
+    })
+}
+
 fn bearer_pattern() -> &'static Regex {
     static PATTERN: OnceLock<Regex> = OnceLock::new();
     PATTERN.get_or_init(|| {
@@ -73,6 +95,10 @@ pub fn redact_secrets(text: &str) -> String {
         } else {
             caps[0].to_string()
         }
+    });
+    let output = authorization_pattern().replace_all(&output, |caps: &Captures<'_>| {
+        let kept = caps.name("head").or_else(|| caps.name("nested"));
+        format!("{}{REDACTED}", kept.map_or("", |kept| kept.as_str()))
     });
     let output = keyed_secret_pattern().replace_all(&output, |caps: &Captures<'_>| {
         let scheme = caps.name("scheme").map_or("", |scheme| scheme.as_str());
