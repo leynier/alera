@@ -3,6 +3,7 @@ import 'dart:ffi' as ffi;
 
 import 'package:alera/src/shared/infra/process/process_runner.dart';
 import 'package:ffi/ffi.dart';
+import 'package:path/path.dart' as p;
 
 typedef WindowsSurvivingHelperStart = Future<StartedProcess> Function(
   String executable,
@@ -18,6 +19,10 @@ typedef WindowsSurvivingHelperStart = Future<StartedProcess> Function(
 /// no console, and PowerShell does not run without one. `CREATE_NO_WINDOW`
 /// gives the helper a hidden console.
 ///
+/// The program always runs from its full path. Windows would look for a bare
+/// name in Alera's folder and in the current one first, which can be a
+/// repository with its own `powershell.exe`.
+///
 /// The output of the helper is not captured.
 Future<StartedProcess> startWindowsSurvivingHelper(
   String executable,
@@ -27,6 +32,11 @@ Future<StartedProcess> startWindowsSurvivingHelper(
   final kernel32 = ffi.DynamicLibrary.open('kernel32.dll');
   final createProcess = kernel32
       .lookupFunction<_CreateProcessNative, _CreateProcess>('CreateProcessW');
+  final getSystemDirectory = kernel32
+      .lookupFunction<
+        ffi.Uint32 Function(ffi.Pointer<Utf16>, ffi.Uint32),
+        int Function(ffi.Pointer<Utf16>, int)
+      >('GetSystemDirectoryW');
   final terminateProcess = kernel32
       .lookupFunction<
         ffi.Int32 Function(ffi.IntPtr, ffi.Uint32),
@@ -48,12 +58,21 @@ Future<StartedProcess> startWindowsSurvivingHelper(
       );
 
   final (handle, processId) = using((arena) {
+    final systemDirectory = arena<ffi.Uint16>(_maxPath).cast<Utf16>();
+    final length = getSystemDirectory(systemDirectory, _maxPath);
+    if (length == 0 || length >= _maxPath) {
+      throw StateError('Windows did not report its system folder.');
+    }
+    final program = windowsHelperProgram(
+      executable,
+      systemDirectory: systemDirectory.toDartString(length: length),
+    );
     final startup = arena<_StartupInfo>();
     startup.ref.cb = ffi.sizeOf<_StartupInfo>();
     final process = arena<_ProcessInformation>();
     final created = createProcess(
-      ffi.nullptr,
-      windowsCommandLine(executable, arguments).toNativeUtf16(allocator: arena),
+      program.toNativeUtf16(allocator: arena),
+      windowsCommandLine(program, arguments).toNativeUtf16(allocator: arena),
       ffi.nullptr,
       ffi.nullptr,
       0,
@@ -64,7 +83,7 @@ Future<StartedProcess> startWindowsSurvivingHelper(
       process,
     );
     if (created == 0) {
-      throw StateError('Windows could not start $executable.');
+      throw StateError('Windows could not start $program.');
     }
     closeHandle(process.ref.thread);
     return (process.ref.process, process.ref.processId);
@@ -94,6 +113,25 @@ Future<StartedProcess> startWindowsSurvivingHelper(
   );
 }
 
+/// The full path of the program a helper runs with.
+String windowsHelperProgram(
+  String executable, {
+  required String systemDirectory,
+}) {
+  if (executable == 'powershell.exe') {
+    return p.windows.join(
+      systemDirectory,
+      'WindowsPowerShell',
+      'v1.0',
+      'powershell.exe',
+    );
+  }
+  if (p.windows.isAbsolute(executable)) {
+    return executable;
+  }
+  throw ArgumentError.value(executable, 'executable', 'is not a full path');
+}
+
 /// Joins [arguments] so the C runtime rules of the child split them back into
 /// the same strings. No shell reads this line, so `&`, `^` and `%` are plain
 /// text.
@@ -114,6 +152,7 @@ String _quoteArgument(String argument) {
 
 const int _createNoWindow = 0x08000000;
 const int _waitTimeout = 0x102;
+const int _maxPath = 260;
 
 typedef _CreateProcessNative = ffi.Int32 Function(
   ffi.Pointer<Utf16> applicationName,

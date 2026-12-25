@@ -21,6 +21,24 @@ void main() {
     );
   });
 
+  test('runs PowerShell from the system folder and no bare name', () {
+    const system = r'C:\Windows\System32';
+    expect(
+      windowsHelperProgram('powershell.exe', systemDirectory: system),
+      r'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe',
+    );
+    expect(
+      windowsHelperProgram(r'D:\Tools\helper.exe', systemDirectory: system),
+      r'D:\Tools\helper.exe',
+    );
+    for (final name in <String>['cmd.exe', r'tools\helper.exe']) {
+      expect(
+        () => windowsHelperProgram(name, systemDirectory: system),
+        throwsArgumentError,
+      );
+    }
+  });
+
   group('a PowerShell helper', () {
     late Directory root;
 
@@ -59,6 +77,24 @@ void main() {
         expect(helper.kill(), isFalse);
       });
     }
+
+    test('ignores a powershell.exe in the current folder', () async {
+      // Any program that is not PowerShell shows which file ran.
+      final system = p.join(Platform.environment['SystemRoot']!, 'System32');
+      File(p.join(system, 'where.exe'))
+          .copySync(p.join(root.path, 'powershell.exe'));
+      final previous = Directory.current;
+      Directory.current = root;
+      addTearDown(() => Directory.current = previous);
+
+      final helper = await startWindowsSurvivingHelper(
+        'powershell.exe',
+        <String>['-NoProfile', '-Command', 'exit 7'],
+        workingDirectory: root.path,
+      );
+
+      expect(await helper.exitCode, 7);
+    });
 
     test('ends when it is killed', () async {
       final helper = await startWindowsSurvivingHelper(
