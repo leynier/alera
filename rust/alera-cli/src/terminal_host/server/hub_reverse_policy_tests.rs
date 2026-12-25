@@ -2,7 +2,6 @@ use super::*;
 
 const ALLOWED: &[&str] = &[
     "project.list",
-    "project.upsert",
     "project.rename",
     "project.hosts.list",
     "project.hosts.add",
@@ -31,9 +30,7 @@ const ALLOWED: &[&str] = &[
     "workspaceRelation.link",
     "workspaceCascade.preview",
     "workspaceActivity.list",
-    "projectConfig.upsert",
     "agentProfile.list",
-    "agentProfile.upsert",
     "agentProfile.launch",
     "orchestration.taskCreate",
     "orchestration.dispatch",
@@ -47,6 +44,18 @@ const ALLOWED: &[&str] = &[
 ];
 
 const DENIED: &[&str] = &[
+    "agentProfile.upsert",
+    "agentProfile.remove",
+    "agentProfile.reorder",
+    "agentProfile.somethingNew",
+    "projectConfig.upsert",
+    "projectConfig.remove",
+    "project.upsert",
+    "workspace.upsert",
+    "workspace.promptStart.start",
+    "workspace.promptStart.retryLaunch",
+    "workspace.promptStart.cancel",
+    "workspace.wake",
     "hello",
     "workspace.focus",
     "configure",
@@ -197,6 +206,14 @@ fn the_origin_becomes_the_default_host_for_checkout_placing_verbs_only() {
         untouched.get("hostId").is_none(),
         "a lookup does not grow a host"
     );
+
+    let launch = apply_origin(
+        "agentProfile.launch",
+        json!({"workspaceId": "w1", "automationRunId": "run", "automationOwned": true,
+            "automationAttemptId": "attempt"}),
+        "lab",
+    );
+    assert_eq!(launch, json!({"workspaceId": "w1", "originHostId": "lab"}));
 
     let not_an_object = apply_origin("project.list", Value::Null, "lab");
     assert_eq!(not_an_object, json!({"originHostId": "lab"}));

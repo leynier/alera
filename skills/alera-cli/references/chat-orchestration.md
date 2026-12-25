@@ -1,6 +1,6 @@
 # Chat Orchestration
 
-Use `alera chat` for messages and delegated tasks between live agent chats, including targets in other projects and on connected hosts. The runtime stores task lineage and results durably. Each child receives the supplied brief only; the parent's conversation is not copied. Delegation and messages keep the user's selected workspace and tab unchanged.
+Use `alera chat` for messages and delegated tasks between live agent chats, including targets in other projects and on connected hosts. The runtime stores task lineage and results durably. Each child receives the supplied brief only; the parent's conversation is not copied. Delegation and messages keep the user's selected workspace and tab unchanged. A chat on a remote host delegates to, configures, and answers agents only in that host's own workspaces; elsewhere it can read and message chats.
 
 ## CLI
 

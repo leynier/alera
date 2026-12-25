@@ -27,8 +27,8 @@ use serde_json::{json, Value};
 use uuid::Uuid;
 
 use super::hub_reverse_policy::{
-    apply_origin, forwards_to_hub, hub_answers, listing_answer, listing_request, refusal,
-    reply_deadline, stays_with_owner, ForwardingContext,
+    apply_origin, forwards_to_hub, hub_answers, listing_answer, listing_request,
+    only_the_desktop_changes, refusal, reply_deadline, stays_with_owner, ForwardingContext,
 };
 use super::hub_self_client::HubSelfClientPool;
 use super::requests::require_string_key;
@@ -149,6 +149,9 @@ impl ServerActor {
             local_client: client.kind == ClientKind::Local,
             hub_link: self.hub_reverse.hub_client == Some(client_id),
         };
+        if only_the_desktop_changes(context, request_type) && self.is_satellite_runtime().await {
+            return Err(refusal(request_type));
+        }
         let guard_is_local = payload
             .get("guardId")
             .and_then(Value::as_str)
@@ -294,6 +297,7 @@ impl ServerActor {
         let host_id = host_id.to_string();
         let runtime_dir = self.runtime_dir.clone();
         let pool = self.hub_reverse.self_clients.clone();
+        let store = self.runtime_store.clone();
         let links = self.host_links.clone();
         let chat_service = self.chat_orchestration.clone();
         let chat_router = self.remote_chat_router();
@@ -311,8 +315,15 @@ impl ServerActor {
                     )
                     .await
                 } else {
-                    answer_reverse_request(&pool, &runtime_dir, &host_id, &request_type, payload)
-                        .await
+                    answer_reverse_request(
+                        &pool,
+                        &store,
+                        &runtime_dir,
+                        &host_id,
+                        &request_type,
+                        payload,
+                    )
+                    .await
                 };
             respond(&links, &host_id, &reverse_id, result).await;
         });
@@ -329,6 +340,7 @@ pub(super) enum ReverseOutcome {
 /// first, and the CLI listings keep the `{items, originHostId}` shape.
 async fn answer_reverse_request(
     pool: &HubSelfClientPool,
+    store: &alera_core::runtime::RuntimeStore,
     runtime_dir: &std::path::Path,
     origin_host_id: &str,
     request_type: &str,
@@ -345,6 +357,8 @@ async fn answer_reverse_request(
         return Err(refusal(request_type));
     }
     let payload = apply_origin(request_type, payload, origin_host_id);
+    super::hub_reverse_scope::require_own_host(store, origin_host_id, request_type, &payload)
+        .await?;
     let deadline = reply_deadline(request_type, &payload);
     let (hub_type, hub_payload) = listing_request(request_type, &payload);
     let answer = pool

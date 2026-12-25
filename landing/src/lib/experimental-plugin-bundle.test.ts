@@ -22,7 +22,7 @@ test('experimental example shares one skill set and carries native manifests bes
   const extracted = unzipSync(bundle.bytes);
   for (const [path, bytes] of Object.entries(bundle.files)) expect(extracted[`${EXPERIMENTAL_PLUGIN_NAME}/${path}`]).toEqual(new Uint8Array(bytes));
   expect(buildExperimentalPluginBundle(root).bytes).toEqual(bundle.bytes);
-  expect(bundle.sha256).toBe('d063040f1f8d9ad3d37883b4add6ab25c95731b7fa196b660e8e8c21e8673f81');
+  expect(bundle.sha256).toBe('06049b9180e9fbf27cbb5d1f1b122afd52e5620863cfb0b0ff4551c7b7c43787');
   expect(strFromU8(bundle.files['README.md']!)).toContain('Experimental only');
   expect(strFromU8(bundle.files['README.md']!)).toContain('OAuth');
 });
@@ -31,11 +31,11 @@ test('combined experiment leaves all five production archives and publishing inp
   const production = [buildPluginBundle, buildClaudePluginBundle, ...clientPluginDistributions.map(({ build }) => build)];
   const before = production.map((build) => build(root).sha256);
   expect(before).toEqual([
-    '6001918e6a3820fa3e347bf26e6f939c3bb117842ae6931acd4c180a3a91a5f1',
-    '04f4c8cb25f23e634bda0ae38161e3ab390d2c937318b3df327165bf6b565036',
-    '725fb4a4c2eca10397ff6e2f46e2688c0b3db57a7ae70b3edd91e62e5dfb3891',
-    '2a4e9cf2b7829f38c34eca4965eca851f16924b2a4d7d6671b1b03ebe0e3896f',
-    '4ca2e79506049211c1c3d8c50f6db48cfc6906030ff042a1e0583926ac13bd8b',
+    '9a575a9dac6cd58646d8f7d8acfd018a1ff7bfe691faa5074d98d4c661473c2b',
+    'b5a5bca06489074c3f7db8f14056a5a28a3d8f424c7b1a6a16fb255c3c61aa49',
+    'e018249a89b10a2773c29ebed6c070dd2f97d706178961e7f82fb0e038521c12',
+    'c9ee435114afbd1adcc2b7500dac85a0d27068ab17d739577746f9fe55678960',
+    '47f16e04969fac57e1544137c8dd964d8c03ab324a4cac11c758bae8b5d3d8ca',
   ]);
   const experimental = buildExperimentalPluginBundle(root);
   expect(production.map((build) => build(root).sha256)).toEqual(before);

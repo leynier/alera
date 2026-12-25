@@ -10,145 +10,168 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
-/// Verb classes a remote host may never drive on the desktop. Listed even
-/// where the default already denies them, so a later allowed prefix cannot
-/// swallow them by accident. Terminal and session verbs would let a
-/// compromised server type into the user's terminals; the rest configure the
-/// desktop itself, name local folders, or hold credentials.
-const DENIED_PREFIXES: &[&str] = &[
-    "agentChat.",
-    "terminal.",
-    "hub.",
-    "hostLink.",
-    "sshTarget.",
-    "account.",
-    "mcp.",
-    "configuration.",
-    "runtimeSettings.",
-    "runtimeMetadata.",
-    "mobile.",
-    "aiDictation.",
-    "aiText.",
-    "aiAssist.",
-    "automation.",
-    "shellEnvironment.",
-    "hostDirectory.",
-    "host.",
-    "project.clone.",
-    "workspace.files.",
-    "git.",
-    "agentQuota.",
-    "agentSkill.",
-    "cliRegistration.",
-    "codex.",
-    "checkout.",
-    "tab.",
-    "layout.",
-    "workbenchViewPrefs.",
-    "pairing.",
-    "resources.",
-];
-
-/// Exact verbs denied under otherwise allowed prefixes, plus the bare session
-/// verbs. `project.register` names a folder on the hub's disk. `status.get`
-/// describes the runtime that answers it, and `runtime-attach` asks it before
-/// registering as the hub link, so forwarding it would hand the hub's status
-/// to the attach event. The `workspace.*` entries are what the owner commands
-/// (`remote_owner_*`, the Setup tab) send to the satellite about its own
-/// checkout and sessions, and MUST keep running where the checkout is.
-/// `workspace.focus` raises the desktop window and switches its selection, which
-/// a remote host must not be able to do.
-const DENIED_VERBS: &[&str] = &[
-    "hello",
-    "configure",
-    "createOrAttach",
-    "write",
-    "terminate",
-    "resize",
-    "detach",
-    "restored",
-    "status.get",
-    "project.register",
-    "workspace.runSetup",
-    "workspace.prepareRelocationSetup",
-    "workspace.recoverRelocationSetup",
-    "workspace.cancelRelocationSetup",
-    "workspace.retirementReceipt",
-    "workspace.sshRelocationRecovery",
-    "workspace.relocationRecovery",
-    "workspace.focus",
-    // A From Prompt run and a wake start agents and terminals on the
-    // machine that answers; a satellite starts its own.
-    "workspace.promptStart.start",
-    "workspace.promptStart.retryLaunch",
-    "workspace.promptStart.cancel",
-    "workspace.wake",
-    // Run and recipe mutations act for a person on the desktop; a remote host
-    // reads runs but never decides, cancels, cleans up or edits recipes.
-    "runs.create",
-    "runs.resolveGate",
-    "runs.control",
-    "runs.retryTask",
-    "runs.retryIntegration",
-    "runs.retryCancellation",
-    "runs.previewCleanup",
-    "runs.applyCleanup",
-    "runs.retryCleanup",
-    "runs.abandonCleanup",
-    "recipes.validate",
-    "recipes.savePersonal",
-    "recipes.previewExport",
-    "recipes.applyExport",
-];
-
-/// Hub-owned records and the actions on them. `workspace.bufferGuard.*` is
-/// included on purpose: the guard is about editor buffers open in the desktop
-/// app, not PTY sessions, and `workspace remove` cannot complete without one.
-const ALLOWED_PREFIXES: &[&str] = &[
-    "project.",
-    "workspace.",
-    "workspaceTag.",
-    "workspaceSection.",
-    "workspaceRelation.",
-    "workspaceCascade.",
-    "workspaceActivity.",
-    "projectConfig.",
-    "agentProfile.",
-    "orchestration.",
-    "issue.",
-    "linkedIssue.",
-    "linkedReview.",
-    "pullRequestWatch.",
-];
-
-const ALLOWED_VERBS: &[&str] = &[
+/// Hub records a remote host may read, and the ones it may change. Every verb
+/// is named: an allowed prefix would admit whatever the hub grows under it.
+/// Nothing here may decide what a program on the desktop runs, so what an agent
+/// or a setup starts (profiles, project configuration, the folder a record
+/// points at) stays out, and the verbs that start work are limited to the asking
+/// host by [`super::hub_reverse_scope`]. `workspace.bufferGuard.*` is included
+/// on purpose: the guard is about editor buffers open in the desktop app, not
+/// PTY sessions, and `workspace remove` cannot complete without one.
+const ANSWERED_VERBS: &[&str] = &[
     "agentPresence.list",
-    "runs.board",
-    "runs.snapshot",
-    "runs.task",
-    "runs.timeline",
-    "runs.source",
-    "runs.plan",
-    "runs.gates",
-    "runs.gate",
-    "runs.resources",
-    "runs.cleanups",
-    "runs.cleanup",
-    "runs.integrations",
-    "runs.integration",
-    "recipes.catalog",
-    "recipes.recipe",
-    "inbox.summary",
-    "inbox.threads",
-    "inbox.thread",
-    "inbox.targets",
+    "agentProfile.launch",
+    "agentProfile.launchIdempotent",
+    "agentProfile.list",
+    "agentProfile.removalImpact",
     "inbox.ask",
     "inbox.cancel",
+    "inbox.conversation",
+    "inbox.conversations",
     "inbox.markRead",
     "inbox.purge",
+    "inbox.summary",
+    "inbox.targets",
+    "inbox.thread",
+    "inbox.threads",
     "inbox.wait",
-    "inbox.conversations",
-    "inbox.conversation",
+    "issue.fetch",
+    "linkedIssue.find",
+    "linkedIssue.link",
+    "linkedIssue.list",
+    "linkedIssue.refresh",
+    "linkedIssue.remove",
+    "linkedReview.find",
+    "linkedReview.remove",
+    "linkedReview.upsert",
+    "orchestration.agentSpawn",
+    "orchestration.agentSpawnTimeout",
+    "orchestration.agentStatus",
+    "orchestration.ask",
+    "orchestration.check",
+    "orchestration.complete",
+    "orchestration.context",
+    "orchestration.dispatch",
+    "orchestration.dispatchInterrupt",
+    "orchestration.dispatchShow",
+    "orchestration.escalate",
+    "orchestration.gateCreate",
+    "orchestration.gateList",
+    "orchestration.messages",
+    "orchestration.planContext",
+    "orchestration.planPropose",
+    "orchestration.reply",
+    "orchestration.reset",
+    "orchestration.run",
+    "orchestration.runList",
+    "orchestration.runShow",
+    "orchestration.runStop",
+    "orchestration.send",
+    "orchestration.status",
+    "orchestration.taskCancel",
+    "orchestration.taskCreate",
+    "orchestration.taskCreateContracted",
+    "orchestration.taskList",
+    "orchestration.taskRecover",
+    "orchestration.taskShow",
+    "orchestration.taskWait",
+    "orchestration.terminalPrune",
+    "orchestration.terminalShow",
+    "orchestration.terminalWait",
+    "orchestration.terminals",
+    "orchestration.transferCoordinator",
+    "project.branches.list",
+    "project.checkout.register",
+    "project.hosts.add",
+    "project.hosts.list",
+    "project.hosts.remove",
+    "project.list",
+    "project.registerRemote",
+    "project.removalDependencies",
+    "project.remove",
+    "project.remove.preview",
+    "project.rename",
+    "projectConfig.effective",
+    "projectConfig.find",
+    "projectConfig.list",
+    "pullRequestWatch.find",
+    "pullRequestWatch.list",
+    "pullRequestWatch.start",
+    "pullRequestWatch.stop",
+    "recipes.catalog",
+    "recipes.recipe",
+    "runs.board",
+    "runs.cleanup",
+    "runs.cleanups",
+    "runs.gate",
+    "runs.gates",
+    "runs.integration",
+    "runs.integrations",
+    "runs.plan",
+    "runs.resources",
+    "runs.snapshot",
+    "runs.source",
+    "runs.task",
+    "runs.timeline",
+    "workspace.archive",
+    "workspace.bufferGuard.ack",
+    "workspace.bufferGuard.acquire",
+    "workspace.bufferGuard.release",
+    "workspace.bufferGuard.status",
+    "workspace.checkout",
+    "workspace.createManaged",
+    "workspace.createShared",
+    "workspace.find",
+    "workspace.handOff",
+    "workspace.handOn",
+    "workspace.list",
+    "workspace.listAll",
+    "workspace.promptStart.get",
+    "workspace.promptStart.list",
+    "workspace.removalDependencies",
+    "workspace.remove",
+    "workspace.removeForProject",
+    "workspace.removeManaged",
+    "workspace.removeShared",
+    "workspace.rename",
+    "workspace.repositoryWebUrl",
+    "workspace.setPinned",
+    "workspace.show",
+    "workspace.sleep",
+    "workspace.sleptTabs",
+    "workspace.storageImpact",
+    "workspace.unarchive",
+    "workspaceActivity.list",
+    "workspaceActivity.remove",
+    "workspaceActivity.upsertAll",
+    "workspaceCascade.preview",
+    "workspaceRelation.link",
+    "workspaceRelation.list",
+    "workspaceRelation.unlink",
+    "workspaceSection.create",
+    "workspaceSection.list",
+    "workspaceSection.remove",
+    "workspaceSection.setForWorkspace",
+    "workspaceTag.assign",
+    "workspaceTag.create",
+    "workspaceTag.list",
+    "workspaceTag.remove",
+    "workspaceTag.setForWorkspace",
+    "workspaceTag.unassign",
+    "workspaceTag.upsert",
+];
+
+/// Hub records a satellite must not change on its own copies either: they
+/// belong to the person at the desktop, and an edit that only reached the copy
+/// would look saved.
+const DESKTOP_ONLY_VERBS: &[&str] = &[
+    "agentProfile.remove",
+    "agentProfile.reorder",
+    "agentProfile.upsert",
+    "project.upsert",
+    "projectConfig.remove",
+    "projectConfig.upsert",
+    "workspace.upsert",
 ];
 
 /// Verbs whose `hostId` names where the checkout lives. A user typing in a
@@ -180,18 +203,8 @@ const WAIT_REPLY_GRACE: Duration = Duration::from_secs(30);
 
 /// Whether the hub answers `request_type` for a satellite.
 pub(super) fn hub_answers(request_type: &str) -> bool {
-    if DENIED_VERBS.contains(&request_type)
-        || DENIED_PREFIXES
-            .iter()
-            .any(|prefix| request_type.starts_with(prefix))
-    {
-        return false;
-    }
     super::chat_orchestration_remote::is_chat_orchestration_verb(request_type)
-        || ALLOWED_VERBS.contains(&request_type)
-        || ALLOWED_PREFIXES
-            .iter()
-            .any(|prefix| request_type.starts_with(prefix))
+        || ANSWERED_VERBS.contains(&request_type)
 }
 
 pub(super) fn refusal(request_type: &str) -> crate::terminal_host::host_error::HostError {
@@ -223,6 +236,15 @@ pub(super) fn forwards_to_hub(context: ForwardingContext, request_type: &str) ->
         && hub_answers(request_type)
 }
 
+/// Whether a satellite refuses `request_type` instead of answering from its own
+/// copies.
+pub(super) fn only_the_desktop_changes(context: ForwardingContext, request_type: &str) -> bool {
+    context.authenticated
+        && context.local_client
+        && !context.hub_link
+        && DESKTOP_ONLY_VERBS.contains(&request_type)
+}
+
 /// Owner-side work the hub itself started on this host over ssh. Retiring a
 /// mirrored copy (`alera project retire-owner-workspace`) names the exact
 /// instance it was told to retire in `expectedInstanceId`, and a buffer guard
@@ -250,8 +272,16 @@ pub(super) fn apply_origin(request_type: &str, payload: Value, origin_host_id: &
     };
     payload.insert("originHostId".into(), json!(origin_host_id));
     // The hub answers as a local client, so fields only a local caller may
-    // set (who asked, and resolving other clients' editors) never pass.
-    for local_only in ["externalOrigin", "origin", "resolution"] {
+    // set (who asked, resolving other clients' editors, and which of the
+    // desktop's automation runs a launch belongs to) never pass.
+    for local_only in [
+        "externalOrigin",
+        "origin",
+        "resolution",
+        "automationRunId",
+        "automationAttemptId",
+        "automationOwned",
+    ] {
         payload.remove(local_only);
     }
     let host_id = payload.get("hostId");

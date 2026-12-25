@@ -118,6 +118,8 @@ alera workspace list --project-id <project-id> --host-id <host-id>
 A terminal on a host runs that host's `alera`. Once the host serves a hub workspace, its CLI works against the hub's state through the link:
 
 - `project list`, `workspace list`, and `tag list` answer from the hub. `--host-id origin` means the host the terminal runs on.
-- Workspace, project host, tag, section, agent profile, orchestration, issue, and pull request watch commands are sent to the hub and change its state. Omitting `--host-id` on `workspace add`, `workspace start`, `project hosts add`, and `project add-remote` means this host.
+- Workspace, project host, tag, section, orchestration, issue, and pull request watch commands are sent to the hub and change its state. Omitting `--host-id` on `workspace add`, `workspace start`, `project hosts add`, and `project add-remote` means this host.
+- Commands that start work (launching a profile, creating a workspace, adding a project host, watching a pull request, creating or delegating a task) and commands that cancel, interrupt, stop, gate or prune it act only on this host. A task needs a workspace of this host, and `orchestration run` a terminal of it as coordinator. Naming the desktop or another host is refused; run them there.
+- Creating, editing, or deleting agent profiles and project configuration is refused; do it on the hub's machine. `profile list` still answers from the hub.
 - Terminal commands, `ssh-target`, account, runtime settings, mobile, and automation commands are not forwarded; run them on the hub's machine.
 - With no hub linked the command fails and says to connect the host from the desktop, instead of answering from the host's partial copies.
