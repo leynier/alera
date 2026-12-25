@@ -138,6 +138,7 @@ pub(crate) mod chat_orchestration;
 mod chat_orchestration_events;
 mod chat_orchestration_remote;
 mod chat_orchestration_remote_owner;
+mod chat_orchestration_remote_scope;
 mod chat_orchestration_requests;
 mod chat_pull_request_checks;
 mod chat_pull_request_notices;

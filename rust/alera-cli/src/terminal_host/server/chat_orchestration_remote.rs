@@ -437,13 +437,16 @@ pub(super) async fn answer_remote_orchestration(
         })
     };
     let payload = super::hub_reverse_policy::apply_origin(verb, payload.clone(), host_id);
-    service
-        .handle(
-            verb.strip_prefix("chatOrchestration.").unwrap(),
-            &payload,
-            &caller,
-        )
-        .await
+    let verb = verb.strip_prefix("chatOrchestration.").unwrap();
+    super::chat_orchestration_remote_scope::require_own_host(
+        &router,
+        host_id,
+        verb,
+        &payload,
+        caller.bound.is_some(),
+    )
+    .await?;
+    service.handle(verb, &payload, &caller).await
 }
 
 pub(super) fn decode<T: DeserializeOwned>(payload: &Value, field: &str) -> HostResult<T> {
