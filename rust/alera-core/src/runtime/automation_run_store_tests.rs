@@ -351,3 +351,55 @@ async fn retention_keeps_newest_hundred_final_runs_and_all_nonfinal_runs() {
         1
     );
 }
+
+#[tokio::test]
+async fn a_deadline_that_nothing_acted_on_does_not_wake_the_scheduler_again() {
+    let directory = TempDir::new().unwrap();
+    let store = RuntimeStore::open(directory.path()).await.unwrap();
+    seed_profile(&store).await;
+    let definition = definition();
+    store
+        .upsert_automation(definition.clone(), definition.created_by.clone())
+        .await
+        .unwrap();
+    let mut run = store
+        .admit_automation_run(
+            &definition,
+            &AutomationOccurrence {
+                automation_id: definition.id.clone(),
+                key: "oneTime|run".into(),
+                scheduled_at: Utc::now(),
+                local_time: "2026-08-03T00:00".into(),
+            },
+            AutomationRunTrigger::Scheduled,
+            true,
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    let long_ago = Utc::now() - chrono::Duration::hours(3);
+
+    // An agent chat turn open for longer than the inactivity limit.
+    run.status = AutomationRunStatus::Dispatched;
+    run.client_message_id = Some("message".into());
+    run.started_at = Some(long_ago);
+    run.last_activity_at = Some(long_ago);
+    run.last_heartbeat_at = None;
+    store.save_automation_run(&run).await.unwrap();
+    let wakeup = store.next_automation_run_wakeup().await.unwrap().unwrap();
+    assert!(wakeup > Utc::now(), "{wakeup}");
+
+    // A retry that is due while its automation is in the trash.
+    run.status = AutomationRunStatus::Pending;
+    run.retry_after = Some(long_ago);
+    store.save_automation_run(&run).await.unwrap();
+    let wakeup = store.next_automation_run_wakeup().await.unwrap().unwrap();
+    assert!(wakeup > Utc::now(), "{wakeup}");
+
+    // A deadline still ahead wakes on time.
+    let soon = Utc::now() + chrono::Duration::seconds(2);
+    run.retry_after = Some(soon);
+    store.save_automation_run(&run).await.unwrap();
+    let wakeup = store.next_automation_run_wakeup().await.unwrap().unwrap();
+    assert_eq!(wakeup.timestamp_millis(), soon.timestamp_millis());
+}
