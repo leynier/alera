@@ -8,6 +8,7 @@ on:
       - 'rust/**'
       - 'makefile'
       - 'tool/ci/run_rust_workspace_tests.sh'
+      - 'tool/ci/rust_test_runner.sh'
       - 'tool/ci/test_rust_build_cache.sh'
       - 'pubspec.lock'
       - 'third_party/**'

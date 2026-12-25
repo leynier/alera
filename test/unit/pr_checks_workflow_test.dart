@@ -75,8 +75,14 @@ void main() {
       ),
     );
     expect(rustChecks, contains('tool/ci/run_rust_workspace_tests.sh'));
-    expect(rustTests, contains('--test-threads=1'));
-    expect(rustTests, contains('orchestration_review_regressions'));
+    final rustRunner = File('tool/ci/rust_test_runner.sh').readAsStringSync();
+    expect(rustTests, contains('tool/ci/rust_test_runner.sh'));
+    expect(
+      rustRunner,
+      contains(
+        r'orchestration_review_regressions-*) exec "$@" --test-threads=1',
+      ),
+    );
     expect(rustTests, contains('--lib --bins'));
     expect(rustChecks, contains('ALERA_BUILD_COMMIT=unknown'));
     expect(rustChecks, contains('tool/ci/test_rust_build_cache.sh'));
@@ -85,7 +91,11 @@ void main() {
         .map((line) => line.trim())
         .where((line) => line.startsWith('cargo test'))
         .toList(growable: false);
-    expect(cargoTests, isNotEmpty);
+    expect(
+      cargoTests,
+      hasLength(1),
+      reason: 'a second target selection recompiles the shared crates',
+    );
     for (final command in cargoTests) {
       expect(command, contains('--workspace'));
       expect(command, contains('--locked'));
@@ -93,12 +103,8 @@ void main() {
       expect(command, isNot(contains('--doc')));
       expect(command, isNot(contains('-p alera-cli')));
     }
-    expect(
-      rustTests,
-      contains('workspace_test --test orchestration_review_regressions'),
-    );
-    expect(hostCompat, contains('--workspace'));
-    expect(hostCompat, isNot(contains('-p alera-cli')));
+    expect(hostCompat, contains('run_rust_workspace_tests.sh" --ignored'));
+    expect(hostCompat, isNot(contains(r'cargo test \')));
   });
 
   test('warms Rust source changes by compiling the PR test graph', () {

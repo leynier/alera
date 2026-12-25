@@ -1,59 +1,43 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-compile_only=false
+usage() {
+  echo "Usage: $0 [--no-run | --ignored <test name>]" >&2
+  exit 64
+}
+
+cargo_args=()
+test_args=()
 case "$#:${1:-}" in
   0:) ;;
-  1:--no-run)
-    compile_only=true
-    ;;
-  *)
-    echo "Usage: $0 [--no-run]" >&2
-    exit 64
-    ;;
+  1:--no-run) cargo_args=(--no-run) ;;
+  # Runs one ignored test by its exact name, on the binaries already built.
+  2:--ignored) test_args=("$2" -- --exact --ignored) ;;
+  *) usage ;;
 esac
 
 # Check binaries are never distributed; release builds keep their real SHA.
 export ALERA_BUILD_COMMIT=unknown
 unset ALERA_BUILD_VERSION
 
-# Compiles the workspace once under the full feature set, then runs
-# orchestration_review_regressions alone. That binary drives real PTYs and
-# flakes when cargo runs it in parallel with other integration binaries (see
-# AGENTS.md). Serializing only that binary keeps the rest of the suite
-# parallel.
-#
-# Every cargo test invocation MUST keep `--workspace`. Dropping alera-cli
-# from the package set (`--exclude` or a later `-p alera-cli`) changes
-# feature unification and relinks shared crates. On PR Checks run
-# 34191563476 that added ~3m 15s plus ~2m 36s after a 3m 30s `--no-run`.
+# Every cargo test invocation MUST select the same packages and targets.
+# Cargo unifies features over what is selected, so a second call with a
+# narrower set (`--exclude`, `-p alera-cli`, or `--test` alone) recompiles the
+# shared crates: running orchestration_review_regressions through its own call
+# cost 3.5 to 4 minutes of each PR Checks run. Cargo already runs the test
+# binaries one after another, so the runner only has to serialize the cases
+# inside that one.
 root="$(git rev-parse --show-toplevel)"
 cd "$root/rust"
 
-other_integration_tests=()
+integration_tests=()
 for file in alera-cli/tests/*.rs; do
-  name="$(basename "$file" .rs)"
-  if [[ "$name" == "orchestration_review_regressions" ]]; then
-    continue
-  fi
-  other_integration_tests+=(--test "$name")
+  integration_tests+=(--test "$(basename "$file" .rs)")
 done
 
 # `--doc` cannot mix with other target selectors. This workspace has no
 # rustdoc tests, so omitting `--doc` drops nothing.
-workspace_test() {
-  if [[ "$compile_only" == true ]]; then
-    cargo test --workspace --locked --no-run "$@"
-  else
-    cargo test --workspace --locked "$@"
-  fi
-}
-
-workspace_test --lib --bins \
-  "${other_integration_tests[@]}"
-
-if [[ "$compile_only" == true ]]; then
-  workspace_test --test orchestration_review_regressions
-else
-  workspace_test --test orchestration_review_regressions -- --test-threads=1
-fi
+cargo test --workspace --locked \
+  --config "target.'cfg(all())'.runner=['bash', '$root/tool/ci/rust_test_runner.sh']" \
+  --lib --bins "${integration_tests[@]}" \
+  ${cargo_args[@]+"${cargo_args[@]}"} ${test_args[@]+"${test_args[@]}"}

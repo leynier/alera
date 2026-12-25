@@ -64,10 +64,9 @@ runs:
       working-directory: rust
       run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
-    # Isolates orchestration_review_regressions after the rest of the suite:
-    # that binary drives real PTYs and flakes under cargo's default parallel
-    # test-target scheduling. Both cargo test invocations keep --workspace so
-    # feature unification does not relink shared crates.
+    # One cargo test call, so the workspace compiles once. Its runner gives
+    # orchestration_review_regressions one test thread, because that binary
+    # drives real PTYs and flakes when its cases run in parallel.
     - name: Test
       if: inputs.check == 'test' || inputs.check == 'all'
       shell: bash

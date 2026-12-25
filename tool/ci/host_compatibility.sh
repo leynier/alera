@@ -117,16 +117,9 @@ if [[ "$manifest_version" != "$previous_version" ]]; then
   exit 1
 fi
 
-(
-  cd "$root/rust"
-  # `--workspace` keeps the same feature unification as
-  # run_rust_workspace_tests.sh so this ignored test does not relink.
-  ALERA_PREVIOUS_HOST_BINARY="$previous_binary" \
-  ALERA_PREVIOUS_HOST_VERSION="$previous_version" \
-    cargo test \
-      --workspace \
-      --locked \
-      --test host_version_compatibility \
-      v049_host_and_current_client_refuse_each_other_by_protocol \
-      -- --exact --ignored
-)
+# The workspace script owns the target selection, so this ignored test reuses
+# the binaries it already built instead of compiling a second feature set.
+ALERA_PREVIOUS_HOST_BINARY="$previous_binary" \
+ALERA_PREVIOUS_HOST_VERSION="$previous_version" \
+  bash "$root/tool/ci/run_rust_workspace_tests.sh" --ignored \
+  v049_host_and_current_client_refuse_each_other_by_protocol

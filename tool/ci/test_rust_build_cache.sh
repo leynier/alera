@@ -127,24 +127,34 @@ run_test_script() {
 }
 run_test_script "$stage/test-calls"
 run_test_script "$stage/build-calls" --no-run
-test_calls=()
-build_calls=()
-while IFS= read -r call; do test_calls+=("$call"); done < "$stage/test-calls"
-while IFS= read -r call; do build_calls+=("$call"); done < "$stage/build-calls"
-[[ "${#test_calls[@]}" == 2 && "${#build_calls[@]}" == 2 ]] || \
-  fail 'Expected two workspace invocations per mode'
-for index in 0 1; do
-  assert_contains "${test_calls[$index]}" $'unknown\tunset\ttest --workspace --locked '
-  assert_contains "${build_calls[$index]}" ' --no-run '
-  assert_not_contains "${test_calls[$index]}" ' --no-run '
-  assert_not_contains "${build_calls[$index]}" ' --test-threads='
-  normalized_test="${test_calls[$index]// -- --test-threads=1/}"
-  normalized_build="${build_calls[$index]// --no-run/}"
-  [[ "$normalized_test" == "$normalized_build" ]] || fail 'Warming changed Cargo selectors'
+run_test_script "$stage/ignored-calls" --ignored some_test
+for mode in test build ignored; do
+  [[ "$(wc -l < "$stage/$mode-calls")" -eq 1 ]] || \
+    fail "Expected one workspace invocation in $mode mode"
 done
-assert_contains "${test_calls[0]}" ' --lib --bins '
-assert_not_contains "${test_calls[0]}" ' --test orchestration_review_regressions'
-assert_contains "${test_calls[1]}" ' --test orchestration_review_regressions -- --test-threads=1'
+test_call="$(cat "$stage/test-calls")"
+build_call="$(cat "$stage/build-calls")"
+ignored_call="$(cat "$stage/ignored-calls")"
+assert_contains "$test_call" $'unknown\tunset\ttest --workspace --locked '
+assert_contains "$test_call" 'rust_test_runner.sh'
+assert_contains "$test_call" ' --lib --bins '
+for file in "$root"/rust/alera-cli/tests/*.rs; do
+  assert_contains "$test_call " " --test $(basename "$file" .rs) "
+done
+[[ "$build_call" == "$test_call --no-run" ]] || fail 'Warming changed Cargo selectors'
+[[ "$ignored_call" == "$test_call some_test -- --exact --ignored" ]] || \
+  fail 'Running one ignored test changed Cargo selectors'
+
+# The runner serializes only the PTY binary and keeps every other argument.
+for name in orchestration_review_regressions-0a1b alera_core-0a1b; do
+  printf '#!/usr/bin/env bash\nprintf "%%s" "$*"\n' > "$stage/bin/$name"
+  chmod +x "$stage/bin/$name"
+done
+runner="$root/tool/ci/rust_test_runner.sh"
+[[ "$(bash "$runner" "$stage/bin/orchestration_review_regressions-0a1b" filter)" == \
+  'filter --test-threads=1' ]] || fail 'The PTY binary was not serialized'
+[[ "$(bash "$runner" "$stage/bin/alera_core-0a1b" filter)" == 'filter' ]] || \
+  fail 'The runner changed the arguments of another binary'
 if run_test_script "$stage/invalid-calls" --invalid > /dev/null 2>&1; then
   fail 'Unknown mode was accepted'
 else
