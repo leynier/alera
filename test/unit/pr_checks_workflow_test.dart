@@ -19,6 +19,26 @@ String workflowJob(String yaml, String jobId) {
 }
 
 void main() {
+  test('checks the file length of every change, not only of Dart changes', () {
+    final job = workflowJob(
+      File('.github/workflows/pr.yml').readAsStringSync(),
+      'static',
+    );
+    final steps = job.split(RegExp(r'\n(?=\s+- )'));
+    final ratchet = steps.singleWhere(
+      (step) => step.contains('- name: Max lines ratchet'),
+    );
+    expect(ratchet, isNot(contains('if:')));
+    final setupDart = steps.singleWhere(
+      (step) => step.contains('dart-lang/setup-dart'),
+    );
+    expect(
+      setupDart,
+      contains("if: needs.changes.outputs.static_dart != 'true'"),
+      reason: 'a Rust-only change has no Flutter workspace to bring Dart',
+    );
+  });
+
   test('skips redundant PR Checks jobs and still gates on pr-ready', () {
     final pr = File('.github/workflows/pr.yml').readAsStringSync();
     final hostCompat = File('tool/ci/host_compatibility.sh').readAsStringSync();
