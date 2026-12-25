@@ -1,7 +1,5 @@
 import 'dart:io';
 
-import 'package:path/path.dart' as p;
-
 /// Ratchet check for AGENTS.md file-length guidance (default 500 lines).
 ///
 /// Fails when a scanned source file exceeds [maxLines] **and** either:
@@ -232,6 +230,6 @@ int _countLines(File file) {
 }
 
 String _posixRelative(Directory root, File file) {
-  final relative = p.relative(file.absolute.path, from: root.absolute.path);
-  return relative.replaceAll(r'\', '/');
+  // Every scanned path is listed from below [root], so it starts with it.
+  return file.path.substring(root.path.length + 1).replaceAll(r'\', '/');
 }

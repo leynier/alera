@@ -6,7 +6,7 @@ description: >-
 
 outputs:
   static_dart:
-    description: Whether format, max-lines, and analyze should run.
+    description: Whether format and analyze should run.
     value: ${{ steps.select.outputs.static_dart }}
   packages:
     description: Whether shared package and packager checks should run.

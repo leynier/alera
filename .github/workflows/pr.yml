@@ -115,7 +115,8 @@ jobs:
   # Runs once for the whole repository rather than per shard. None of these
   # commands build the Linux desktop app or run native asset build hooks, so
   # this job skips the desktop toolchain, Zig, native asset cache and preflight.
-  # Whitespace always runs. Format/analyze only run when Dart sources changed.
+  # Whitespace and max lines always run. Format/analyze only run when Dart
+  # sources changed.
   static:
     needs: changes
     runs-on: ubuntu-latest
@@ -148,6 +149,12 @@ jobs:
           native-assets: 'false'
           preflight: 'false'
 
+      - name: Setup Dart
+        if: needs.changes.outputs.static_dart != 'true'
+        uses: dart-lang/setup-dart@v1
+        with:
+          sdk: '3.14'
+
       # The three checks only read the resolved workspace, so they share the
       # runner instead of queueing behind analyze. Analyze skips its implicit
       # pub get: the setup already resolved, and a concurrent rewrite of
@@ -159,9 +166,9 @@ jobs:
 
           # `dart run` would resolve the package and fire the native asset build
           # hooks, which this job deliberately has no Zig for. The script imports
-          # only dart:io, so run the file directly.
+          # only dart:io, so run the file directly. It scans Rust too, so it runs
+          # for every change.
           - name: Max lines ratchet
-            if: needs.changes.outputs.static_dart == 'true'
             run: dart tool/quality/check_max_lines.dart
 
           - name: Analyze
