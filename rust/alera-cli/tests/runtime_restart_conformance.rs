@@ -85,6 +85,25 @@ fn host_restart_replaces_the_process_and_accepts_a_new_connection() {
     );
 }
 
+/// The desktop app asks before it starts a host, and passes a token only to a
+/// binary that does not say this.
+#[test]
+fn the_version_report_says_that_a_host_needs_no_token() {
+    let dir = tempfile::tempdir().unwrap();
+    let reported = alera_command_with_isolated_home(dir.path())
+        .args([
+            "version",
+            "--runtime-dir",
+            dir.path().to_str().unwrap(),
+            "--json",
+        ])
+        .output()
+        .unwrap();
+    assert!(reported.status.success());
+    let version: Value = serde_json::from_slice(&reported.stdout).unwrap();
+    assert_eq!(version["startsHostWithoutToken"], true, "{version}");
+}
+
 #[test]
 fn a_host_started_by_the_cli_keeps_its_token_off_the_command_line() {
     let dir = tempfile::tempdir().unwrap();

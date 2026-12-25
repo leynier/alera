@@ -123,14 +123,9 @@ extension _SocketTerminalHostClientConnections on SocketTerminalHostClient {
     if (_disposed || _appQuitInProgress) {
       throw const TerminalHostConnectionClosedException();
     }
-    final token = _newToken();
-    // Masked in logs and crash reports from here on: the token grants full
-    // control of the runtime, and a diagnostics bundle is meant to be shared.
-    registerLogSecret(token);
     await _launcher.start(
       runtimeDir: runtime.runtimeDir.path,
       controlFilePath: controlFile.path,
-      token: token,
       config: _config,
     );
     if (_disposed || _appQuitInProgress) {
@@ -145,7 +140,6 @@ extension _SocketTerminalHostClientConnections on SocketTerminalHostClient {
       await Future.pause(const Duration(milliseconds: 100));
       final nextControl = await _readControl(controlFile);
       if (nextControl == null ||
-          nextControl.token != token ||
           !_controlSupportsRuntime(nextControl, requireOrchestration)) {
         continue;
       }
@@ -171,6 +165,9 @@ extension _SocketTerminalHostClientConnections on SocketTerminalHostClient {
     _TerminalHostControl control,
     _HostConnectionRole role,
   ) async {
+    // Masked in logs and crash reports from here on: the token grants full
+    // control of the runtime, and a diagnostics bundle is meant to be shared.
+    registerLogSecret(control.token);
     final connection = await _openHostConnection(control);
     if (_disposed) {
       connection.dispose();

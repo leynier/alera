@@ -15,7 +15,6 @@ class _ExistingHostOnly implements TerminalHostProcessLauncher {
   Future<void> start({
     required String runtimeDir,
     required String controlFilePath,
-    required String token,
     required TerminalHostConfig config,
   }) async {
     throw StateError(
