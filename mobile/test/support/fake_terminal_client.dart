@@ -61,6 +61,7 @@ class FakeTerminalClient
   final List<List<int>> writes = <List<int>>[];
   final List<({String tabId, int? cols, int? rows})> attachments =
       <({String tabId, int? cols, int? rows})>[];
+  final List<Object> attachErrors = <Object>[];
   final List<Object> writeErrors = <Object>[];
   final List<Object> resizeErrors = <Object>[];
   Future<void>? attachCompletion;
@@ -244,6 +245,9 @@ class FakeTerminalClient
     calls.add(observe ? 'observe $tabId' : 'attach $tabId');
     attachments.add((tabId: tabId, cols: cols, rows: rows));
     await attachCompletion;
+    if (attachErrors.isNotEmpty) {
+      throw attachErrors.removeAt(0);
+    }
     final tab = tabs.firstWhere((tab) => tab.id == tabId);
     return MobileTerminalSession(
       tab: tab,

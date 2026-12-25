@@ -53,7 +53,7 @@ final class TerminalSessionControllerProvider
 }
 
 String _$terminalSessionControllerHash() =>
-    r'ec95281d06c3e325c810eeca3d138645bf4063bb';
+    r'985305489263d5a30188b02b00ee39af8598570b';
 
 final class TerminalSessionControllerFamily extends $Family
     with
