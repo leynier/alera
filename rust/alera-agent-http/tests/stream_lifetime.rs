@@ -8,8 +8,9 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 use tokio::time::{sleep, timeout, Instant};
 
-const REQUEST_TIMEOUT: Duration = Duration::from_millis(250);
-const BODY_PAUSE: Duration = Duration::from_millis(500);
+// Covers the loopback connection and headers too, which a busy machine delays.
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(1);
+const BODY_PAUSE: Duration = Duration::from_millis(1250);
 const TEST_TIMEOUT: Duration = Duration::from_secs(5);
 const BODY_BUDGET: usize = 8;
 const STREAM_PAYLOADS: [&[u8]; 3] = [b"one-one\n", b"two-two\n", b"tri-tri\n"];

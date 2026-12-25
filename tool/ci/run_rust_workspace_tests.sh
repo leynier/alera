@@ -37,14 +37,11 @@ unset ALERA_BUILD_VERSION
 root="$(git rev-parse --show-toplevel)"
 cd "$root/rust"
 
-integration_tests=()
-for file in alera-cli/tests/*.rs; do
-  integration_tests+=(--test "$(basename "$file" .rs)")
-done
-
-# `--doc` cannot mix with other target selectors. This workspace has no
-# rustdoc tests, so omitting `--doc` drops nothing.
+# `--tests` covers the integration tests of every crate, so a new crate or a new
+# file cannot be left out by accident. `--doc` cannot mix with other target
+# selectors. This workspace has no rustdoc tests, so omitting `--doc` drops
+# nothing.
 cargo test --workspace --locked \
   --config "target.'cfg(all())'.runner=['bash', '$root/tool/ci/rust_test_runner.sh']" \
-  --lib --bins "${integration_tests[@]}" \
+  --lib --bins --tests \
   ${cargo_args[@]+"${cargo_args[@]}"} ${test_args[@]+"${test_args[@]}"}
