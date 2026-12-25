@@ -97,7 +97,9 @@ mod tests {
         assert!(*IN_TEST_BINARY);
         assert!(is_test_binary(Path::new("target/debug/deps/alera-0a1b2c")));
         assert!(!is_test_binary(Path::new("target/debug/alera")));
-        assert!(!is_test_binary(Path::new("/opt/alera/resources/alera/alera")));
+        assert!(!is_test_binary(Path::new(
+            "/opt/alera/resources/alera/alera"
+        )));
     }
 
     /// Runs every migration from an empty directory, without the template.
