@@ -2,12 +2,10 @@ use super::*;
 use alera_provider_protocol::{ApprovalDecision, RequestId, RequestKind};
 use claude_agent_sdk::{McpCallbackWithContext, PermissionCallback, PermissionResult};
 use tokio::sync::oneshot;
-use tokio::time::{timeout, Duration};
 
 #[path = "user_input_questions.rs"]
 mod user_input_questions;
 
-const CALLBACK_TIMEOUT: Duration = Duration::from_secs(300);
 const PLAN_CAPTURED_MESSAGE: &str = "The plan was shown to the user as a proposed plan. Stop here and wait: the user will reply with feedback or ask for the implementation in a later turn.";
 
 pub(crate) struct RequestNotice {
@@ -135,32 +133,17 @@ pub(crate) fn install_callbacks(
                     native_request_id: native_request_id.clone(),
                 },
             );
-            let response = match timeout(CALLBACK_TIMEOUT, async {
-                tx.send(RequestNotice {
-                    request,
-                    source: PERMISSION_SOURCE,
-                    raw,
-                    native_request_id,
-                })
-                .await
-                .map_err(|_| ClaudeSdkError::Callback("provider request queue is closed".into()))?;
-                receiver
-                    .await
-                    .map_err(|_| ClaudeSdkError::Callback("provider response was dropped".into()))
-            })
-            .await
-            {
-                Ok(Ok(response)) => response,
-                Ok(Err(error)) => {
+            let notice = RequestNotice {
+                request,
+                source: PERMISSION_SOURCE,
+                raw,
+                native_request_id,
+            };
+            let response = match wait_for_answer(&tx, notice, receiver).await {
+                Ok(response) => response,
+                Err(error) => {
                     pending.lock().await.remove(&request_id);
                     return Err(error);
-                }
-                Err(_) => {
-                    pending.lock().await.remove(&request_id);
-                    return Err(ClaudeSdkError::Timeout {
-                        operation: "permission callback".into(),
-                        timeout_ms: CALLBACK_TIMEOUT.as_millis() as u64,
-                    });
                 }
             };
             permission_result(response, &tool_name, &input)
@@ -209,32 +192,17 @@ pub(crate) fn install_callbacks(
                     native_request_id: native_request_id.clone(),
                 },
             );
-            let response = match timeout(CALLBACK_TIMEOUT, async {
-                tx.send(RequestNotice {
-                    request,
-                    source: MCP_SOURCE,
-                    raw,
-                    native_request_id,
-                })
-                .await
-                .map_err(|_| ClaudeSdkError::Callback("provider request queue is closed".into()))?;
-                receiver
-                    .await
-                    .map_err(|_| ClaudeSdkError::Callback("provider response was dropped".into()))
-            })
-            .await
-            {
-                Ok(Ok(response)) => response,
-                Ok(Err(error)) => {
+            let notice = RequestNotice {
+                request,
+                source: MCP_SOURCE,
+                raw,
+                native_request_id,
+            };
+            let response = match wait_for_answer(&tx, notice, receiver).await {
+                Ok(response) => response,
+                Err(error) => {
                     pending.lock().await.remove(&request_id);
                     return Err(error);
-                }
-                Err(_) => {
-                    pending.lock().await.remove(&request_id);
-                    return Err(ClaudeSdkError::Timeout {
-                        operation: "MCP callback".into(),
-                        timeout_ms: CALLBACK_TIMEOUT.as_millis() as u64,
-                    });
                 }
             };
             mcp_result(response)
@@ -250,6 +218,22 @@ pub(crate) fn install_callbacks(
         thread_id_ref,
         turn_id_ref,
     );
+}
+
+/// Shows the request and waits for its answer without a deadline: a person may
+/// take hours, and failing the callback would leave a card nobody can answer. A
+/// cancel, an interrupt or a close ends the wait.
+async fn wait_for_answer(
+    tx: &mpsc::Sender<RequestNotice>,
+    notice: RequestNotice,
+    receiver: oneshot::Receiver<RuntimeResponse>,
+) -> Result<RuntimeResponse, ClaudeSdkError> {
+    tx.send(notice)
+        .await
+        .map_err(|_| ClaudeSdkError::Callback("provider request queue is closed".into()))?;
+    receiver
+        .await
+        .map_err(|_| ClaudeSdkError::Callback("provider response was dropped".into()))
 }
 
 fn permission_result(
