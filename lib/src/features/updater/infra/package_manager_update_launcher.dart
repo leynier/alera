@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:alera/src/features/updater/domain/package_install_method.dart';
 import 'package:alera/src/features/updater/domain/package_manager_upgrade_script.dart';
 import 'package:alera/src/features/updater/infra/app_restart_launcher.dart';
+import 'package:alera/src/features/updater/infra/windows_surviving_helper.dart';
 import 'package:alera/src/shared/infra/process/process_runner.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -17,6 +18,8 @@ typedef PackageManagerUpgradeDirectory = Future<Directory> Function();
 /// running to perform the upgrade.
 class PackageManagerUpdateLauncher({
   required final ProcessRunner processRunner,
+  final WindowsSurvivingHelperStart startWindowsHelper =
+      startWindowsSurvivingHelper,
   int? processId,
   AleraAppExit? exitApp,
   PackageManagerUpgradeDirectory? upgradeDirectory,
@@ -65,7 +68,10 @@ class PackageManagerUpdateLauncher({
         install.relaunchExecutable!,
     ];
 
-    final child = await processRunner.start(
+    final startHelper = install.method == PackageInstallMethod.scoop
+        ? startWindowsHelper
+        : processRunner.start;
+    final child = await startHelper(
       script.executable,
       arguments,
       workingDirectory: directory.path,

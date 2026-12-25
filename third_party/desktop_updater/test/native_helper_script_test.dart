@@ -299,6 +299,17 @@ void main() {
     expect(source, contains("inno authenticode failure"));
   });
 
+  // Windows would look for a bare name in the current folder first.
+  test("Windows helper starts PowerShell from the system folder", () {
+    final source =
+        File("windows/desktop_updater_plugin.cpp").readAsStringSync();
+
+    expect(source, contains("GetSystemDirectoryW"));
+    expect(source, contains("powershell.c_str(), command_line.data()"));
+    expect(source, contains("execute_info.lpFile = powershell.c_str();"));
+    expect(source, isNot(contains('L"powershell.exe')));
+  });
+
   test("Windows helper requests UAC with verified script for protected targets",
       () {
     final source =
