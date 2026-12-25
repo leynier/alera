@@ -100,13 +100,18 @@ impl RuntimeStore {
 
     /// Stall gates a person resolved on tasks that are still stalled, i.e.
     /// decisions the runtime has not acted on yet. `resumed` gates are left
-    /// out: their worker already recovered on its own.
+    /// out: their worker already recovered on its own. A decision answers the
+    /// stall it was asked about, so only the newest gate counts, and only when
+    /// it was opened after the task last stalled: the answer to an earlier
+    /// stall says nothing about the worker that stalled now.
     pub async fn resolved_stall_gates(&self) -> Result<Vec<OrchestrationDecisionGate>> {
         let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
             "SELECT {} FROM runGates g \
              JOIN orchestrationTasks t ON t.id = g.task_id \
              WHERE g.kind = 'stall' AND g.status = 'resolved' AND t.status = 'stalled' \
-               AND g.resolution <> ? \
+               AND g.resolution <> ? AND g.created_at >= t.stalled_at \
+               AND g.rowid = (SELECT MAX(newest.rowid) FROM runGates newest \
+                              WHERE newest.task_id = g.task_id AND newest.kind = 'stall') \
              ORDER BY g.resolved_at ASC, g.rowid ASC",
             prefixed_gate_columns("g")
         )))
