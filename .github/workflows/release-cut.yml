@@ -1559,47 +1559,19 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DESKTOP_SHOULD_RELEASE: ${{ needs.plan.outputs.desktop_should_release }}
           DESKTOP_TAG: ${{ needs.plan.outputs.desktop_tag }}
-          DESKTOP_PUBLISHED: ${{ steps.publish_desktop_release.outcome == 'success' }}
           MOBILE_SHOULD_RELEASE: ${{ needs.plan.outputs.mobile_should_release }}
           MOBILE_TAG: ${{ needs.plan.outputs.mobile_tag }}
-          MOBILE_PUBLISHED: ${{ steps.publish_mobile_release.outcome == 'success' }}
         run: |
-          set +e
-          delete_unpublished_release() {
-            local tag="$1"
-            local max_attempts=3
-            for ((attempt = 1; attempt <= max_attempts; attempt++)); do
-              if gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes; then
-                return 0
-              fi
-              if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-                echo "::notice::Release $tag is already absent."
-                return 0
-              fi
-              if ((attempt < max_attempts)); then
-                echo "::warning::Failed to delete release $tag on attempt $attempt; retrying."
-                sleep "$((attempt * 2))"
-              fi
-            done
-            echo "::error::Failed to delete unpublished release $tag after $max_attempts attempts." >&2
-            return 1
-          }
-
-          cleanup_failed=false
-          delete_refspecs=()
-          if [[ "$DESKTOP_SHOULD_RELEASE" == "true" && "$DESKTOP_PUBLISHED" != "true" ]]; then
-            delete_unpublished_release "$DESKTOP_TAG" || cleanup_failed=true
-            delete_refspecs+=(":refs/tags/$DESKTOP_TAG")
+          set -euo pipefail
+          tags=()
+          if [[ "$DESKTOP_SHOULD_RELEASE" == "true" ]]; then
+            tags+=("$DESKTOP_TAG")
           fi
-          if [[ "$MOBILE_SHOULD_RELEASE" == "true" && "$MOBILE_PUBLISHED" != "true" ]]; then
-            delete_unpublished_release "$MOBILE_TAG" || cleanup_failed=true
-            delete_refspecs+=(":refs/tags/$MOBILE_TAG")
+          if [[ "$MOBILE_SHOULD_RELEASE" == "true" ]]; then
+            tags+=("$MOBILE_TAG")
           fi
-          if ((${#delete_refspecs[@]} > 0)); then
-            git push --atomic origin "${delete_refspecs[@]}"
-          fi
-          if [[ "$cleanup_failed" == "true" ]]; then
-            exit 1
+          if ((${#tags[@]} > 0)); then
+            bash tool/release/cleanup_unpublished_releases.sh "$GITHUB_REPOSITORY" "${tags[@]}"
           fi
 
   # The stable version commit updates landing's release pin before the
