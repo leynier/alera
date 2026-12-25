@@ -64,6 +64,7 @@ part 'workspace_git_diff_panel_context_menu.dart';
 part 'workspace_git_diff_panel_inline_actions.dart';
 part 'workspace_git_diff_panel_navigation.dart';
 part 'workspace_git_diff_panel_layout.dart';
+part 'workspace_git_diff_panel_filtered_actions.dart';
 
 class const WorkspaceGitDiffPanel({
   super.key,
