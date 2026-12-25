@@ -52,6 +52,7 @@ void main() {
       var exits = 0;
       final launcher = AppRestartLauncher(
         processRunner: runner,
+        startWindowsHelper: runner.startSurviving,
         platform: testCase.platform,
         resolvedExecutable: '/installed/alera',
         processId: 4242,
@@ -62,8 +63,13 @@ void main() {
       await launcher.restart();
 
       expect(exits, 1);
-      expect(runner.starts, hasLength(1));
-      final invocation = runner.starts.single;
+      final windows = testCase.platform == 'windows';
+      expect(runner.starts, hasLength(windows ? 0 : 1));
+      expect(runner.survivingStarts, hasLength(windows ? 1 : 0));
+      final invocation = <_Invocation>[
+        ...runner.starts,
+        ...runner.survivingStarts,
+      ].single;
       expect(invocation.executable, testCase.executable);
       expect(invocation.arguments, contains('4242'));
       expect(invocation.arguments, contains(testCase.platform));
@@ -122,6 +128,19 @@ class _RecordingProcessRunner implements ProcessRunner {
   bool writeHandoffOnStart = false;
   bool killed = false;
   int? helperExitCode;
+
+  /// Stands in for the Windows start that leaves Alera's job object.
+  final List<_Invocation> survivingStarts = <_Invocation>[];
+
+  Future<StartedProcess> startSurviving(
+    String executable,
+    List<String> arguments, {
+    required String workingDirectory,
+  }) async {
+    final process = await start(executable, arguments);
+    survivingStarts.add(starts.removeLast());
+    return process;
+  }
 
   @override
   Future<ProcessRunOutput> run(

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:alera/src/features/updater/infra/windows_surviving_helper.dart';
 import 'package:alera/src/shared/infra/process/process_runner.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -19,6 +20,8 @@ abstract interface class AleraAppRestarter {
 /// running two app instances against the same state.
 class AppRestartLauncher({
   required final ProcessRunner processRunner,
+  final WindowsSurvivingHelperStart startWindowsHelper =
+      startWindowsSurvivingHelper,
   String? platform,
   String? resolvedExecutable,
   int? processId,
@@ -51,7 +54,10 @@ class AppRestartLauncher({
       await handoffFile.delete();
     }
     final logPath = p.join(directory.path, 'app-restart.log');
-    final child = await processRunner.start(script.executable, <String>[
+    final startHelper = _platform == 'windows'
+        ? startWindowsHelper
+        : processRunner.start;
+    final child = await startHelper(script.executable, <String>[
       ...script.arguments,
       scriptFile.path,
       '$_processId',

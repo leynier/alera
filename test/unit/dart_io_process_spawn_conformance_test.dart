@@ -9,6 +9,10 @@ const Map<String, String> _allowedSpawnSites = <String, String>{
   // ECHILD with a detached child alive, against 4 of 10 with a normal one.
   'lib/src/features/workbench/infra/terminal_host/terminal_host_process_launcher.dart':
       'ProcessStartMode.detached',
+  // The update helpers wait for Alera to exit, and a Windows child of
+  // `ProcessRunner` is killed with it. This start only runs on Windows.
+  'lib/src/features/updater/infra/windows_surviving_helper.dart':
+      'ProcessStartMode.detached',
 };
 
 final RegExp _spawnPattern = RegExp(r'\bProcess\.(run|runSync|start)\s*\(');
