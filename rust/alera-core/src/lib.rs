@@ -1,5 +1,7 @@
 #[cfg(feature = "async-process")]
 pub mod captured_process;
+#[cfg(debug_assertions)]
+pub mod cargo_test_process;
 pub mod child_process;
 pub mod git;
 pub mod git_cli;

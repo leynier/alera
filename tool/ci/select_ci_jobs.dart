@@ -261,7 +261,8 @@ bool _isForceAll(String path) {
       path == '.github/dependabot.yml' ||
       path == 'tool/ci/select_ci_jobs.dart' ||
       path == 'tool/ci/run_rust_workspace_tests.sh' ||
-      path == 'tool/ci/rust_test_runner.sh';
+      path == 'tool/ci/rust_test_runner.sh' ||
+      path == 'tool/ci/session_bus_trap.py';
 }
 
 bool _isDocs(String path) {
@@ -348,7 +349,8 @@ bool _isRust(String path) {
       path.startsWith('lib/src/features/workbench/infra/terminal_host/') ||
       path == 'tool/ci/host_compatibility.sh' ||
       path == 'tool/ci/run_rust_workspace_tests.sh' ||
-      path == 'tool/ci/rust_test_runner.sh';
+      path == 'tool/ci/rust_test_runner.sh' ||
+      path == 'tool/ci/session_bus_trap.py';
 }
 
 void _printUsage() {

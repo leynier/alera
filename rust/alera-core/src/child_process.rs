@@ -36,8 +36,10 @@ pub fn console_command(program: impl AsRef<OsStr>) -> Command {
 /// A [`Command`] that will not open a console window.
 #[allow(clippy::disallowed_methods)]
 pub fn windowless_command(program: impl AsRef<OsStr>) -> Command {
-    #[cfg_attr(not(windows), allow(unused_mut))]
+    #[cfg_attr(not(any(windows, debug_assertions)), allow(unused_mut))]
     let mut command = Command::new(program);
+    #[cfg(debug_assertions)]
+    command.envs(crate::cargo_test_process::child_marker());
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -51,8 +53,10 @@ pub fn windowless_command(program: impl AsRef<OsStr>) -> Command {
 #[cfg(feature = "async-process")]
 #[allow(clippy::disallowed_methods)]
 pub fn windowless_async_command(program: impl AsRef<OsStr>) -> tokio::process::Command {
-    #[cfg_attr(not(windows), allow(unused_mut))]
+    #[cfg_attr(not(any(windows, debug_assertions)), allow(unused_mut))]
     let mut command = tokio::process::Command::new(program);
+    #[cfg(debug_assertions)]
+    command.envs(crate::cargo_test_process::child_marker());
     #[cfg(windows)]
     command.creation_flags(CREATE_NO_WINDOW);
     command

@@ -1,10 +1,8 @@
 //! A migrated store that test binaries copy instead of migrating from empty.
 //!
-//! `alera-cli` tests open stores too, so `cfg(test)` is not enough, and a
-//! Cargo feature for them would make `cargo test` and `cargo build` compile
-//! this crate twice. Debug builds carry the code instead, and it only acts
-//! inside a Cargo test binary: the `alera` binary that tests spawn, the
-//! desktop app and every release build always run the migrations.
+//! `alera-cli` tests open stores too, so this only acts inside a Cargo test
+//! binary (see [`cargo_test_process`]): the `alera` binary that tests spawn,
+//! the desktop app and every release build always run the migrations.
 //!
 //! The template is built once per test process by the code under test, so a
 //! changed migration can never meet a stale copy. Only a directory without a
@@ -13,29 +11,18 @@
 
 use std::io::Write as _;
 use std::path::Path;
-use std::sync::LazyLock;
 
 use anyhow::{ensure, Result};
 use tokio::sync::OnceCell;
 
-use super::store::RUNTIME_DATABASE_FILE_NAME;
-use super::RuntimeStore;
+use super::{RuntimeStore, RUNTIME_DATABASE_FILE_NAME};
+use crate::cargo_test_process;
 
 static TEMPLATE: OnceCell<Vec<u8>> = OnceCell::const_new();
-static IN_TEST_BINARY: LazyLock<bool> =
-    LazyLock::new(|| std::env::current_exe().is_ok_and(|path| is_test_binary(&path)));
-
-/// Cargo runs test binaries from `deps` and leaves the final ones above it.
-fn is_test_binary(executable: &Path) -> bool {
-    executable
-        .parent()
-        .and_then(Path::file_name)
-        .is_some_and(|directory| directory == "deps")
-}
 
 /// Returns whether `path` was created from the template.
 pub(super) async fn seed_new_store(path: &Path) -> Result<bool> {
-    if !*IN_TEST_BINARY || path.exists() {
+    if !cargo_test_process::is_current_process() || path.exists() {
         return Ok(false);
     }
     let template = TEMPLATE.get_or_try_init(build_template).await?;
@@ -90,16 +77,6 @@ mod tests {
             .into_iter()
             .map(|row| (row.get("key"), row.get("value")))
             .collect()
-    }
-
-    #[test]
-    fn only_cargo_test_binaries_use_the_template() {
-        assert!(*IN_TEST_BINARY);
-        assert!(is_test_binary(Path::new("target/debug/deps/alera-0a1b2c")));
-        assert!(!is_test_binary(Path::new("target/debug/alera")));
-        assert!(!is_test_binary(Path::new(
-            "/opt/alera/resources/alera/alera"
-        )));
     }
 
     /// Runs every migration from an empty directory, without the template.

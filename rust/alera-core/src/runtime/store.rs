@@ -18,6 +18,10 @@ use super::{
     WorkspaceStatus, WorkspaceTabRecord, WorkspaceTag,
 };
 
+#[cfg(debug_assertions)]
+#[path = "store_template.rs"]
+mod store_template;
+
 pub const RUNTIME_DATABASE_FILE_NAME: &str = "runtime.sqlite";
 pub const LOCAL_HOST_ID: &str = "local";
 const RUNTIME_STORE_MAX_CONNECTIONS: u32 = 4;
@@ -67,7 +71,7 @@ impl RuntimeStore {
         prepare_private_runtime_directory(runtime_dir)?;
         let path = runtime_dir.join(RUNTIME_DATABASE_FILE_NAME);
         #[cfg(debug_assertions)]
-        if super::store_template::seed_new_store(&path).await? {
+        if store_template::seed_new_store(&path).await? {
             let store = Self::connect(&path).await?;
             harden_sqlite_files(&path)?;
             return Ok(store);

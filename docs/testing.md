@@ -164,6 +164,8 @@ bash tool/ci/host_compatibility.sh
 
 Inside a Cargo test binary, `RuntimeStore::open` on a directory without a database copies a store that the test process migrated once (`rust/alera-core/src/runtime/store_template.rs`). The `alera` binary that integration tests spawn, and every release build, still run the migrations. A test that needs them in-process must prepare the older database first or reopen its store; `a_seeded_store_matches_one_migrated_from_empty` runs them from an empty directory and compares the result with the copy.
 
+Rust tests never use the system credential store. In debug builds, `alera_core::cargo_test_process` recognizes a Cargo test binary and marks every process it starts through `alera_core::child_process`, and `native_credential_entry` then refuses the desktop keyring: on Linux each store uses its private file in the test's runtime directory, and on macOS and Windows the process keeps the values in memory. A test that starts `alera` any other way, such as inside a PTY or after `env_clear`, must pass `cargo_test_process::child_marker()` itself. `run_rust_workspace_tests.sh` runs the suite behind `tool/ci/session_bus_trap.py`, a fake session bus that fails the run and names the process if anything connects to it.
+
 Runtime-owned Projects, Workspaces, Tabs, Layouts, tags, relations, and SSH targets should include Rust store tests plus Dart repository/provider tests. Relation tests must cover self-link rejection, cycle prevention, cross-project links, tag assignment, and cascade previews for descendants and tags. SSH target tests should use fakes or local fixtures unless the test is explicitly marked as a manual remote-host smoke.
 
 ## Mocking

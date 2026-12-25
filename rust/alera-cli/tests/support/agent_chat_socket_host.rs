@@ -61,6 +61,8 @@ impl Host {
             .env("HOME", &home)
             .env("XDG_CONFIG_HOME", home.join(".config"))
             .env("SHELL", "/bin/sh")
+            // Provider probes must not start the agents installed on this machine.
+            .env("PATH", "/usr/bin:/bin")
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::from(fs::File::create(&stderr).unwrap()));

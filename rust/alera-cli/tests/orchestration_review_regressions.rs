@@ -78,8 +78,17 @@ fn start_host() -> Host {
         "--detached-session-shutdown-delay-seconds",
         "60",
     ]);
+    // An empty home and a system PATH keep workers from starting the agents
+    // installed on this machine.
     #[cfg(unix)]
-    command.env("SHELL", "/bin/bash");
+    {
+        let home = dir.path().join("test-home");
+        std::fs::create_dir_all(&home).unwrap();
+        command
+            .env("HOME", home)
+            .env("PATH", "/usr/bin:/bin")
+            .env("SHELL", "/bin/bash");
+    }
     let child = command.spawn().expect("failed to spawn alera runtime-host");
     let guard = HostGuard(child);
     let deadline = Instant::now() + Duration::from_secs(10);
