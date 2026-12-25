@@ -1,5 +1,6 @@
 mod support;
 
+use alera_agent_transport::{JsonTransport, TransportError};
 use alera_provider_codex::{probe_skills, CodexProvider, CodexProviderConfig, MockTransport};
 use alera_provider_protocol::{
     EventKind, Provider, ProviderError, ProviderEvent, ProviderSkill, SessionStartInput, TurnInput,
@@ -170,6 +171,94 @@ async fn skills_changed_during_a_request_lists_on_the_next_event() {
     let refreshed = support::next_event(&mut provider).await.unwrap().unwrap();
     assert_eq!(skills_of(&refreshed), vec![review_skill()]);
     assert_eq!(provider.transport().writes()[5]["method"], "skills/list");
+}
+
+/// Answers what the test hands over, and stays pending in between.
+struct LiveTransport {
+    incoming: tokio::sync::mpsc::UnboundedReceiver<Value>,
+    writes: std::sync::Arc<std::sync::Mutex<Vec<Value>>>,
+}
+
+#[async_trait::async_trait]
+impl JsonTransport for LiveTransport {
+    async fn send(&mut self, message: Value) -> Result<(), TransportError> {
+        self.writes.lock().unwrap().push(message);
+        Ok(())
+    }
+
+    async fn recv(&mut self) -> Result<Option<Value>, TransportError> {
+        Ok(self.incoming.recv().await)
+    }
+
+    async fn close(&mut self) -> Result<(), TransportError> {
+        Ok(())
+    }
+}
+
+/// The host drops `next_event` for every command and flush, so a refresh must
+/// survive that at any point.
+#[tokio::test]
+async fn a_dropped_next_event_does_not_orphan_the_skills_refresh() {
+    let (server, incoming) = tokio::sync::mpsc::unbounded_channel();
+    let writes = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let transport = LiveTransport {
+        incoming,
+        writes: writes.clone(),
+    };
+    let mut provider = CodexProvider::new(transport, config());
+    for message in [
+        initialize_response(1),
+        thread_response(2),
+        skills_response(3, json!([])),
+    ] {
+        server.send(message).unwrap();
+    }
+    provider.start_session(session_input()).await.unwrap();
+    let first = support::next_event(&mut provider).await.unwrap().unwrap();
+    assert!(skills_of(&first).is_empty());
+
+    let changed = json!({ "method": "skills/changed", "params": {} });
+    let drop_next_event = std::time::Duration::from_millis(20);
+    server.send(changed.clone()).unwrap();
+    assert!(
+        tokio::time::timeout(drop_next_event, support::next_event(&mut provider))
+            .await
+            .is_err()
+    );
+    assert_eq!(writes.lock().unwrap().last().unwrap()["id"], 4);
+
+    // A second change supersedes the refresh in flight; both answers arrive.
+    server.send(changed).unwrap();
+    assert!(
+        tokio::time::timeout(drop_next_event, support::next_event(&mut provider))
+            .await
+            .is_err()
+    );
+    server.send(skills_response(4, json!([]))).unwrap();
+    server
+        .send(skills_response(5, json!([review_entry(CWD)])))
+        .unwrap();
+    let refreshed = support::next_event(&mut provider).await.unwrap().unwrap();
+    assert_eq!(skills_of(&refreshed), vec![review_skill()]);
+
+    // The refresh also settles while another request waits for its answer.
+    server
+        .send(json!({ "method": "skills/changed", "params": {} }))
+        .unwrap();
+    assert!(
+        tokio::time::timeout(drop_next_event, support::next_event(&mut provider))
+            .await
+            .is_err()
+    );
+    server.send(skills_response(6, json!([]))).unwrap();
+    server
+        .send(json!({ "id": 7, "result": { "turn": { "id": "native-turn" } } }))
+        .unwrap();
+    let turn = provider
+        .send_turn(TurnInput::text("app-thread", "hello"))
+        .await
+        .unwrap();
+    assert_eq!(turn.turn_id, "native-turn");
 }
 
 async fn list(data: Value) -> Result<Vec<ProviderSkill>, ProviderError> {
