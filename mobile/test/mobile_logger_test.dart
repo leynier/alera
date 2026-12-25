@@ -122,6 +122,15 @@ void main() {
   });
 
   group('redaction', () {
+    test('masks the whole credential of an authorization header', () {
+      for (final header in <String>[
+        'Authorization: Bearer abc.def.ghi',
+        '{"authorization":"Basic abc.def.ghi"}',
+      ]) {
+        expect(redactLogText(header), isNot(contains('abc.def.ghi')));
+      }
+    });
+
     test('masks keyed secrets and bearer headers', () {
       final redacted = redactLogText(
         'deviceToken=abc123def456 and Bearer eyJhbGciOi.payload',
