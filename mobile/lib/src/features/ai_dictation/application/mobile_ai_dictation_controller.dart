@@ -192,14 +192,20 @@ class MobileAiDictationController extends _$MobileAiDictationController {
     await session.configure(.speech());
     if (!_isCurrentGeneration(generation)) return;
     _installAudioSessionListeners(session);
-    final available = await _speech.initialize(
-      onStatus: (status) => _handleSystemStatus(status, generation),
-      onError: (error) => _handleSystemError(error, generation),
-    );
+    final available = await _speech.initialize();
     if (!available) {
       throw StateError('System speech recognition is unavailable.');
     }
     if (!_isCurrentGeneration(generation)) return;
+    // The plugin is a singleton and ignores the listeners passed to every
+    // initialize after the first one, so each session installs its own.
+    _speech
+      ..statusListener = (status) {
+        _handleSystemStatus(status, generation);
+      }
+      ..errorListener = (error) {
+        _handleSystemError(error, generation);
+      };
     await _listenSystemRecognition(settings, generation);
     if (!_isCurrentGeneration(generation)) return;
     _beginElapsedTimer(generation);
