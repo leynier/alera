@@ -6,6 +6,7 @@
 //! credential word, an authorization scheme, a well-known token prefix or URL
 //! user info. A secret printed with none of these beside it stays visible.
 
+use std::ops::Range;
 use std::sync::OnceLock;
 
 use regex::{Captures, Regex};
@@ -31,32 +32,64 @@ fn keyed_secret_pattern() -> &'static Regex {
     })
 }
 
-/// The parts of an `Authorization` value the keyed rule does not reach: the
-/// comma-separated `name=value` list after a scheme (Digest, AWS signatures),
-/// and a header inside a JSON string that is itself inside a string.
+/// The whole value of an `Authorization` header, because every part of it may
+/// be the credential. A quoted value or a list ends where it closes. A bare one
+/// is the scheme and its credential; only schemes known to add `name=value`
+/// parts after commas take those too, so other text after a comma stays.
 fn authorization_pattern() -> &'static Regex {
     static PATTERN: OnceLock<Regex> = OnceLock::new();
     PATTERN.get_or_init(|| {
-        let part = concat!(
-            r#"[\w-]+=(?:"(?:[^"\\\r\n]|\\.)*"?|'(?:[^'\\\r\n]|\\.)*'?"#,
-            r#"|[^\s"',(){}\[\]\\]+)"#,
-        );
+        // A JSON string inside another: `\"` closes it, `\\\"` is a quote in it.
+        let escaped = r#"\\"(?:\\\\\\"|\\[^"\r\n]|[^"\\\r\n])*"#;
+        let quoted = r#""(?:[^"\\\r\n]|\\.)*"?|'(?:[^'\\\r\n]|\\.)*'?"#;
+        let word = r#"(?:[^\s"',;})\\]|\\[^"\s])+"#;
+        // The list of signed headers in an AWS signature has semicolons.
+        let part = format!(r#"[\w-]+=(?:{escaped}(?:\\")?|{quoted}|(?:;|{word})+)"#);
+        // A header may go on in the next line, which then starts with a space.
+        let gap = r"(?:[ \t]|\r?\n[ \t])";
         Regex::new(&format!(
             concat!(
-                r#"(?i)(?P<head>authorization["']?[ \t]*[:=][ \t]*[a-z0-9_-]+[ \t]+)"#,
-                r"{part}(?:[ \t]*,[ \t]*{part})*",
-                r#"|(?P<nested>authorization\\"[ \t]*:[ \t]*\\")(?:\\{{2,}}"|\\[^"]|[^"\\\r\n])*"#,
+                r#"(?i)authorization\\*["']?[ \t]*[:=][ \t]*(?:(?P<nested>{escaped})|(?P<value>{quoted}"#,
+                r"|\[[^\]\r\n]*\]?",
+                r"|(?:digest|oauth|hawk|mac|signature|vapid|hoba|mutual|gnap|dpop|concealed",
+                r"|privatetoken|\w+-[\w-]+){gap}+{part}(?:[ \t]*,{gap}*{part})*)",
+                r"|(?:bearer|basic)[ \t]+(?P<credential>{word})",
+                r"|(?P<words>{word}(?P<rest>[ \t]+{word})?))",
             ),
-            part = part
+            escaped = escaped,
+            quoted = quoted,
+            word = word,
+            part = part,
+            gap = gap,
         ))
         .expect("authorization pattern is valid")
     })
 }
 
+/// Where the values of the `Authorization` headers in `text` are.
+fn authorization_values(text: &str) -> Vec<Range<usize>> {
+    let mut found = Vec::new();
+    let mut at = 0;
+    while let Some(caps) = authorization_pattern().captures_at(text, at) {
+        let value = ["nested", "value", "credential", "words"]
+            .iter()
+            .find_map(|name| caps.name(name))
+            .expect("one of the forms matched");
+        // The second word may be the name of the next header.
+        at = caps.name("rest").map_or(value.end(), |rest| rest.start());
+        found.push(if caps.name("nested").is_some() {
+            value.start() + 2..value.end()
+        } else {
+            inside_quotes(text, value.range())
+        });
+    }
+    found
+}
+
 fn bearer_pattern() -> &'static Regex {
     static PATTERN: OnceLock<Regex> = OnceLock::new();
     PATTERN.get_or_init(|| {
-        Regex::new(r"(?i)(?-u:\b)(?P<scheme>bearer)[ \t]+[A-Za-z0-9._~+/=-]+")
+        Regex::new(r"(?i)(?-u:\b)(?:bearer[ \t]+)+(?P<token>[A-Za-z0-9._~+/=-]+)")
             .expect("bearer pattern is valid")
     })
 }
@@ -96,44 +129,54 @@ pub fn redact_secrets(text: &str) -> String {
             caps[0].to_string()
         }
     });
-    let output = authorization_pattern().replace_all(&output, |caps: &Captures<'_>| {
-        let kept = caps.name("head").or_else(|| caps.name("nested"));
-        format!("{}{REDACTED}", kept.map_or("", |kept| kept.as_str()))
-    });
-    let output = keyed_secret_pattern().replace_all(&output, |caps: &Captures<'_>| {
-        let scheme = caps.name("scheme").map_or("", |scheme| scheme.as_str());
-        format!(
-            "{}{}{scheme}{}",
-            &caps["key"],
-            &caps["separator"],
-            masked_value(&caps["value"])
-        )
-    });
-    let output = prefixed_token_pattern().replace_all(&output, REDACTED);
-    bearer_pattern()
-        .replace_all(&output, |caps: &Captures<'_>| {
-            format!("{} {REDACTED}", &caps["scheme"])
-        })
+    // These rules read the same text and what they find is joined, so none can
+    // hide from another the name that tells it where a secret is.
+    let mut found = authorization_values(&output);
+    for (pattern, name) in [
+        (keyed_secret_pattern(), "value"),
+        (bearer_pattern(), "token"),
+    ] {
+        found.extend(
+            pattern
+                .captures_iter(&output)
+                .filter_map(|caps| caps.name(name))
+                .map(|value| inside_quotes(&output, value.range())),
+        );
+    }
+    let output = mask_ranges(&output, found);
+    prefixed_token_pattern()
+        .replace_all(&output, REDACTED)
         .into_owned()
 }
 
-/// Keeps the quotes around a masked value so JSON and similar output keeps
+fn mask_ranges(text: &str, mut ranges: Vec<Range<usize>>) -> String {
+    ranges.sort_by_key(|range| range.start);
+    let mut output = String::with_capacity(text.len());
+    let mut end = 0;
+    for range in ranges {
+        if range.start >= end {
+            output.push_str(&text[end..range.start]);
+            output.push_str(REDACTED);
+        }
+        end = end.max(range.end);
+    }
+    output.push_str(&text[end..]);
+    output
+}
+
+/// Leaves the quotes around a masked value so JSON and similar output keeps
 /// its shape.
-fn masked_value(value: &str) -> String {
+fn inside_quotes(text: &str, range: Range<usize>) -> Range<usize> {
+    let value = &text[range.clone()];
     let Some(quote) = value
         .chars()
         .next()
         .filter(|first| matches!(first, '"' | '\''))
     else {
-        return REDACTED.to_string();
+        return range;
     };
     let closed = value.len() > 1 && value.ends_with(quote);
-    let close = if closed {
-        quote.to_string()
-    } else {
-        String::new()
-    };
-    format!("{quote}{REDACTED}{close}")
+    range.start + 1..range.end - usize::from(closed)
 }
 
 #[cfg(test)]

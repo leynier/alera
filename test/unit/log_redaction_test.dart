@@ -50,6 +50,14 @@ void main() {
         "curl -H 'Authorization: Bearer s3cret' https://example.com",
         '{Authorization: Bearer s3cret, host: example.com}',
         'Authorization: Digest username="Mufasa", response="s3cret cut',
+        '{authorization: [Basic s3cret], host: [example.com]}',
+        '{"authorization":["Basic s3cret"],"host":"example.com"}',
+        r'curl -H "Authorization: Digest username=\"Mufasa\", response=\"s3cret\"" https://example.com',
+        'Authorization: Digest username="Mufasa",\r\n response="s3cret"\r\nHost: example.com',
+        'Authorization: token s3cret',
+        'Authorization: Negotiate s3cret==',
+        r'Authorization: Basic Mufasa\s3cret',
+        'authorization: retry password: s3cret, host=example.com',
       ]) {
         final redacted = redactLogText(header);
 
@@ -64,6 +72,16 @@ void main() {
       }
       const plain = 'authorization failed for example.com, retry=3';
       expect(redactLogText(plain), plain);
+      expect(
+        redactLogText('authorization: pending retry=3, host=example.com'),
+        contains('host=example.com'),
+      );
+    });
+
+    test('masks a field full of backslashes without delay', () {
+      final clock = Stopwatch()..start();
+      redactLogText(r'authorization: \"' + r'\' * 8000);
+      expect(clock.elapsed, lessThan(const Duration(milliseconds: 100)));
     });
 
     test('masks bearer headers', () {
