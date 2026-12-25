@@ -159,7 +159,6 @@ impl PeerContext {
         let writer = writer::PeerWriter {
             client_id: self.client_id.clone(),
             session: send,
-            inbox: self.inbox.clone(),
             output: self.output.clone(),
             lifetime: lifetime.clone(),
         };

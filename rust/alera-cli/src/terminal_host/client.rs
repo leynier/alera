@@ -5,6 +5,7 @@ use tokio::io::{AsyncBufReadExt as _, AsyncWriteExt as _, BufReader};
 use tokio::net::TcpStream;
 use tokio::sync::mpsc::{error::TryRecvError, Receiver, UnboundedReceiver};
 
+use crate::terminal_host::client_exit_request::HostExitRequest;
 use crate::terminal_host::frame_codec::{encode_json_frame, encode_output_frame};
 use crate::terminal_host::protocol::BINARY_FRAMES_ENABLED_EVENT;
 use crate::terminal_host::server::ServerCommand;
@@ -29,17 +30,9 @@ pub enum ClientFrame {
     },
     UpgradeToBinary,
     /// Re-enters the actor only after this connection has written every frame
-    /// queued before the marker. Restart uses it so disposing the actor cannot
-    /// drop the successful response the caller needs before reconnecting.
-    RestartRuntimeAfterWrite {
-        inbox: crate::terminal_host::ServerInbox,
-    },
-    /// Re-enters the actor only after this connection has written every frame
-    /// queued before the marker. Shutdown uses it so the caller receives the
-    /// successful response before disposal drops the connection.
-    ShutdownRuntimeAfterWrite {
-        inbox: crate::terminal_host::ServerInbox,
-    },
+    /// queued before the marker, so a restart or shutdown cannot drop the
+    /// successful response its caller is waiting for.
+    ExitRuntimeAfterWrite(Arc<HostExitRequest>),
     /// Control frames carry the last terminal sequence accepted before them.
     /// The writer uses it as a causal barrier between snapshot replies and
     /// output produced after that snapshot.
@@ -76,9 +69,7 @@ impl ClientFrame {
                     }),
                 ))
             }
-            ClientFrame::UpgradeToBinary
-            | ClientFrame::RestartRuntimeAfterWrite { .. }
-            | ClientFrame::ShutdownRuntimeAfterWrite { .. } => None,
+            ClientFrame::UpgradeToBinary | ClientFrame::ExitRuntimeAfterWrite(_) => None,
             ClientFrame::OrderedControl { .. }
             | ClientFrame::SequencedTerminal { .. }
             | ClientFrame::Budgeted { .. } => {
@@ -334,12 +325,8 @@ async fn write_frame(
             *binary = true;
             Ok(())
         }
-        ClientFrame::RestartRuntimeAfterWrite { inbox } => {
-            let _ = inbox.send_wait(ServerCommand::RequestedRestart).await;
-            Ok(())
-        }
-        ClientFrame::ShutdownRuntimeAfterWrite { inbox } => {
-            let _ = inbox.send_wait(ServerCommand::RequestedShutdown).await;
+        ClientFrame::ExitRuntimeAfterWrite(exit) => {
+            exit.request();
             Ok(())
         }
         ClientFrame::Json(value) if *binary => {

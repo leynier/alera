@@ -67,6 +67,12 @@ impl ClientHandle {
         })
     }
 
+    /// Whether the transport reports each frame it wrote. Only budgeted relay
+    /// peers do.
+    pub(crate) fn confirms_writes(&self) -> bool {
+        self.budget.is_some()
+    }
+
     pub(crate) fn with_budget(mut self, budget: client_budget::ClientBudget) -> Self {
         self.budget = Some(budget);
         self

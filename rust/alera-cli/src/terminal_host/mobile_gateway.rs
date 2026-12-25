@@ -209,12 +209,8 @@ async fn send_mobile_value(
         *binary = true;
         return Ok(());
     }
-    if let ClientFrame::RestartRuntimeAfterWrite { inbox } = frame {
-        let _ = inbox.send_wait(ServerCommand::RequestedRestart).await;
-        return Ok(());
-    }
-    if let ClientFrame::ShutdownRuntimeAfterWrite { inbox } = frame {
-        let _ = inbox.send_wait(ServerCommand::RequestedShutdown).await;
+    if let ClientFrame::ExitRuntimeAfterWrite(exit) = frame {
+        exit.request();
         return Ok(());
     }
     if *binary {

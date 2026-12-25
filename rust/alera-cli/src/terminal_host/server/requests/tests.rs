@@ -168,7 +168,7 @@ async fn shutdown_response_precedes_disposal_marker() {
         crate::terminal_host::client::ClientFrame::OrderedControl { frame, .. }
             if matches!(
                 *frame,
-                crate::terminal_host::client::ClientFrame::ShutdownRuntimeAfterWrite { .. }
+                crate::terminal_host::client::ClientFrame::ExitRuntimeAfterWrite(_)
             )
     ));
     assert!(inbox_receiver.try_recv().is_err());
@@ -212,7 +212,7 @@ async fn authenticated_mobile_client_can_request_a_safe_runtime_restart() {
         crate::terminal_host::client::ClientFrame::OrderedControl { frame, .. }
             if matches!(
                 *frame,
-                crate::terminal_host::client::ClientFrame::RestartRuntimeAfterWrite { .. }
+                crate::terminal_host::client::ClientFrame::ExitRuntimeAfterWrite(_)
             )
     ));
     assert!(inbox_receiver.try_recv().is_err());

@@ -64,9 +64,7 @@ mod platform {
         let path = format!("/proc/{pid}/stat");
         let stat = match std::fs::read_to_string(&path) {
             Ok(stat) => stat,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                return ProcessLookup::Exited;
-            }
+            Err(error) if process_is_gone(&error) => return ProcessLookup::Exited,
             Err(error) => {
                 return ProcessLookup::Unknown(format!("failed reading {path}: {error}"));
             }
@@ -76,6 +74,12 @@ mod platform {
             Some((_, start_marker)) => ProcessLookup::Live(ProcessIdentity { pid, start_marker }),
             None => ProcessLookup::Unknown(format!("{path} had an invalid process record")),
         }
+    }
+
+    /// A process reaped before the open has no `/proc` entry. One reaped
+    /// between the open and the read fails the read with `ESRCH` instead.
+    fn process_is_gone(error: &std::io::Error) -> bool {
+        error.kind() == std::io::ErrorKind::NotFound || error.raw_os_error() == Some(libc::ESRCH)
     }
 
     pub(super) fn terminate(identity: ProcessIdentity) -> Result<(), String> {
@@ -122,7 +126,28 @@ mod platform {
 
     #[cfg(test)]
     mod tests {
-        use super::parse_process_record;
+        use super::{parse_process_record, process_is_gone};
+
+        #[test]
+        fn a_process_reaped_between_open_and_read_is_gone() {
+            use std::io::Read as _;
+
+            let mut child = alera_core::child_process::windowless_command("sleep")
+                .arg("60")
+                .spawn()
+                .unwrap();
+            let mut stat = std::fs::File::open(format!("/proc/{}/stat", child.id())).unwrap();
+            child.kill().unwrap();
+            child.wait().unwrap();
+
+            let error = stat.read_to_string(&mut String::new()).unwrap_err();
+
+            assert_eq!(error.raw_os_error(), Some(libc::ESRCH));
+            assert!(process_is_gone(&error));
+            assert!(!process_is_gone(&std::io::Error::from_raw_os_error(
+                libc::EACCES
+            )));
+        }
 
         #[test]
         fn parses_linux_start_ticks_after_a_complex_process_name() {
