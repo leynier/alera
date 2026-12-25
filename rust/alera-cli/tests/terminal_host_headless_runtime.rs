@@ -117,6 +117,9 @@ fn spawn_host_with_path(
     let control_path = runtime_dir.join("runtime-host.json");
     let test_home = runtime_dir.join("test-home");
     std::fs::create_dir_all(&test_home).unwrap();
+    // Without the caller's PATH, no agent installed on this machine can start.
+    #[cfg(unix)]
+    let path = path.or_else(|| Some("/usr/bin:/bin".into()));
     let child = windowless_command(env!("CARGO_BIN_EXE_alera"))
         .args([
             "terminal-host",
