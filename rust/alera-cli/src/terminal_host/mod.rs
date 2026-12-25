@@ -7,6 +7,7 @@ pub(crate) mod alera_account;
 pub mod buffer;
 pub mod client;
 mod client_budget;
+pub mod client_exit_request;
 pub mod control_file;
 pub mod demand_driven_ticker;
 pub mod diagnostics;

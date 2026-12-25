@@ -1,4 +1,5 @@
 use super::*;
+use crate::terminal_host::client_exit_request::{HostExitKind, HostExitRequest};
 use crate::terminal_host::protocol::PROTOCOL_VERSION;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -185,27 +186,21 @@ impl ServerActor {
         false
     }
 
-    pub(super) fn restart_runtime_after_client_write(&self, client_id: u64) {
-        if let Some(client) = self.clients.get(&client_id) {
+    /// Exits the host once the client has the response queued before this call.
+    /// The request outlives the connection, so a client that is already gone
+    /// cannot leave an accepted exit undone.
+    pub(super) fn exit_runtime_after_client_write(&self, client_id: u64, kind: HostExitKind) {
+        let client = self.clients.get(&client_id);
+        let inbox = self.inbox.clone();
+        let exit = if client.is_some_and(|client| client.handle.confirms_writes()) {
+            HostExitRequest::after_receipt(inbox, kind)
+        } else {
+            HostExitRequest::after_response(inbox, kind)
+        };
+        if let Some(client) = client {
             if client
                 .handle
-                .send_control(ClientFrame::RestartRuntimeAfterWrite {
-                    inbox: self.inbox.clone(),
-                })
-                .is_err()
-            {
-                self.disconnect_client_soon(client_id);
-            }
-        }
-    }
-
-    pub(super) fn shutdown_runtime_after_client_write(&self, client_id: u64) {
-        if let Some(client) = self.clients.get(&client_id) {
-            if client
-                .handle
-                .send_control(ClientFrame::ShutdownRuntimeAfterWrite {
-                    inbox: self.inbox.clone(),
-                })
+                .send_control(ClientFrame::ExitRuntimeAfterWrite(exit))
                 .is_err()
             {
                 self.disconnect_client_soon(client_id);

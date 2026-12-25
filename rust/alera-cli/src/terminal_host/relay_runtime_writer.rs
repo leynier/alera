@@ -4,7 +4,6 @@ use tokio::sync::mpsc::{Receiver, UnboundedReceiver};
 pub(super) struct PeerWriter {
     pub client_id: String,
     pub session: super::relay_crypto::RelaySession,
-    pub inbox: crate::terminal_host::ServerInbox,
     pub output: Sender<socket_writer::Envelope>,
     pub lifetime: Arc<socket_writer::PeerLifetime>,
 }
@@ -51,24 +50,18 @@ impl PeerWriter {
             ClientFrame::Budgeted { reservation, frame } => (*frame, Some(reservation)),
             frame => (frame, None),
         };
+        if let ClientFrame::ExitRuntimeAfterWrite(exit) = &frame {
+            // Every earlier enqueue awaited its actual socket write receipt, so
+            // a phone that hung up after reading the response still counts.
+            exit.request();
+            return Ok(());
+        }
         if !self.lifetime.valid() {
             anyhow::bail!("relay peer expired");
         }
-        match frame {
-            ClientFrame::UpgradeToBinary => {
-                *binary = true;
-                return Ok(());
-            }
-            ClientFrame::RestartRuntimeAfterWrite { .. } => {
-                // Every earlier enqueue awaited its actual socket write receipt.
-                let _ = self.inbox.send(ServerCommand::RequestedRestart);
-                return Ok(());
-            }
-            ClientFrame::ShutdownRuntimeAfterWrite { .. } => {
-                let _ = self.inbox.send(ServerCommand::RequestedShutdown);
-                return Ok(());
-            }
-            _ => {}
+        if let ClientFrame::UpgradeToBinary = frame {
+            *binary = true;
+            return Ok(());
         }
         let payload = match (&frame, *binary) {
             (ClientFrame::Output { session_id, data }, true) => {
@@ -91,6 +84,7 @@ impl PeerWriter {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::terminal_host::client_exit_request::{HostExitKind, HostExitRequest};
     use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU16};
 
     #[tokio::test]
@@ -131,15 +125,14 @@ mod tests {
                 .send(ClientFrame::Json(serde_json::json!({"id": 1, "ok": true})))
                 .unwrap();
             control
-                .send(ClientFrame::RestartRuntimeAfterWrite {
-                    inbox: inbox.clone(),
-                })
+                .send(ClientFrame::ExitRuntimeAfterWrite(
+                    HostExitRequest::after_receipt(inbox, HostExitKind::Restart),
+                ))
                 .unwrap();
             let task = tokio::spawn(
                 PeerWriter {
                     client_id: "mobile".into(),
                     session,
-                    inbox,
                     output,
                     lifetime,
                 }

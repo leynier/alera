@@ -1,4 +1,5 @@
 use super::*;
+use crate::terminal_host::client_exit_request::HostExitKind;
 
 impl ServerActor {
     /// Parse and dispatch one client line, then write the response. Malformed
@@ -9,8 +10,7 @@ impl ServerActor {
         client_id: u64,
         line: String,
     ) {
-        let mut restart_after_response = false;
-        let mut shutdown_after_response = false;
+        let mut exit_after_response = None;
         let decoded: Value = match serde_json::from_str(&line) {
             Ok(value) => value,
             // jsonDecode threw: no request id is available, so drop the client.
@@ -32,8 +32,11 @@ impl ServerActor {
         }
         let outcome: HostResult<Value> = match extract_request(obj) {
             Ok((request_type, payload)) => {
-                restart_after_response = request_type == "host.restart";
-                shutdown_after_response = request_type == "host.shutdown";
+                exit_after_response = match request_type.as_str() {
+                    "host.restart" => Some(HostExitKind::Restart),
+                    "host.shutdown" => Some(HostExitKind::Shutdown),
+                    _ => None,
+                };
                 if let Some(id) = request_id {
                     if (self.mutation_queue.has_runtime_mutations()
                         && conflicts_with_runtime_mutation(&request_type))
@@ -151,13 +154,10 @@ impl ServerActor {
             Ok(payload) => {
                 if let Some(id) = request_id {
                     self.client_write(client_id, ok_response(id, payload));
-                    if restart_after_response {
-                        self.restart_runtime_after_client_write(client_id);
+                    if let Some(kind) = exit_after_response {
+                        self.exit_runtime_after_client_write(client_id, kind);
                     }
-                    if shutdown_after_response {
-                        self.shutdown_runtime_after_client_write(client_id);
-                    }
-                } else if shutdown_after_response {
+                } else if exit_after_response == Some(HostExitKind::Shutdown) {
                     // There is no response to order against for a malformed
                     // request without an id, so preserve the legacy shutdown
                     // behavior for that case.
@@ -174,3 +174,7 @@ impl ServerActor {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "requests/host_exit_cases.rs"]
+mod host_exit_cases;
