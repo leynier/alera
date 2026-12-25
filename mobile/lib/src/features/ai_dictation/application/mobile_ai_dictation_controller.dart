@@ -7,6 +7,7 @@ import 'package:alera_mobile/src/features/ai_dictation/application/mobile_ai_dic
 import 'package:alera_mobile/src/features/ai_dictation/application/mobile_ai_dictation_settings_controller.dart';
 import 'package:alera_mobile/src/features/ai_dictation/application/mobile_ai_dictation_state.dart';
 import 'package:alera_mobile/src/features/ai_dictation/domain/mobile_ai_dictation_operation.dart';
+import 'package:alera_mobile/src/features/ai_dictation/domain/mobile_ai_dictation_segment.dart';
 import 'package:alera_mobile/src/features/ai_dictation/domain/mobile_ai_dictation_settings.dart';
 import 'package:alera_mobile/src/features/ai_dictation/domain/mobile_ai_dictation_transcript_assembler.dart';
 import 'package:alera_mobile/src/features/ai_dictation/infra/mobile_whisper_transcriber.dart';
@@ -34,7 +35,7 @@ const _capabilityChannel = MethodChannel(
 );
 const _onlineConsentVersion = 1;
 const _remoteConsentVersion = 1;
-const _recordingSegmentDuration = Duration(seconds: 30);
+const _recordingSegmentDuration = mobileAiDictationSegmentDuration;
 
 @riverpod
 Future<bool> mobileAiDictationOnDeviceAvailable(
