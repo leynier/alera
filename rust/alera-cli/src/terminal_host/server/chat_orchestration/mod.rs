@@ -59,6 +59,7 @@ mod wakes;
 
 pub(crate) use authorization::{BoundChat, OrchestrationCaller};
 pub(crate) use credentials::ChatCredentialLaunchHook;
+pub(crate) use models::{OrchestrationRequest, ParsedTarget};
 pub(crate) use owner_routing::{
     is_owner_scoped_verb, owner_scoped_capability, unsupported_on_host,
 };

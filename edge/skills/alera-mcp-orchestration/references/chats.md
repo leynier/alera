@@ -6,7 +6,7 @@ These tools are available only in the narrowed MCP server the runtime injects in
 
 The runtime reads a private credential file and binds every call to one chat generation. The host derives actor and scope; callers cannot supply either. A bound caller needs a live, unarchived turn. Credentials expire on provider switch or close; never replace a failed binding with an unbound server.
 
-Bound agents can read, delegate to, and message chats across known projects and connected hosts within their current runtime mode ceiling. Interrupting, configuring, answering requests, or cancelling work requires their own chat or descendant lineage. The credential does not replace an operating system sandbox.
+Bound agents can read, delegate to, and message chats across known projects and connected hosts within their current runtime mode ceiling. A chat on a remote host delegates to, configures, and answers agents only in that host's own workspaces; elsewhere it can read and message chats. Interrupting, configuring, answering requests, or cancelling work requires their own chat or descendant lineage. The credential does not replace an operating system sandbox.
 
 ## Choose A Target And Delegate
 

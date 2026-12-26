@@ -417,3 +417,65 @@ async fn a_hub_reply_keeps_the_error_shape_of_a_normal_response() {
     assert_eq!(conflict["errorCode"], "gitError", "{conflict}");
     assert_eq!(conflict["errorDetails"]["kind"], "conflict", "{conflict}");
 }
+
+#[tokio::test]
+async fn a_satellite_refuses_edits_that_belong_to_the_desktop() {
+    let (_root, mut actor, mut hub_frames, _cli_frames) = satellite().await;
+    let payload = json!({"id": "p1", "name": "Mine"});
+    assert!(
+        !actor
+            .try_forward_to_hub(CLI, 40, "agentProfile.upsert", &payload)
+            .await
+            .unwrap(),
+        "an ordinary runtime owns its profiles"
+    );
+    register_hub(&mut actor);
+    mark_as_satellite(&actor).await;
+    for verb in [
+        "agentProfile.upsert",
+        "projectConfig.upsert",
+        "workspace.upsert",
+    ] {
+        let error = actor
+            .try_forward_to_hub(CLI, 41, verb, &payload)
+            .await
+            .unwrap_err();
+        assert!(error.to_string().contains("on the desktop"), "{error}");
+        assert!(
+            !actor
+                .try_forward_to_hub(HUB, 42, verb, &payload)
+                .await
+                .unwrap(),
+            "the hub writes its own copies"
+        );
+    }
+    assert!(hub_frames.try_recv().is_err(), "nothing reached the hub");
+}
+
+#[tokio::test]
+async fn the_hub_refuses_work_a_satellite_places_on_the_desktop() {
+    let (root, actor, _hub_frames, _cli_frames) = satellite().await;
+    let pool = HubSelfClientPool::default();
+    for (verb, payload) in [
+        (
+            "agentProfile.upsert",
+            json!({"id": "p1", "command": "true"}),
+        ),
+        (
+            "workspace.createManaged",
+            json!({"projectId": "p1", "hostId": "local"}),
+        ),
+    ] {
+        let error = answer_reverse_request(
+            &pool,
+            &actor.runtime_store,
+            root.path(),
+            "lab",
+            verb,
+            payload,
+        )
+        .await
+        .unwrap_err();
+        assert!(error.to_string().contains("on the desktop"), "{error}");
+    }
+}
