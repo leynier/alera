@@ -23,8 +23,9 @@ pub fn format_message_banner(message: &OrchestrationMessage) -> String {
             _ => "Message",
         };
         format!(
-            "[Alera] {kind} from {from}, id {id}",
+            "[Alera] {kind} from {from}{via}, id {id}",
             from = message.from_handle,
+            via = external_origin_suffix(message),
             id = message.id,
         )
     }];
@@ -62,7 +63,7 @@ pub fn format_message_banner(message: &OrchestrationMessage) -> String {
     lines.join("\n")
 }
 
-/// Longest MCP client name shown in a banner; the name is self-asserted.
+/// Longest client or host name shown in a banner.
 const ORIGIN_CLIENT_NAME_MAX_CHARS: usize = 64;
 
 fn external_origin_suffix(message: &OrchestrationMessage) -> String {
@@ -74,18 +75,30 @@ fn external_origin_suffix(message: &OrchestrationMessage) -> String {
     match field("surface") {
         Some("desktop") => " via Alera desktop".to_string(),
         Some("mobile") => " via Alera mobile".to_string(),
-        Some("mcp") => {
-            let name: String = field("clientName")
-                .or_else(|| field("clientId"))
-                .unwrap_or("an MCP client")
-                .chars()
-                .filter(|character| !character.is_control())
-                .take(ORIGIN_CLIENT_NAME_MAX_CHARS)
-                .collect();
-            format!(" via {} (MCP)", name.trim())
-        }
+        Some("host") => format!(
+            " via remote host {}",
+            origin_name(field("hostName").or_else(|| field("hostId")), "unknown")
+        ),
+        // The name is self-asserted.
+        Some("mcp") => format!(
+            " via {} (MCP)",
+            origin_name(
+                field("clientName").or_else(|| field("clientId")),
+                "an MCP client"
+            )
+        ),
         _ => String::new(),
     }
+}
+
+fn origin_name(name: Option<&str>, unnamed: &str) -> String {
+    let name: String = name
+        .unwrap_or(unnamed)
+        .chars()
+        .filter(|character| !character.is_control())
+        .take(ORIGIN_CLIENT_NAME_MAX_CHARS)
+        .collect();
+    name.trim().to_string()
 }
 
 /// How many leading messages fit in one injected batch. Delivery pastes only
@@ -280,6 +293,16 @@ mod tests {
         assert!(
             banner.starts_with("[Alera] Question from ext:mcp via an MCP client (MCP), id msg_1")
         );
+    }
+
+    #[test]
+    fn a_message_of_a_remote_host_says_so() {
+        let mut remote = message(OrchestrationMessagePriority::Normal);
+        remote.external_meta = Some(serde_json::json!({
+            "origin": {"surface": "host", "hostId": "h-1", "hostName": "La\u{7}b"},
+        }));
+        assert!(format_message_banner(&remote)
+            .starts_with("[Alera] Message from term_a via remote host Lab, id msg_1"));
     }
 
     #[test]

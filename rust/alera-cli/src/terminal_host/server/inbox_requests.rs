@@ -350,7 +350,10 @@ impl ServerActor {
 
     async fn inbox_ask(&mut self, client_id: u64, payload: &Value) -> HostResult<Value> {
         let body = require_string(payload, "body")?;
-        let origin = self.inbox_ask_origin(client_id, payload)?;
+        let origin = match self.remote_host_origin(payload).await {
+            Some(origin) => origin,
+            None => self.inbox_ask_origin(client_id, payload)?,
+        };
         let request_key = origin::request_key(payload)?;
         // A follow-up names any question of its thread and inherits the
         // thread's inbox and recipient unless they are given explicitly; a

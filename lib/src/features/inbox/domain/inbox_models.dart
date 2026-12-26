@@ -117,6 +117,7 @@ class const InboxOrigin({
   required final String surface,
   final String? deviceName,
   final String? clientName,
+  final String? hostName,
 }) {
   factory InboxOrigin.fromJson(Map<String, Object?> json) => InboxOrigin(
     surface: _optionalString(json['surface']) ?? 'cli',
@@ -124,12 +125,14 @@ class const InboxOrigin({
     clientName:
         _optionalString(json['clientName']) ??
         _optionalString(json['clientId']),
+    hostName: _optionalString(json['hostName']),
   );
 
   String get label => switch (surface) {
     'desktop' => 'Alera desktop',
     'mobile' =>
       deviceName == null ? 'Alera mobile' : 'Alera mobile, $deviceName',
+    'host' => hostName == null ? 'Remote host' : 'Remote host $hostName',
     'mcp' => clientName == null ? 'MCP client' : '$clientName (MCP)',
     _ => 'CLI',
   };

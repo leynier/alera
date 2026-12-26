@@ -158,8 +158,9 @@ pub enum ServerCommand {
     RequestedRestart,
     AgentHookEvent {
         event: AgentHookEvent,
-        /// Republished by a satellite: its processes are not this host's.
-        relayed: bool,
+        /// The satellite that republished it: its processes are not this
+        /// host's, and it reports for its own terminals only.
+        relayed_from: Option<String>,
     },
     SshBootstrapProgress {
         progress: SshTargetBootstrapProgress,

@@ -139,14 +139,13 @@ impl ServerActor {
                 self.relay_remote_agent_chat_event(host_id, event_name, payload);
             }
             AGENT_HOOK_EVENT => {
-                // `handle_agent_hook_event` only accepts a hook whose session,
-                // tab and workspace match a session this runtime owns, which is
-                // what keeps a satellite from reporting for anything but the
+                // The actor accepts it only for a session whose workspace is on
+                // this host, so a satellite reports for nothing but the
                 // terminals the hub proxies to it.
                 if let Some(event) = hook_event_from_payload(payload) {
                     let _ = self.inbox.send(ServerCommand::AgentHookEvent {
                         event,
-                        relayed: true,
+                        relayed_from: Some(host_id.to_string()),
                     });
                 }
             }
@@ -217,6 +216,19 @@ impl ServerActor {
         let _ = self
             .orchestration_agent_status(&json!({ "entries": entries }))
             .await;
+    }
+
+    /// Whether `session_id` is a hub session whose workspace lives on `host_id`.
+    pub(super) async fn session_is_on_host(&self, session_id: &str, host_id: &str) -> bool {
+        let Some(session) = self.sessions.get(session_id) else {
+            return false;
+        };
+        self.runtime_store
+            .find_workspace(&session.workspace_id)
+            .await
+            .ok()
+            .flatten()
+            .is_some_and(|workspace| workspace.host_id == host_id)
     }
 
     /// The hub sessions whose workspace lives on `host_id`.
@@ -290,6 +302,10 @@ fn relayed_entries(
     }
     entries
 }
+
+#[cfg(test)]
+#[path = "remote_terminal_state_tests.rs"]
+mod terminal_state_tests;
 
 #[cfg(test)]
 mod tests {

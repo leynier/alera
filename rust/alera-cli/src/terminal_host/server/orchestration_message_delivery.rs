@@ -103,6 +103,14 @@ impl ServerActor {
             .is_some_and(|adapter| adapter.accepts_queued_input)
     }
 
+    /// What this host sees in the terminal itself, whatever was reported about
+    /// an agent in it.
+    pub(super) fn is_at_shell_prompt(&self, handle: &str) -> bool {
+        self.sessions
+            .get(handle)
+            .is_some_and(Session::is_at_shell_prompt)
+    }
+
     /// What a `delivery = now` message to `handle` would do right now.
     pub(super) fn delivery_mode_for(&self, handle: &str) -> DeliveryMode {
         if self.is_active_coordinator_handle(handle) {
@@ -115,6 +123,9 @@ impl ServerActor {
             return DeliveryMode::Unavailable;
         };
         if presence.accepts_injection() || self.accepts_mid_turn_paste(handle) {
+            if self.is_at_shell_prompt(handle) {
+                return DeliveryMode::Unavailable;
+            }
             DeliveryMode::PastedNow
         } else {
             DeliveryMode::QueuedAtTurnEnd
@@ -131,7 +142,7 @@ impl ServerActor {
         if !self.sessions.get(handle).is_some_and(Session::running) {
             return DeliveryMode::Unavailable;
         }
-        if self.agent_presence.get(handle).is_none() {
+        if self.agent_presence.get(handle).is_none() || self.is_at_shell_prompt(handle) {
             return DeliveryMode::Unavailable;
         }
         let pasted = if self.agent_presence.is_injection_ready(handle) {

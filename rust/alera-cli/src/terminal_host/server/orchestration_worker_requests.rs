@@ -279,6 +279,7 @@ impl ServerActor {
                 workspace_id: Some(dispatch.workspace_id.clone()),
                 task_id: Some(dispatch.task_id.clone()),
                 dispatch_id: Some(dispatch.id.clone()),
+                external_meta: self.remote_message_meta(payload).await,
                 ..NewOrchestrationMessage::default()
             })
             .await

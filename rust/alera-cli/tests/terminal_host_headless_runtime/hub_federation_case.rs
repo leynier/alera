@@ -1,6 +1,9 @@
 use super::host_link_mirror_case::hub_and_satellite_with_kind;
 use super::*;
 
+#[path = "remote_terminal_state_case.rs"]
+mod remote_terminal_state_case;
+
 fn satellite_cli(satellite: &std::path::Path, arguments: &[&str]) -> std::process::Output {
     let mut command = windowless_command(env!("CARGO_BIN_EXE_alera"));
     command.args([

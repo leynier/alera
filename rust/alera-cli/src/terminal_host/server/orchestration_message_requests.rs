@@ -68,6 +68,7 @@ impl ServerActor {
             explicit_thread_id
         };
 
+        let external_meta = self.remote_message_meta(payload).await;
         let mut inserted = Vec::new();
         for recipient in &recipients {
             let message = self
@@ -87,6 +88,7 @@ impl ServerActor {
                     dispatch_id: optional_string(payload, "dispatchId"),
                     expires_at: optional_string(payload, "expiresAt"),
                     delivery,
+                    external_meta: external_meta.clone(),
                     ..NewOrchestrationMessage::default()
                 })
                 .await
@@ -275,6 +277,7 @@ impl ServerActor {
                 dispatch_id: original.dispatch_id.clone(),
                 reply_to_id: Some(original.id.clone()),
                 delivery: MessageDelivery::TurnEnd,
+                external_meta: self.remote_message_meta(payload).await,
                 ..NewOrchestrationMessage::default()
             })
             .await
@@ -394,6 +397,7 @@ impl ServerActor {
                     .or_else(|| optional_string(payload, "dispatchId")),
                 expires_at: optional_string(payload, "expiresAt"),
                 delivery,
+                external_meta: self.remote_message_meta(payload).await,
                 ..NewOrchestrationMessage::default()
             })
             .await
