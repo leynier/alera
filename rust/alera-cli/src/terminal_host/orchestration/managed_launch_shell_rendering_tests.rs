@@ -50,7 +50,7 @@ fn codex_managed_prompt_follows_the_option_terminator_on_every_shell() {
     );
     assert_eq!(
         render_managed_launch(&launch, "cmd.exe"),
-        "\"codex\" \"--search\" \"--\" \"- Review why it's pending\n- Implement memory\""
+        "\"codex\" \"--search\" \"--\" \"- Review why it's pending - Implement memory\""
     );
 }
 

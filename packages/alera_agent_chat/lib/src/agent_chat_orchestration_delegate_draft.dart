@@ -14,6 +14,9 @@ enum AgentChatTaskTargetKind(final String label) {
 
 const Object _keep = Object();
 
+/// Same limit as the branch suggested for an issue.
+const int _maxTaskBranchLength = 48;
+
 /// A change to the form, applied to its latest draft rather than to the one a
 /// widget saw when it last built, so two quick edits never undo each other.
 typedef AgentChatDelegateDraftEdit = AgentChatDelegateDraft Function(
@@ -120,7 +123,9 @@ class const AgentChatDelegateDraft({
     return null;
   }
 
-  AgentChatTaskTarget? get target => switch (targetKind) {
+  AgentChatTaskTarget? get target => _targetFor('');
+
+  AgentChatTaskTarget? _targetFor(String requestId) => switch (targetKind) {
     AgentChatTaskTargetKind.chat => switch (chatId) {
       final id? => AgentChatTaskChatTarget(id),
       null => null,
@@ -134,7 +139,11 @@ class const AgentChatDelegateDraft({
         projectId: id,
         hostId: hostId,
         mode: mode,
-        branch: _text(branch),
+        branch: switch (mode) {
+          AgentChatWorkspaceMode.worktree =>
+            _text(branch) ?? _taskBranch(requestId),
+          AgentChatWorkspaceMode.shared => _text(branch),
+        },
         sourceBranch: _text(sourceBranch),
         name: _text(workspaceName),
         parentWorkspaceId: parentWorkspaceId,
@@ -146,7 +155,7 @@ class const AgentChatDelegateDraft({
 
   /// The delegation this draft describes; only valid without a [problem].
   AgentChatDelegateInput toInput(String requestId) {
-    final target = this.target;
+    final target = _targetFor(requestId);
     if (problem != null || target == null) {
       throw StateError(problem ?? 'The task has no target.');
     }
@@ -176,6 +185,29 @@ class const AgentChatDelegateDraft({
   String get fingerprint {
     final payload = toInput('').toJson()..remove('requestId');
     return jsonEncode(payload);
+  }
+
+  /// The runtime requires a branch for a worktree, so an empty field is named
+  /// for the task here. The end of the request id keeps two delegations of the
+  /// same task apart, while a retry of one request keeps its name.
+  String _taskBranch(String requestId) {
+    final words = (_text(title) ?? task)
+        .toLowerCase()
+        .split(RegExp('[^a-z0-9]+'))
+        .where((word) => word.isNotEmpty);
+    var slug = '';
+    for (final word in words) {
+      final next = slug.isEmpty ? word : '$slug-$word';
+      if (next.length > _maxTaskBranchLength) {
+        if (slug.isEmpty) slug = word.substring(0, _maxTaskBranchLength);
+        break;
+      }
+      slug = next;
+    }
+    if (slug.isEmpty) slug = 'task';
+    final id = requestId.toLowerCase().replaceAll(RegExp('[^a-z0-9]+'), '');
+    final suffix = id.length > 6 ? id.substring(id.length - 6) : id;
+    return suffix.isEmpty ? slug : '$slug-$suffix';
   }
 
   static String? _text(String value) {

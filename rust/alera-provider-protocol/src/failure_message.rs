@@ -37,8 +37,13 @@ fn request_too_large(raw: &str) -> bool {
     }
     let mut rest = raw.trim_start();
     for prefix in ["api error", "error", "http", "status"] {
-        if rest.len() >= prefix.len() && rest[..prefix.len()].eq_ignore_ascii_case(prefix) {
-            rest = rest[prefix.len()..].trim_start();
+        // `raw` is any text a gateway sent, so the prefix length may fall
+        // inside a character.
+        let Some((head, tail)) = rest.split_at_checked(prefix.len()) else {
+            continue;
+        };
+        if head.eq_ignore_ascii_case(prefix) {
+            rest = tail.trim_start();
             rest = rest.strip_prefix(':').unwrap_or(rest).trim_start();
             break;
         }
@@ -85,6 +90,9 @@ mod tests {
             "4130 tokens used",
             "Error: 500",
             "context window has 413k tokens",
+            "请求过大",
+            "Ошибка сервера",
+            "é",
         ] {
             assert_eq!(curated_failure_message(raw), None, "{raw}");
         }

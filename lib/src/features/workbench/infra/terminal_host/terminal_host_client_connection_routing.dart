@@ -242,10 +242,4 @@ extension _TerminalHostConnectionRouting on SocketTerminalHostClient {
       runtimeControlFile: File(p.join(runtimeDir.path, 'runtime-host.json')),
     );
   }
-
-  String _newTokenImpl() {
-    final random = Random.secure();
-    final bytes = List<int>.generate(32, (_) => random.nextInt(256));
-    return base64UrlEncode(bytes);
-  }
 }

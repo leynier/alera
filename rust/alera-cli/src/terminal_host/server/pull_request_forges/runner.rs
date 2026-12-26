@@ -75,7 +75,13 @@ impl ForgeRunner for LocalRunner {
             .or_insert_with(|| "1".into());
         env.entry("NO_PROMPT".into()).or_insert_with(|| "1".into());
         env.entry("NO_COLOR".into()).or_insert_with(|| "1".into());
-        let mut command = super::local_command::forge_command(program, args, &self.cwd, &env);
+        let mut command = alera_core::shell_command::shell_command(
+            program,
+            args,
+            Some(&self.cwd),
+            Some(&env),
+            true,
+        );
         crate::login_shell_environment::apply_login_shell_environment(
             &mut command,
             &env.clone().into_iter().collect::<BTreeMap<_, _>>(),

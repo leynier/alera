@@ -99,6 +99,43 @@ void main() {
     );
   });
 
+  test('an empty worktree branch is named for the task', () {
+    final draft = const AgentChatDelegateDraft().copyWith(
+      targetKind: AgentChatTaskTargetKind.newWorkspace,
+      task: '  Port the parser, keep its tests!\nMore detail ',
+      projectId: 'project-1',
+      providerInstanceId: 'codex',
+    );
+    String? branch(AgentChatDelegateDraft draft, String requestId) =>
+        (draft.toInput(requestId).target as AgentChatTaskNewWorkspaceTarget)
+            .branch;
+
+    expect(
+      branch(draft, 'request-AB12-cd34ef'),
+      'port-the-parser-keep-its-tests-more-detail-cd34ef',
+    );
+    expect(
+      branch(draft, 'request-AB12-cd34ef'),
+      branch(draft, 'request-AB12-cd34ef'),
+      reason: 'a retry must send the same request',
+    );
+    expect(branch(draft, 'request-2'), isNot(branch(draft, 'request-3')));
+    expect(
+      branch(draft.copyWith(title: 'Parser Port'), 'id-000001'),
+      'parser-port-000001',
+    );
+    expect(branch(draft.copyWith(task: '移植'), 'id-000001'), 'task-000001');
+    expect(
+      branch(draft.copyWith(task: 'x' * 80), 'id-000001'),
+      '${'x' * 48}-000001',
+    );
+    expect(branch(draft.copyWith(branch: ' feat/a '), 'id-000001'), 'feat/a');
+    expect(
+      branch(draft.copyWith(mode: AgentChatWorkspaceMode.shared), 'id-000001'),
+      isNull,
+    );
+  });
+
   test('copyWith clears nullable fields only when asked', () {
     const draft = AgentChatDelegateDraft(
       chatId: 'chat-1',

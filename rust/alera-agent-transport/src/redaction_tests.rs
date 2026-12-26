@@ -158,3 +158,41 @@ fn redacting_twice_is_stable() {
     assert!(once.contains(REDACTED));
     assert_eq!(redact_secrets(&once), once);
 }
+
+#[test]
+fn masks_every_part_of_an_authorization_header() {
+    for text in [
+        r#"Authorization: Digest username="Mufasa", realm="r", uri="/x", response="s3cret""#,
+        r#"Authorization: Digest username=Mufasa,realm="r",response=s3cret, qop=auth"#,
+        r#"{"authorization":"Digest username=\"Mufasa\", response=\"s3cret\"","host":"example.com"}"#,
+        r#"{\"authorization\":\"Digest username=\\\"Mufasa\\\", response=\\\"s3cret\\\"\",\"host\":\"example.com\"}"#,
+        r#"{\"authorization\":\"Basic s3cret\",\"host\":\"example.com\"}"#,
+        "Authorization: AWS4-HMAC-SHA256 Credential=Mufasa/us-east-1/s3/aws4_request, \
+         SignedHeaders=host;x-amz-date, Signature=s3cret",
+        r#"{'Authorization': 'Digest username="Mufasa", response="s3cret"', 'host': 'example.com'}"#,
+        r#"curl -H 'Authorization: Digest username="Mufasa", response="s3cret"' https://example.com"#,
+        r#"Authorization: Digest username="Mufasa", response="s3cret cut"#,
+        "{authorization: [Basic s3cret], host: [example.com]}",
+        r#"{"authorization":["Basic s3cret"],"host":"example.com"}"#,
+        r#"curl -H "Authorization: Digest username=\"Mufasa\", response=\"s3cret\"" https://example.com"#,
+        "Authorization: Digest username=\"Mufasa\",\r\n response=\"s3cret\"\r\nHost: example.com",
+        "Authorization: token s3cret",
+        "Authorization: Negotiate s3cret==",
+        r"Authorization: Basic Mufasa\s3cret",
+        "authorization: retry password: s3cret, host=example.com",
+    ] {
+        let redacted = redact_secrets(text);
+        assert!(!redacted.contains("s3cret"), "{redacted}");
+        assert!(!redacted.contains("Mufasa"), "{redacted}");
+        assert!(redacted.contains(REDACTED), "{redacted}");
+        assert_eq!(
+            text.contains("example.com"),
+            redacted.contains("example.com"),
+            "{redacted}"
+        );
+    }
+    let plain = "authorization failed for example.com, retry=3";
+    assert_eq!(redact_secrets(plain), plain);
+    let retry = redact_secrets("authorization: pending retry=3, host=example.com");
+    assert!(retry.contains("host=example.com"), "{retry}");
+}

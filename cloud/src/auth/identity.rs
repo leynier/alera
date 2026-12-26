@@ -181,12 +181,15 @@ pub(crate) async fn ensure_client(
             ));
         }
     }
+    // A transfer hides the runtime until it signs in to its new account, which
+    // is this sign-in: any other account was rejected above.
     sqlx::query(
         r#"
         INSERT INTO runtimes (id, account_id, name, created_at, last_seen_at)
         VALUES ($1, $2, $3, $4, $4)
         ON CONFLICT (id) DO UPDATE
-        SET name = EXCLUDED.name, last_seen_at = EXCLUDED.last_seen_at
+        SET name = EXCLUDED.name, last_seen_at = EXCLUDED.last_seen_at,
+            transferred_at = NULL
         "#,
     )
     .bind(runtime_id)

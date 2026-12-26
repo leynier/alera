@@ -225,7 +225,7 @@ fn quote_argument(value: &str, family: ShellFamily) -> String {
     match family.kind {
         ShellKind::Posix => format!("'{}'", value.replace('\'', "'\"'\"'")),
         ShellKind::PowerShell => format!("'{}'", value.replace('\'', "''")),
-        ShellKind::Cmd => format!("\"{}\"", value.replace('"', "\"\"")),
+        ShellKind::Cmd => super::agent_startup_command::cmd_argument(value),
     }
 }
 

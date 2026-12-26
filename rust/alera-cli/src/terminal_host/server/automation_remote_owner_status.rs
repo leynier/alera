@@ -20,8 +20,29 @@ const OWNER_STATUS_TIMEOUT: Duration = Duration::from_secs(15);
 #[derive(Debug, Clone, Default)]
 pub(super) struct RemoteOwnerState {
     host_id: String,
+    /// The attempt's session. A retry keeps the run id and starts another
+    /// session, which the answer about the old one says nothing about.
+    session_id: Option<String>,
     state: Option<String>,
     asking: bool,
+}
+
+impl RemoteOwnerState {
+    /// Forgets the answer, and any question in flight, when they are about
+    /// another host or session.
+    fn follow(&mut self, host_id: &str, session_id: Option<&str>) {
+        if !self.is_about(host_id, session_id) {
+            *self = Self {
+                host_id: host_id.to_string(),
+                session_id: session_id.map(str::to_string),
+                ..Self::default()
+            };
+        }
+    }
+
+    fn is_about(&self, host_id: &str, session_id: Option<&str>) -> bool {
+        self.host_id == host_id && self.session_id.as_deref() == session_id
+    }
 }
 
 impl ServerActor {
@@ -37,12 +58,7 @@ impl ServerActor {
             .automation_remote_owner_states
             .entry(run.id.clone())
             .or_default();
-        if entry.host_id != host {
-            *entry = RemoteOwnerState {
-                host_id: host.to_string(),
-                ..RemoteOwnerState::default()
-            };
-        }
+        entry.follow(host, run.session_id.as_deref());
         let cached = entry.state.clone();
         if entry.asking {
             return cached;
@@ -52,6 +68,7 @@ impl ServerActor {
         let inbox = self.inbox.clone();
         let run_id = run.id.clone();
         let host_id = host.to_string();
+        let session_id = run.session_id.clone();
         tokio::spawn(async move {
             let state = link
                 .request_with_timeout("automation.ownerStatus", owner, OWNER_STATUS_TIMEOUT)
@@ -66,6 +83,7 @@ impl ServerActor {
             let _ = inbox.send(ServerCommand::AutomationRemoteOwnerStatus {
                 run_id,
                 host_id,
+                session_id,
                 state,
             });
         });
@@ -91,12 +109,13 @@ impl ServerActor {
         &mut self,
         run_id: String,
         host_id: String,
+        session_id: Option<String>,
         state: Option<String>,
     ) {
         let Some(entry) = self.automation_remote_owner_states.get_mut(&run_id) else {
             return;
         };
-        if entry.host_id != host_id {
+        if !entry.is_about(&host_id, session_id.as_deref()) {
             return;
         }
         entry.asking = false;
@@ -105,5 +124,52 @@ impl ServerActor {
         }
         entry.state = state;
         self.reconcile_automation_runs().await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashMap;
+
+    use super::super::actor_test_harness::test_actor;
+    use super::*;
+
+    #[test]
+    fn a_new_attempt_forgets_what_was_said_about_the_last_one() {
+        let mut entry = RemoteOwnerState::default();
+        entry.follow("lab", Some("attempt-1"));
+        entry.state = Some("exited".into());
+        entry.follow("lab", Some("attempt-1"));
+        assert_eq!(entry.state.as_deref(), Some("exited"));
+
+        entry.asking = true;
+        entry.follow("lab", Some("attempt-2"));
+        assert_eq!(entry.state, None);
+        assert!(!entry.asking, "the new session is asked about at once");
+
+        entry.state = Some("running".into());
+        entry.follow("other", Some("attempt-2"));
+        assert_eq!(entry.state, None);
+    }
+
+    #[tokio::test]
+    async fn a_late_answer_about_the_last_attempt_is_dropped() {
+        let root = tempfile::tempdir().unwrap();
+        let mut actor = test_actor(&root, HashMap::new(), HashMap::new()).await;
+        let mut entry = RemoteOwnerState::default();
+        entry.follow("lab", Some("attempt-2"));
+        actor
+            .automation_remote_owner_states
+            .insert("run".into(), entry);
+
+        actor
+            .finish_automation_remote_owner_status(
+                "run".into(),
+                "lab".into(),
+                Some("attempt-1".into()),
+                Some("exited".into()),
+            )
+            .await;
+        assert_eq!(actor.automation_remote_owner_states["run"].state, None);
     }
 }

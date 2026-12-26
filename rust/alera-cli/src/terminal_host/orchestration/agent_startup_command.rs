@@ -135,8 +135,16 @@ fn quote_argument(value: &str, family: ShellFamily) -> String {
     match family {
         ShellFamily::Posix => format!("'{}'", value.replace('\'', "'\"'\"'")),
         ShellFamily::PowerShell => format!("'{}'", value.replace('\'', "''")),
-        ShellFamily::Cmd => format!("\"{}\"", value.replace('"', "\"\"")),
+        ShellFamily::Cmd => cmd_argument(value),
     }
+}
+
+/// One argument on a line typed into `cmd.exe`. A doubled quote keeps the rest
+/// quoted. A line break has no quoted form: `cmd.exe` ends the command there
+/// and would run what follows as the next one, so a prompt loses its breaks.
+pub(super) fn cmd_argument(value: &str) -> String {
+    let one_line = value.replace("\r\n", " ").replace(['\r', '\n'], " ");
+    format!("\"{}\"", one_line.replace('"', "\"\""))
 }
 
 #[cfg(test)]
@@ -183,7 +191,15 @@ mod tests {
                 "- Review \"context\"\n- Implement memory",
                 "C:\\Windows\\cmd.exe"
             ),
-            "codex --search -- \"- Review \"\"context\"\"\n- Implement memory\""
+            "codex --search -- \"- Review \"\"context\"\" - Implement memory\""
+        );
+    }
+
+    #[test]
+    fn a_cmd_argument_never_ends_the_command_early() {
+        assert_eq!(
+            cmd_argument("first\r\nsecond\nthird\rfourth & \"fifth\""),
+            "\"first second third fourth & \"\"fifth\"\"\""
         );
     }
 

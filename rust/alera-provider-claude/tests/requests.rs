@@ -50,6 +50,58 @@ async fn approval_request_round_trips_and_keeps_request_id() {
             && frame["response"]["request_id"] == "permission-native-id"));
 }
 
+/// An approval left open overnight still takes its answer. The clock is moved by
+/// hand: the scripted transport never idles, so a paused clock never advances
+/// on its own.
+#[tokio::test]
+async fn an_approval_waits_for_as_long_as_the_person_takes() {
+    let request = json!({
+        "type": "control_request",
+        "request_id": "permission-late",
+        "request": {
+            "subtype": "can_use_tool",
+            "tool_name": "Bash",
+            "input": {"command": "ls"},
+            "tool_use_id": "tool-1"
+        }
+    });
+    let (mut provider, handle) = started_provider([initialize_response(), request]).await;
+    provider
+        .send_turn(TurnInput::text("app-thread", "run"))
+        .await
+        .unwrap();
+    let request = loop {
+        let event = provider.next_event().await.unwrap().unwrap();
+        if let Some(request) = event.runtime_request {
+            break request;
+        }
+    };
+
+    tokio::time::pause();
+    tokio::time::advance(std::time::Duration::from_secs(12 * 60 * 60)).await;
+    // Lets a deadline that passed run its course.
+    for _ in 0..200 {
+        tokio::task::yield_now().await;
+    }
+    provider
+        .respond(RuntimeResponse::Approval {
+            request_id: request.request_id,
+            decision: ApprovalDecision::Accept,
+            updated_input: None,
+            feedback: None,
+        })
+        .await
+        .unwrap();
+    tokio::task::yield_now().await;
+    let writes = handle.writes.lock().unwrap();
+    let answers: Vec<_> = writes
+        .iter()
+        .filter(|frame| frame["response"]["request_id"] == "permission-late")
+        .collect();
+    assert_eq!(answers.len(), 1, "{answers:?}");
+    assert_eq!(answers[0]["response"]["response"]["behavior"], "allow");
+}
+
 #[tokio::test]
 async fn declining_with_feedback_tells_the_agent_why() {
     let request = json!({

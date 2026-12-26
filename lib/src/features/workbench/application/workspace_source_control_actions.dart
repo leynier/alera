@@ -86,6 +86,53 @@ mixin _WorkspaceSourceControlActions on _$WorkspaceSourceControlController {
     });
   }
 
+  Future<void> stageEntries(List<GitChangeEntry> entries) => _run(
+    .stage,
+    (backend) => _forEachActionPath(
+      entries.where((entry) => entry.canStageFromParent),
+      (area, filePath) => backend.stageArea(
+        path: workspacePath,
+        area: area,
+        filePath: filePath,
+      ),
+    ),
+  );
+
+  Future<void> unstageEntries(List<GitChangeEntry> entries) => _run(
+    .unstage,
+    (backend) => _forEachActionPath(
+      entries.where((entry) => entry.canUnstageFromParent),
+      (area, filePath) => backend.unstageArea(
+        path: workspacePath,
+        area: area,
+        filePath: filePath,
+      ),
+    ),
+  );
+
+  Future<void> discardEntries(List<GitChangeEntry> entries) => _run(
+    .discard,
+    (backend) => _forEachActionPath(
+      entries.where((entry) => entry.canDiscardFromParent),
+      (area, filePath) => backend.discardArea(
+        path: workspacePath,
+        area: area,
+        filePath: filePath,
+      ),
+    ),
+  );
+
+  Future<void> _forEachActionPath(
+    Iterable<GitChangeEntry> entries,
+    Future<void> Function(GitChangeArea area, String filePath) operation,
+  ) async {
+    for (final entry in entries) {
+      for (final filePath in _actionPaths(entry)) {
+        await operation(entry.area, filePath);
+      }
+    }
+  }
+
   Future<void> commit(String message) => _run(
     .commit,
     (backend) => backend.commit(path: workspacePath, message: message.trim()),

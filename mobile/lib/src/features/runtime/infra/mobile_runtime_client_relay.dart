@@ -41,6 +41,24 @@ mixin MobileRuntimeClientRelay {
     return payload;
   }
 
+  Future<void> _sendTransport(String encoded) async {
+    final session = _relaySession;
+    if (session == null) {
+      _channel.sink.add(encoded);
+      return;
+    }
+    final clear = utf8.encode(encoded);
+    // Sealing it would fail the whole transport and every other request.
+    if (clear.length > maxRelayPlaintextBytes) {
+      throw const RelayRequestTooLargeException();
+    }
+    final payload = await session.seal(clear);
+    if (!isConnectionUsable) return;
+    for (final fragment in fragmentRelayPayload(payload)) {
+      _channel.sink.add(wrapRelayFrame(_relayClientId!, fragment));
+    }
+  }
+
   Future<void> _handleRelayHandshakeMessage(Object? raw) async {
     try {
       final bytes = _messageBytes(raw);

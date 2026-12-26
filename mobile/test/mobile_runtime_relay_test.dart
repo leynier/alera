@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:alera_mobile/src/features/accounts/infra/alera_cloud_api.dart';
+import 'package:alera_mobile/src/features/ai_dictation/domain/mobile_ai_dictation_segment.dart';
 import 'package:alera_mobile/src/features/runtime/domain/host_reachability.dart';
 
 import 'package:alera_mobile/src/features/accounts/domain/cloud_account_session.dart';
@@ -121,6 +123,65 @@ void main() {
     );
     expect(client.isConnectionUsable, isFalse);
   });
+
+  test(
+    'Relay carries a full dictation segment and survives a larger request',
+    () async {
+      final runtimeIdentity = await RelayIdentityKeyPair.generate();
+      final mobileIdentity = await RelayIdentityKeyPair.generate();
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final sockets = <WebSocket>[];
+      final served = <Future<void>>[];
+      final listener = server.listen((request) async {
+        final socket = await WebSocketTransformer.upgrade(request);
+        sockets.add(socket);
+        served.add(_serve(socket, runtimeIdentity, <Map<String, Object?>>[]));
+      });
+      final client = await MobileRuntimeClient.connectRelay(
+        grant: CloudRelayGrant(
+          grant: 'test-grant',
+          relayUrl: Uri.parse('ws://127.0.0.1:${server.port}'),
+          expiresIn: 120,
+          accountId: 'account',
+          runtimeId: 'runtime',
+          clientId: 'phone',
+          clientKind: 'mobile',
+          clientKeyVersion: 1,
+          clientPublicKey: base64UrlNoPadding(mobileIdentity.publicBytes),
+          runtimePublicKey: base64UrlNoPadding(runtimeIdentity.publicBytes),
+        ),
+        identity: mobileIdentity,
+      );
+      addTearDown(() async {
+        await client.dispose();
+        for (final socket in sockets) {
+          await socket.close();
+        }
+        await listener.cancel();
+        await server.close(force: true);
+        await Future.wait(served);
+      });
+      await client.authenticateRelay();
+
+      // 16 kHz mono PCM16 with a WAV header, plus a second of late rotation.
+      String wav(Duration duration) =>
+          base64Encode(Uint8List(44 + (duration.inMilliseconds + 1000) * 32));
+      final segment = <String, Object?>{
+        'audioBase64': wav(mobileAiDictationSegmentDuration),
+        'initialPrompt': '\u00f1' * 240,
+      };
+      expect(await client.requestMap('echo', segment), segment);
+
+      await expectLater(
+        client.requestMap('echo', {
+          'audioBase64': wav(const Duration(seconds: 30)),
+        }),
+        throwsA(isA<RelayRequestTooLargeException>()),
+      );
+      expect(client.isConnectionUsable, isTrue);
+      expect(await client.requestMap('echo', {'after': true}), {'after': true});
+    },
+  );
 
   test('Relay authenticates and reconnects with fresh encryption', () async {
     final runtimeIdentity = await RelayIdentityKeyPair.generate();

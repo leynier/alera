@@ -129,7 +129,14 @@ impl RuntimeStore {
                     );
                 }
             }
-            deadlines.push(Some(Utc::now() + Duration::seconds(5)));
+            // A deadline that already passed had its tick, and the run is still
+            // here because nothing ends it that way: an agent chat run ignores
+            // the inactivity limit, and a trashed automation is never resumed.
+            // The poll below covers it; its own deadline would wake at once,
+            // for ever.
+            let now = Utc::now();
+            deadlines.retain(|deadline| deadline.is_some_and(|at| at > now));
+            deadlines.push(Some(now + Duration::seconds(5)));
             for deadline in deadlines.into_iter().flatten() {
                 nearest =
                     Some(nearest.map_or(deadline, |current: DateTime<Utc>| current.min(deadline)));

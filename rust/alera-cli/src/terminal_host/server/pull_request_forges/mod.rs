@@ -17,7 +17,6 @@ mod gitlab;
 mod identity;
 mod input_file;
 mod links;
-mod local_command;
 mod mappers;
 mod model;
 mod provider;

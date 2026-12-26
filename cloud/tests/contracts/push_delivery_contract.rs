@@ -346,6 +346,36 @@ async fn account_enrollment_and_push_contract() -> anyhow::Result<()> {
     let target_mobile_token = target_mobile["accessToken"]
         .as_str()
         .ok_or_else(|| anyhow::anyhow!("missing target mobile access token"))?;
+    for (token, key) in [
+        (target_runtime_token, [3_u8; 32]),
+        (target_mobile_token, [4_u8; 32]),
+    ] {
+        call(
+            &target_app,
+            TestRequest {
+                method: Method::POST,
+                uri: "/v1/relay/identity",
+                bearer: Some(token),
+                body: json!({"publicKey": URL_SAFE_NO_PAD.encode(key), "keyVersion": 1}),
+            },
+        )
+        .await?;
+    }
+    let transferred_grant = call(
+        &target_app,
+        TestRequest {
+            method: Method::POST,
+            uri: "/v1/relay/grants",
+            bearer: Some(target_mobile_token),
+            body: json!({"runtimeId": runtime_one}),
+        },
+    )
+    .await?;
+    assert_eq!(
+        transferred_grant["runtimeId"].as_str(),
+        Some(runtime_one.as_str()),
+        "a transferred runtime must be reachable once it signed in again"
+    );
     call(
         &target_app,
         TestRequest {

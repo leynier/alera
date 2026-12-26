@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
-import 'dart:math';
 
 import 'package:alera/src/features/command_terminal/domain/command_terminal_request.dart';
 import 'package:alera/src/features/runtime_host/domain/runtime_host_status.dart';
@@ -421,8 +420,6 @@ final class SocketTerminalHostClient._(
   ]) => _handleConnectionClosedImpl(connection, error);
 
   Future<_TerminalHostPaths> _runtimePaths() => _runtimePathsImpl();
-
-  String _newToken() => _newTokenImpl();
 
   @override
   void dispose() {

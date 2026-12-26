@@ -25,7 +25,6 @@ class TerminalSessionController extends _$TerminalSessionController {
   MobileTerminalClient? _client;
   String? _sessionId;
   StreamSubscription<MobileRuntimeEvent>? _driverSub;
-  bool _cleanupRegistered = false;
   bool _disposed = false;
   bool _recovering = false;
   bool _desktopReclaimed = false;
@@ -63,6 +62,9 @@ class TerminalSessionController extends _$TerminalSessionController {
     String tabId, {
     bool observe = false,
   }) async {
+    // Riverpod keeps this notifier when it retries a failed build, but runs
+    // and drops the dispose callbacks first, so both start again here.
+    _disposed = false;
     _registerCleanup();
     // Keep the auto-disposed connection provider alive without rebuilding this
     // controller on every reconnect. Recovery owns the loading phase so the UI
@@ -148,10 +150,6 @@ class TerminalSessionController extends _$TerminalSessionController {
   }
 
   void _registerCleanup() {
-    if (_cleanupRegistered) {
-      return;
-    }
-    _cleanupRegistered = true;
     ref.onDispose(() {
       _disposed = true;
       _viewportPulseTimer?.cancel();

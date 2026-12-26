@@ -7,6 +7,19 @@ const int _fragmentHeaderBytes = 13;
 const int _relayFragmentPayloadBytes = 48 * 1024;
 const int maxRelayEnvelopeBytes = 1024 * 1024;
 
+/// Version, direction, counter, nonce and authentication tag of an envelope.
+const int _relayEnvelopeOverheadBytes = 1 + 1 + 8 + 12 + 16;
+const int maxRelayPlaintextBytes =
+    maxRelayEnvelopeBytes - _relayEnvelopeOverheadBytes;
+
+/// One request does not fit in a relay envelope. The connection stays usable.
+class const RelayRequestTooLargeException() implements Exception {
+  @override
+  String toString() =>
+      'This is too large to send over the remote connection. Connect to the '
+      'same network as the computer and try again.';
+}
+
 class RelayFragmentReassembler {
   int? _total;
   BytesBuilder _bytes = BytesBuilder(copy: false);

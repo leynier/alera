@@ -7,6 +7,7 @@ import 'package:alera_mobile/src/features/ai_dictation/application/mobile_ai_dic
 import 'package:alera_mobile/src/features/ai_dictation/application/mobile_ai_dictation_settings_controller.dart';
 import 'package:alera_mobile/src/features/ai_dictation/application/mobile_ai_dictation_state.dart';
 import 'package:alera_mobile/src/features/ai_dictation/domain/mobile_ai_dictation_operation.dart';
+import 'package:alera_mobile/src/features/ai_dictation/domain/mobile_ai_dictation_segment.dart';
 import 'package:alera_mobile/src/features/ai_dictation/domain/mobile_ai_dictation_settings.dart';
 import 'package:alera_mobile/src/features/ai_dictation/domain/mobile_ai_dictation_transcript_assembler.dart';
 import 'package:alera_mobile/src/features/ai_dictation/infra/mobile_whisper_transcriber.dart';
@@ -34,7 +35,7 @@ const _capabilityChannel = MethodChannel(
 );
 const _onlineConsentVersion = 1;
 const _remoteConsentVersion = 1;
-const _recordingSegmentDuration = Duration(seconds: 30);
+const _recordingSegmentDuration = mobileAiDictationSegmentDuration;
 
 @riverpod
 Future<bool> mobileAiDictationOnDeviceAvailable(
@@ -192,14 +193,20 @@ class MobileAiDictationController extends _$MobileAiDictationController {
     await session.configure(.speech());
     if (!_isCurrentGeneration(generation)) return;
     _installAudioSessionListeners(session);
-    final available = await _speech.initialize(
-      onStatus: (status) => _handleSystemStatus(status, generation),
-      onError: (error) => _handleSystemError(error, generation),
-    );
+    final available = await _speech.initialize();
     if (!available) {
       throw StateError('System speech recognition is unavailable.');
     }
     if (!_isCurrentGeneration(generation)) return;
+    // The plugin is a singleton and ignores the listeners passed to every
+    // initialize after the first one, so each session installs its own.
+    _speech
+      ..statusListener = (status) {
+        _handleSystemStatus(status, generation);
+      }
+      ..errorListener = (error) {
+        _handleSystemError(error, generation);
+      };
     await _listenSystemRecognition(settings, generation);
     if (!_isCurrentGeneration(generation)) return;
     _beginElapsedTimer(generation);

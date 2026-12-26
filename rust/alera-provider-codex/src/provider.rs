@@ -57,6 +57,8 @@ pub struct CodexProvider<T> {
     pub(crate) session_approvals: crate::session_approvals::SessionApprovals,
     /// Set by `skills/changed`; the next `next_event` lists the skills again.
     pub(crate) skills_stale: bool,
+    /// The `skills/list` a refresh is waiting for: its id and directory.
+    pub(crate) skills_refresh: Option<(i64, String)>,
     /// Requests given up on after a timeout whose answers may still arrive.
     pub(crate) abandoned_responses: HashSet<i64>,
     /// The native turn the last `/compact` runs in, which cannot be steered.
@@ -99,6 +101,7 @@ impl<T> CodexProvider<T> {
             turn_failure_class: None,
             session_approvals: Default::default(),
             skills_stale: false,
+            skills_refresh: None,
             abandoned_responses: HashSet::new(),
             compaction_turn_id: None,
             goal: Default::default(),
@@ -390,7 +393,7 @@ impl<T: JsonTransport> Provider for CodexProvider<T> {
                 return Ok(Some(event));
             }
             if self.skills_stale {
-                self.queue_session_skills().await;
+                self.refresh_session_skills().await;
                 continue;
             }
             let held = self.goal.hold.is_some();
@@ -440,6 +443,7 @@ impl<T: JsonTransport> Provider for CodexProvider<T> {
         self.queued_events.clear();
         self.session_approvals.clear();
         self.skills_stale = false;
+        self.skills_refresh = None;
         self.abandoned_responses.clear();
         self.compaction_turn_id = None;
         self.goal.reset();

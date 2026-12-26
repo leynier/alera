@@ -1170,12 +1170,11 @@ final class _QueuedTerminalHostLauncher(
   Future<void> start({
     required String runtimeDir,
     required String controlFilePath,
-    required String token,
     required TerminalHostConfig config,
   }) async {
     final launch = _launches[starts];
     starts += 1;
-    launch.server.token = token;
+    final token = launch.server.token = _newHostToken();
     await launch.beforePublish;
     await File(controlFilePath).parent.create(recursive: true);
     await File(controlFilePath).writeAsString(
@@ -1202,7 +1201,6 @@ final class _NoopTerminalHostLauncher implements TerminalHostProcessLauncher {
   Future<void> start({
     required String runtimeDir,
     required String controlFilePath,
-    required String token,
     required TerminalHostConfig config,
   }) async {
     starts += 1;

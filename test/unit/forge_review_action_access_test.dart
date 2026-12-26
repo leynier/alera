@@ -109,8 +109,8 @@ void main() {
         ok(
           '[{"actions":[{"name":"GenericContribute","bit":4},{"name":"PullRequestContribute","bit":16384}]}]',
         ),
-        ok('[true]'),
-        ok('[false]'),
+        ok('{"count":1,"value":[true]}'),
+        ok('{"count":1,"value":[false]}'),
       ]);
       final access = await AzureDevOpsForgeProvider(runner).reviewActionAccess(
         identity: const GitRemoteIdentity(
@@ -132,6 +132,51 @@ void main() {
         ),
       );
       expect(runner.calls[3].arguments, contains('permissions=16384'));
+    },
+  );
+  test(
+    'Azure allows merge and ready when both permissions are granted',
+    () async {
+      for (final (contribute, update, merge, ready) in [
+        (
+          '{"count":1,"value":[true]}',
+          '{"count":1,"value":[true]}',
+          true,
+          true,
+        ),
+        (
+          '{"count":1,"value":[false]}',
+          '{"count":1,"value":[true]}',
+          false,
+          true,
+        ),
+        ('[true]', '[true]', true, true),
+        ('{"count":0,"value":[]}', '{"message":"denied"}', null, null),
+      ]) {
+        final access =
+            await AzureDevOpsForgeProvider(
+              FakeRecordingProcessRunner([
+                ok('{"id":"repo-id","project":{"id":"project-id"}}'),
+                ok(
+                  '[{"actions":[{"name":"GenericContribute","bit":4},{"name":"PullRequestContribute","bit":16384}]}]',
+                ),
+                ok(contribute),
+                ok(update),
+              ]),
+            ).reviewActionAccess(
+              identity: const GitRemoteIdentity(
+                provider: .azureDevops,
+                host: 'dev.azure.com',
+                owner: 'org',
+                project: 'project',
+                repo: 'repo',
+              ),
+              repoPath: '/checkout',
+              review: review.copyWith(provider: .azureDevops),
+            );
+        expect(access.canMerge, merge);
+        expect(access.canMarkReady, ready);
+      }
     },
   );
 }

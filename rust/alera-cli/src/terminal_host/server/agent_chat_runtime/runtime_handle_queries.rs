@@ -142,6 +142,46 @@ impl AgentChatRuntime {
         }
     }
 
+    /// Ends every live chat whose record was deleted or archived behind its
+    /// session, which is what removing a workspace, its project or its tabs
+    /// does. The store is asked per live chat because the removal has already
+    /// committed: the workspace no longer lists the chats it had.
+    pub(crate) async fn close_removed(&self) {
+        let live: Vec<String> = self
+            .inner
+            .sessions
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(_, sender)| !sender.is_closed())
+            .map(|(chat_id, _)| chat_id.clone())
+            .collect();
+        let closes = live.iter().map(|chat_id| async move {
+            match self.inner.deps.store.agent_chat(chat_id).await {
+                Ok(Some(chat)) if !chat.archived => return,
+                Ok(Some(_)) => {
+                    let closed = self
+                        .command(chat_id, ChatOp::Close, CallerCtx::runtime(), None)
+                        .await;
+                    if closed.is_ok() {
+                        return;
+                    }
+                }
+                Ok(None) => {}
+                Err(error) => {
+                    tracing::warn!(%error, "agent chat lookup failed after a removal");
+                    return;
+                }
+            }
+            // No record is left to archive, or closing was refused: the
+            // provider still has to stop.
+            let _ = self
+                .command(chat_id, ChatOp::Shutdown, CallerCtx::runtime(), None)
+                .await;
+        });
+        futures_util::future::join_all(closes).await;
+    }
+
     pub(crate) async fn recover_after_restart(&self) -> Result<Vec<String>, String> {
         self.inner
             .deps

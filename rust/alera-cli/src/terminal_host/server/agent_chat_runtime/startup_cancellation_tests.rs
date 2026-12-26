@@ -149,9 +149,18 @@ impl StartupHarness {
         .await
         .unwrap()
         .unwrap();
+        self.send_first_message(created["chatId"].as_str().unwrap())
+            .await;
+        tokio::time::timeout(TEST_DEADLINE, self.gate.entered.notified())
+            .await
+            .unwrap();
+        created["chatId"].as_str().unwrap().to_owned()
+    }
+
+    async fn send_first_message(&self, chat_id: &str) -> serde_json::Value {
         self.runtime
             .send(
-                created["chatId"].as_str().unwrap(),
+                chat_id,
                 SendInput {
                     client_message_id: "first-startup-message".into(),
                     text: "Start the deferred provider.".into(),
@@ -166,11 +175,7 @@ impl StartupHarness {
                 CallerCtx::runtime(),
             )
             .await
-            .unwrap();
-        tokio::time::timeout(TEST_DEADLINE, self.gate.entered.notified())
-            .await
-            .unwrap();
-        created["chatId"].as_str().unwrap().to_owned()
+            .unwrap()
     }
 
     async fn live_credential_count(&self, chat_id: &str) -> i64 {

@@ -262,6 +262,12 @@ impl ServerActor {
         }
     }
 
+    pub(super) async fn close_removed_agent_chats(&self) {
+        if let Some(runtime) = &self.agent_chat_runtime {
+            runtime.close_removed().await;
+        }
+    }
+
     pub(super) async fn terminate_sessions_for_tab(&mut self, tab_id: &str) {
         self.cancel_agent_title_job(tab_id);
         self.terminate_terminal_sessions_for_tab(tab_id).await;

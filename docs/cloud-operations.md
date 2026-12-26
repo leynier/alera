@@ -23,7 +23,7 @@ Manual runs support:
 
 - `plan`: build and publish an immutable candidate image, then produce and validate the production plan without applying it.
 - `deploy`: run the same path used after an authorized merge.
-- `rollback`: restore an explicitly supplied full image digest and Worker version id, with the expected `disabled` or `enabled` relay state.
+- `rollback`: restore an explicitly supplied full image digest and Worker version id, with the expected `disabled` or `enabled` relay state. It does not probe the public API before it acts, so it also works while production is down, and it stops before any change when the plan contains a delete or a replacement.
 
 If verification fails after apply, the workflow first asks Cloudflare to restore the Worker version captured before deployment. Cloudflare rejects a version rollback across a Durable Object class lifecycle migration. In that case the workflow deploys the current Worker code forward with `RELAY_ENABLED=false`, which preserves the migrated namespace without exposing the relay. It then reapplies OpenTofu with the previous Cloud Run digest and repeats the namespace, health, JWKS, relay, and direct-origin probes. Structural infrastructure changes are not automatically undone. The failed run summary preserves the identifiers and expected relay state required for a manual rollback.
 

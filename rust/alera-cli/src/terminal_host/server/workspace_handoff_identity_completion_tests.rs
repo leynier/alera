@@ -24,6 +24,9 @@ async fn hand_on_relocates_stopped_session_paths_without_touching_neighbor_sessi
         format!("{}/nested", fixture.main_path)
     );
     assert!(!stopped.running());
+    // The answer does not wait for the checkpoint: a worker writes it and
+    // reports to the actor.
+    fixture.settle_checkpoint("stopped").await;
     let persisted = fixture
         .actor
         .store

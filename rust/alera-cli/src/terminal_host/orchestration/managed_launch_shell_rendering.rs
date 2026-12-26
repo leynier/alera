@@ -54,7 +54,7 @@ fn quote_argument(value: &str, family: ShellFamily) -> String {
     match family {
         ShellFamily::Posix => format!("'{}'", value.replace('\'', "'\"'\"'")),
         ShellFamily::PowerShell => format!("'{}'", value.replace('\'', "''")),
-        ShellFamily::Cmd => format!("\"{}\"", value.replace('"', "\"\"")),
+        ShellFamily::Cmd => super::agent_startup_command::cmd_argument(value),
     }
 }
 

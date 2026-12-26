@@ -204,6 +204,17 @@ impl Fixture {
             .await
     }
 
+    /// Runs the actor until the checkpoint worker of `session_id` has reported.
+    async fn settle_checkpoint(&mut self, session_id: &str) {
+        while self.actor.sessions[session_id].checkpoint_job_active() {
+            let command = tokio::time::timeout(Duration::from_secs(5), self.commands.recv())
+                .await
+                .expect("the checkpoint worker reports to the actor")
+                .expect("the actor keeps its inbox open");
+            self.actor.handle(command).await;
+        }
+    }
+
     async fn request_hand_on(&mut self) -> Value {
         self.request_relocation(
             "handOn",

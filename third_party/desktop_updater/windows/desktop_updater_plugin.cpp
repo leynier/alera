@@ -240,8 +240,26 @@ bool WriteUtf8PowerShellScript(const fs::path& script_path,
   return file.good();
 }
 
+// CreateProcessW looks for a bare program name in the application folder and in
+// the current folder before the system one, so it would run a powershell.exe
+// that the current folder carries.
+std::wstring SystemPowerShellPath() {
+  wchar_t system_directory[MAX_PATH] = {};
+  const UINT length = GetSystemDirectoryW(system_directory, MAX_PATH);
+  if (length == 0 || length >= MAX_PATH) {
+    return L"";
+  }
+  return std::wstring(system_directory, length) +
+         L"\\WindowsPowerShell\\v1.0\\powershell.exe";
+}
+
 bool StartDetachedPowerShell(const fs::path& script_path) {
-  std::wstring command = L"powershell.exe -NoProfile -ExecutionPolicy Bypass "
+  const std::wstring powershell = SystemPowerShellPath();
+  if (powershell.empty()) {
+    return false;
+  }
+  std::wstring command = L"\"" + powershell +
+                         L"\" -NoProfile -ExecutionPolicy Bypass "
                          L"-WindowStyle Hidden -File \"" +
                          script_path.wstring() + L"\"";
   std::vector<wchar_t> command_line(command.begin(), command.end());
@@ -252,8 +270,8 @@ bool StartDetachedPowerShell(const fs::path& script_path) {
   PROCESS_INFORMATION process_info = {};
 
   const BOOL started = CreateProcessW(
-      nullptr, command_line.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW,
-      nullptr, nullptr, &startup_info, &process_info);
+      powershell.c_str(), command_line.data(), nullptr, nullptr, FALSE,
+      CREATE_NO_WINDOW, nullptr, nullptr, &startup_info, &process_info);
 
   if (started) {
     CloseHandle(process_info.hProcess);
@@ -294,6 +312,12 @@ std::wstring ElevatedPowerShellBootstrap(const fs::path& script_path,
 bool StartElevatedPowerShell(const fs::path& script_path,
                              const std::string& script_contents,
                              std::string* error) {
+  const std::wstring powershell = SystemPowerShellPath();
+  if (powershell.empty()) {
+    *error = "Unable to find the Windows system folder.";
+    return false;
+  }
+
   std::string expected_hash;
   if (!Sha256Hex(script_contents, &expected_hash)) {
     *error = "Unable to hash elevated update helper script.";
@@ -311,7 +335,7 @@ bool StartElevatedPowerShell(const fs::path& script_path,
   execute_info.cbSize = sizeof(execute_info);
   execute_info.fMask = SEE_MASK_NOCLOSEPROCESS;
   execute_info.lpVerb = L"runas";
-  execute_info.lpFile = L"powershell.exe";
+  execute_info.lpFile = powershell.c_str();
   execute_info.lpParameters = parameters.c_str();
   execute_info.nShow = SW_HIDE;
 

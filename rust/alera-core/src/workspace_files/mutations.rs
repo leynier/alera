@@ -169,18 +169,37 @@ pub fn move_workspace_entry(
     created_entry(&root, &destination, relative_path.to_string())
 }
 
-/// Deletes a file or directory. `use_trash` moves it to the platform trash
-/// when one is available and falls back to a permanent delete otherwise.
+/// Deletes a file or directory. With `use_trash` it goes to the platform trash
+/// or stays where it is: whoever asked for the trash never loses the item for
+/// good because the trash did not work.
 pub fn delete_workspace_entry(
     workspace_path: &str,
     relative_path: &str,
     use_trash: bool,
 ) -> Result<(), WorkspaceFileError> {
+    delete_entry_with(workspace_path, relative_path, use_trash, |path| {
+        trash::delete(path).map_err(|error| error.to_string())
+    })
+}
+
+fn delete_entry_with(
+    workspace_path: &str,
+    relative_path: &str,
+    use_trash: bool,
+    move_to_trash: impl FnOnce(&Path) -> Result<(), String>,
+) -> Result<(), WorkspaceFileError> {
     let root = workspace_root(workspace_path)?;
     reject_protected(relative_path)?;
     let path = resolve_existing_no_follow(&root, relative_path)?;
-    if use_trash && trash::delete(&path).is_ok() {
-        return Ok(());
+    if use_trash {
+        return move_to_trash(&path).map_err(|error| {
+            WorkspaceFileError::new(
+                WorkspaceFileErrorKind::Io,
+                format!(
+                    "{relative_path} could not be moved to the trash and was not deleted: {error}"
+                ),
+            )
+        });
     }
     let metadata = fs::symlink_metadata(&path)
         .map_err(|error| WorkspaceFileError::from_io(error, relative_path))?;

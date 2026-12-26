@@ -138,7 +138,7 @@ final class MobileAiDictationControllerProvider
 }
 
 String _$mobileAiDictationControllerHash() =>
-    r'adebeb31fbd426c5545ff53571e0d68933204986';
+    r'6a20b58f58d7b67968045d4528eb8db9dedce7d9';
 
 final class MobileAiDictationControllerFamily extends $Family
     with

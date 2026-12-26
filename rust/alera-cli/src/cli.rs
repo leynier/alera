@@ -228,9 +228,11 @@ pub struct TerminalHostArgs {
     #[arg(long = "control-file", value_name = "path")]
     pub control_file: String,
 
-    /// Shared authentication token expected by the host.
-    #[arg(long = "token", value_name = "token")]
-    pub token: String,
+    /// Authentication token clients present. Other local users can read
+    /// process arguments, so omit it: the host mints one and publishes it in
+    /// the control file, which only its owner can read.
+    #[arg(long = "token", value_name = "token", hide = true)]
+    pub token: Option<String>,
 
     /// Seconds to keep an empty host alive after the app disconnects.
     #[arg(

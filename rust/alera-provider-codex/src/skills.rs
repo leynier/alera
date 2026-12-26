@@ -48,21 +48,43 @@ impl<T: JsonTransport> CodexProvider<T> {
         Ok((parse_skills_list(&response, &cwd)?, response))
     }
 
+    /// Asks for the session's skills again without waiting for the answer,
+    /// which `absorb_skills_message` takes from whoever reads it. The host
+    /// drops `next_event` for any command or flush, so an answer awaited there
+    /// would arrive after nobody remembers asking. The request is recorded
+    /// before it is sent for the same reason: a dropped send still completes.
+    pub(crate) async fn refresh_session_skills(&mut self) {
+        self.skills_stale = false;
+        let Some(cwd) = self.session_cwd() else {
+            return;
+        };
+        let cwd = cwd.to_string_lossy().into_owned();
+        let params = json!({ "cwds": [&cwd] });
+        if let Some((superseded, _)) = self.skills_refresh.replace((self.next_request_id, cwd)) {
+            self.abandoned_responses.insert(superseded);
+        }
+        // A broken connection fails the next read; the list alone never does.
+        let _ = self.send_request("skills/list", params).await;
+    }
+
+    fn session_cwd(&self) -> Option<std::path::PathBuf> {
+        self.session.as_ref()?.cwd.clone()
+    }
+
     /// Lists the session's skills and queues `session.skills.updated`. A
     /// failure only leaves the list unannounced.
     pub(crate) async fn queue_session_skills(&mut self) {
         self.skills_stale = false;
-        let Some(cwd) = self
-            .session
-            .as_ref()
-            .and_then(|session| session.cwd.clone())
-        else {
+        let Some(cwd) = self.session_cwd() else {
             return;
         };
         let timeout = self.config.request_timeout.min(SKILLS_TIMEOUT_CAP);
-        let Ok((skills, response)) = self.list_skills_within(&cwd, timeout).await else {
-            return;
-        };
+        if let Ok((skills, response)) = self.list_skills_within(&cwd, timeout).await {
+            self.queue_skills_update(skills, response);
+        }
+    }
+
+    fn queue_skills_update(&mut self, skills: Vec<ProviderSkill>, response: Value) {
         let Some(session) = self.session.as_ref() else {
             return;
         };
@@ -83,8 +105,8 @@ impl<T: JsonTransport> CodexProvider<T> {
     }
 
     /// Consumes a `skills/changed` notification, which only invalidates the
-    /// list, and a late answer to an abandoned request. Returns whether the
-    /// message was consumed.
+    /// list, the answer to a refresh, and a late answer to an abandoned
+    /// request. Returns whether the message was consumed.
     pub(crate) fn absorb_skills_message(&mut self, message: &Value) -> bool {
         match wire::method(message) {
             Some("skills/changed") if message.get("id").is_none() => {
@@ -92,10 +114,21 @@ impl<T: JsonTransport> CodexProvider<T> {
                 true
             }
             Some(_) => false,
-            None => message
-                .get("id")
-                .and_then(Value::as_i64)
-                .is_some_and(|id| self.abandoned_responses.remove(&id)),
+            None => {
+                let Some(id) = message.get("id").and_then(Value::as_i64) else {
+                    return false;
+                };
+                if let Some((_, cwd)) = self.skills_refresh.take_if(|(asked, _)| *asked == id) {
+                    let listed = wire::result(message)
+                        .and_then(|response| Ok((parse_skills_list(&response, &cwd)?, response)));
+                    // A failure only leaves the list unannounced.
+                    if let Ok((skills, response)) = listed {
+                        self.queue_skills_update(skills, response);
+                    }
+                    return true;
+                }
+                self.abandoned_responses.remove(&id)
+            }
         }
     }
 }

@@ -30,7 +30,7 @@ pub(crate) struct McpSignInNotices(std::collections::HashMap<String, Vec<String>
 /// The adapters that implement `Provider::start_mcp_sign_in`, known before a
 /// provider runs so an idle chat answers for the right reason.
 pub(super) fn signs_in_mcp_servers(provider: &str) -> bool {
-    matches!(provider, "codex" | "claude")
+    matches!(provider, "codex" | "claudeAgent")
 }
 
 /// The notice data of a server a sign-in clears.
@@ -334,12 +334,11 @@ mod tests {
 
     #[test]
     fn only_codex_and_claude_sign_mcp_servers_in() {
-        for provider in super::super::provider_traits::PROVIDERS {
-            assert_eq!(
-                signs_in_mcp_servers(provider),
-                provider == "codex" || provider == "claude"
-            );
-        }
+        let signing_in: Vec<&str> = super::super::provider_traits::PROVIDERS
+            .into_iter()
+            .filter(|provider| signs_in_mcp_servers(provider))
+            .collect();
+        assert_eq!(signing_in, ["codex", "claudeAgent"]);
     }
 
     #[test]
