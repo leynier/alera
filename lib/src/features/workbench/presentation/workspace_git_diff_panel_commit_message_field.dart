@@ -5,7 +5,6 @@ class const _CommitMessageField({
   required final FocusNode focusNode,
   required final bool enabled,
   required final bool generating,
-  required final ValueChanged<String> onChanged,
   required final ValueChanged<String> onSubmitted,
 }) extends StatelessWidget {
   @override
@@ -19,7 +18,6 @@ class const _CommitMessageField({
       enabled: enabled && !generating,
       minLines: 3,
       maxLines: 6,
-      onChanged: onChanged,
       onSubmitted: onSubmitted,
       style: theme.textTheme.bodySmall?.copyWith(color: AleraTokens.foreground),
       cursorColor: AleraTokens.foreground,
