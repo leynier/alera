@@ -521,7 +521,12 @@ class const _PrimaryActionButton({
                           mouseCursor: cursor,
                           onTap: busy
                               ? null
-                              : () => unawaited(_openMenu(context)),
+                              : () => unawaited(
+                                  askAboutEnclosingSubject(
+                                    context,
+                                    () => _openMenu(context),
+                                  ),
+                                ),
                           child: const SizedBox(
                             width: 34,
                             height: _height,

@@ -293,21 +293,24 @@ class const _GitDiffDirectoryRow({
   }
 
   Future<void> _openMenu(BuildContext context, Offset position) {
-    return _showGitChangeContextMenu(
+    return askAboutEnclosingSubject(
       context,
-      position,
-      canOpenFile: onOpenFile != null,
-      canComment: false,
-      canStage: canStage,
-      canUnstage: canUnstage,
-      canDiscard: canDiscard,
-      busy: busy,
-      onOpenFile: onOpenFile,
-      onComment: null,
-      onRevealInExplorer: onRevealInExplorer,
-      onStage: onStage,
-      onUnstage: onUnstage,
-      onDiscard: onDiscard,
+      () => _showGitChangeContextMenu(
+        context,
+        position,
+        canOpenFile: onOpenFile != null,
+        canComment: false,
+        canStage: canStage,
+        canUnstage: canUnstage,
+        canDiscard: canDiscard,
+        busy: busy,
+        onOpenFile: onOpenFile,
+        onComment: null,
+        onRevealInExplorer: onRevealInExplorer,
+        onStage: onStage,
+        onUnstage: onUnstage,
+        onDiscard: onDiscard,
+      ),
     );
   }
 }
@@ -419,22 +422,25 @@ class const _GitDiffFileRow({
   }
 
   Future<void> _openMenu(BuildContext context, Offset position) {
-    return _showGitChangeContextMenu(
+    return askAboutEnclosingSubject(
       context,
-      position,
-      canOpenFile:
-          onOpenFile != null && entry.status != GitChangeStatus.deleted,
-      canComment: true,
-      canStage: entry.canStageFromParent,
-      canUnstage: entry.canUnstageFromParent,
-      canDiscard: entry.canDiscardFromParent,
-      busy: busy,
-      onOpenFile: onOpenFile,
-      onComment: onComment,
-      onRevealInExplorer: onRevealInExplorer,
-      onStage: () => onStage(entry),
-      onUnstage: () => onUnstage(entry),
-      onDiscard: () => onDiscard(entry),
+      () => _showGitChangeContextMenu(
+        context,
+        position,
+        canOpenFile:
+            onOpenFile != null && entry.status != GitChangeStatus.deleted,
+        canComment: true,
+        canStage: entry.canStageFromParent,
+        canUnstage: entry.canUnstageFromParent,
+        canDiscard: entry.canDiscardFromParent,
+        busy: busy,
+        onOpenFile: onOpenFile,
+        onComment: onComment,
+        onRevealInExplorer: onRevealInExplorer,
+        onStage: () => onStage(entry),
+        onUnstage: () => onUnstage(entry),
+        onDiscard: () => onDiscard(entry),
+      ),
     );
   }
 }

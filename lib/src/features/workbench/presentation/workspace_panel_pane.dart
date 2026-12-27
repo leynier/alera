@@ -36,12 +36,17 @@ class const _WorkspacePanelPane({
   State<_WorkspacePanelPane> createState() => _WorkspacePanelPaneState();
 }
 
-class _WorkspacePanelPaneState extends State<_WorkspacePanelPane> {
+class _WorkspacePanelPaneState extends State<_WorkspacePanelPane>
+    with SubjectBoundQuestions<_WorkspacePanelPane> {
   final ScrollController _scrollController = ScrollController();
   final GlobalKey _chipsKey = GlobalKey();
   bool _hasOverflow = false;
   WorkbenchDropZone? _hoverZone;
   int? _insertionGapIndex;
+
+  @override
+  Object questionSubject(_WorkspacePanelPane widget) =>
+      (widget.workspaceId, widget.groupId);
 
   @override
   void dispose() {
