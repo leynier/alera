@@ -67,11 +67,20 @@ impl Session {
         self.checkpoint_output_blocked
     }
 
+    pub fn wait_for_history_before_checkpoint(&mut self) {
+        self.checkpoint_waits_for_history = true;
+    }
+
+    pub fn checkpoint_waits_for_history(&self) -> bool {
+        self.checkpoint_waits_for_history
+    }
+
     pub fn begin_checkpoint_job(&mut self, job: JoinHandle<Result<(), String>>) -> bool {
         if self.checkpoint_job.is_some() {
             return false;
         }
         self.checkpoint_output_blocked = true;
+        self.checkpoint_waits_for_history = false;
         self.checkpoint_job = Some(job);
         true
     }
@@ -116,6 +125,14 @@ impl Session {
     }
 
     pub fn checkpoint_snapshot(&self) -> TerminalHostCheckpoint {
+        // Output the history does not hold yet must not be counted, or the
+        // snapshot would run ahead of the stored bytes.
+        let unstored = self
+            .durable_output_failures
+            .iter()
+            .map(|batch| batch.data.len())
+            .sum::<usize>()
+            + self.durable_output_batch.len();
         TerminalHostCheckpoint {
             session_id: self.id.clone(),
             workspace_id: self.workspace_id.clone(),
@@ -124,7 +141,7 @@ impl Session {
             running: self.running,
             exit_code: self.exit_code,
             ended_at: self.ended_at,
-            output_stream_bytes: self.output_stream_bytes,
+            output_stream_bytes: self.output_stream_bytes.saturating_sub(unstored as u64),
             updated_at: Utc::now(),
             buffer: Vec::new(),
         }
