@@ -45,9 +45,12 @@ class const _SubmoduleChanges({
             ),
           );
         }
+        final keys = _UniqueKeys();
         return SliverList(
           delegate: _lazyRowDelegate(
-            keys: <String>[for (final child in result.entries) child.id],
+            keys: <String>[
+              for (final child in result.entries) keys.of(child.id),
+            ],
             itemBuilder: (index) => _buildRow(result.entries[index]),
           ),
         );

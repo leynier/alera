@@ -1,5 +1,6 @@
 import 'package:alera/src/app/theme/alera_dark_theme.dart';
 import 'package:alera/src/app/theme/alera_tokens.dart';
+import 'package:alera/src/design_system/buttons/alera_icon_button.dart';
 import 'package:alera/src/design_system/icons/alera_file_icon.dart';
 import 'package:alera/src/design_system/layout/alera_confirm_dialog.dart';
 import 'package:alera/src/features/settings/application/settings_controller.dart';
@@ -21,11 +22,13 @@ import '../unit/fake_git_backend.dart';
 import '../unit/fake_source_control_watcher.dart';
 
 part 'workspace_git_diff_panel_lazy_rows_support.dart';
+part 'workspace_git_diff_panel_row_focus_test_cases.dart';
 
 /// More rows than any window shows, plus the margin a lazy list builds ahead.
 const _oneScreen = 60;
 
 void main() {
+  _registerRowFocusTests();
   for (final viewMode in GitDiffViewMode.values) {
     testWidgets('a key in the message builds no ${viewMode.name} row', (
       tester,

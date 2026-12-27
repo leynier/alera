@@ -201,8 +201,9 @@ Future<_Panel> _pump(
   required List<GitChangeEntry> entries,
   List<GitChangeEntry> submodule = const <GitChangeEntry>[],
   GitDiffViewMode viewMode = GitDiffViewMode.flat,
+  FakeGitBackend? gitBackend,
 }) async {
-  final backend = FakeGitBackend()
+  final backend = (gitBackend ?? FakeGitBackend())
     ..gitRepositoryStateResult = const GitRepositoryState(
       branch: 'main',
       upstream: 'origin/main',

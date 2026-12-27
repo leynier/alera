@@ -2,11 +2,10 @@ part of 'workspace_git_diff_panel.dart';
 
 class const _GitDiffGroups({
   required final String workspaceId,
-  required final List<GitChangeGroup> groups,
+  required final List<_GitChangeSection> sections,
   required final String workspacePath,
   required final GitDiffViewMode viewMode,
   required final bool busy,
-  required final Set<String> collapsedSections,
   required final Set<String> collapsedTreeNodes,
   required final Set<String> expandedSubmodules,
   required final ValueChanged<String> onToggleSection,
@@ -31,34 +30,32 @@ class const _GitDiffGroups({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return _ChangeRowFocusTraversal(
-      child: CustomScrollView(
-        slivers: <Widget>[
-          const SliverToBoxAdapter(child: SizedBox(height: AleraTokens.space6)),
-          for (final group in groups)
-            if (group.entries.isNotEmpty) ...<Widget>[
-              SliverToBoxAdapter(
-                key: ValueKey<String>(_sectionKeyForGroup(group)),
-                child: _buildHeader(group),
-              ),
-              if (!collapsedSections.contains(_sectionKeyForGroup(group)))
-                ..._buildRowSlivers(group),
-              const SliverToBoxAdapter(
-                child: SizedBox(height: AleraTokens.space8),
-              ),
-            ],
-          const SliverToBoxAdapter(child: SizedBox(height: AleraTokens.space6)),
+    return CustomScrollView(
+      slivers: <Widget>[
+        const SliverToBoxAdapter(child: SizedBox(height: AleraTokens.space6)),
+        for (final section in sections) ...<Widget>[
+          SliverToBoxAdapter(
+            key: ValueKey<String>(section.key),
+            child: _ChangeRowIdentity(
+              rowKey: section.key,
+              child: _buildHeader(section),
+            ),
+          ),
+          ..._buildRowSlivers(section),
+          const SliverToBoxAdapter(child: SizedBox(height: AleraTokens.space8)),
         ],
-      ),
+        const SliverToBoxAdapter(child: SizedBox(height: AleraTokens.space6)),
+      ],
     );
   }
 
-  Widget _buildHeader(GitChangeGroup group) {
+  Widget _buildHeader(_GitChangeSection section) {
+    final group = section.group;
     return _GitDiffGroupHeader(
       group: group,
-      collapsed: collapsedSections.contains(_sectionKeyForGroup(group)),
+      collapsed: section.collapsed,
       busy: busy,
-      onToggleCollapsed: () => onToggleSection(_sectionKeyForGroup(group)),
+      onToggleCollapsed: () => onToggleSection(section.key),
       onStage: () => _stagePath(group, null),
       onUnstage: () => _unstagePath(group, null),
       onDiscard: () => _discardPath(group, null),
@@ -68,21 +65,18 @@ class const _GitDiffGroups({
     );
   }
 
-  List<Widget> _buildRowSlivers(GitChangeGroup group) {
+  List<Widget> _buildRowSlivers(_GitChangeSection section) {
+    final group = section.group;
     final slivers = <Widget>[];
     for (final run in _changeRowRuns(
-      viewMode == GitDiffViewMode.flat
-          ? _flatChangeRows(group)
-          : _treeChangeRows(group, collapsedTreeNodes),
+      section.rows,
       expandedSubmodules: expandedSubmodules,
     )) {
       slivers.add(
         _GitChangeRowSliver(
           // The position keeps the rows of a run mounted when a refresh changes
           // which file comes first.
-          key: ValueKey<String>(
-            '${_sectionKeyForGroup(group)}:rows:${slivers.length}',
-          ),
+          key: ValueKey<String>('${section.key}:rows:${slivers.length}'),
           run: run,
           itemBuilder: (row) => _buildRow(group, row),
         ),
@@ -90,9 +84,7 @@ class const _GitDiffGroups({
       if (run.expandedSubmodule case final row?) {
         slivers.add(
           _SubmoduleChanges(
-            key: ValueKey<String>(
-              '${_sectionKeyForGroup(group)}:submodule:${row.entry.id}',
-            ),
+            key: ValueKey<String>('${section.key}:submodule:${row.key}'),
             workspaceId: workspaceId,
             workspacePath: workspacePath,
             entry: row.entry,

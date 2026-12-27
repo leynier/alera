@@ -107,12 +107,22 @@ extension on _WorkspaceGitDiffPanelState {
   }
 
   Widget _buildChangesList(AsyncValue<WorkspaceSourceControlState> state) {
-    return state.when(
+    var sections = const <_GitChangeSection>[];
+    final list = state.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (error, _) => _GitDiffMessage(message: _messageFor(error)),
       data: (data) {
-        final groups = _groupsFor(data.status);
-        if (groups.every((group) => group.entries.isEmpty)) {
+        sections = <_GitChangeSection>[
+          for (final group in _groupsFor(data.status))
+            if (group.entries.isNotEmpty)
+              _GitChangeSection.of(
+                group,
+                viewMode: widget.viewMode,
+                collapsedSections: _collapsedSections,
+                collapsedTreeNodes: _collapsedTreeNodes,
+              ),
+        ];
+        if (sections.isEmpty) {
           return _GitDiffMessage(
             message: _filterController.text.trim().isEmpty
                 ? 'No changes'
@@ -122,11 +132,10 @@ extension on _WorkspaceGitDiffPanelState {
         final filtered = _filterController.text.trim().isNotEmpty;
         return _GitDiffGroups(
           workspaceId: widget.workspace.id,
-          groups: groups,
+          sections: sections,
           workspacePath: widget.sourceControlScope.path,
           viewMode: widget.viewMode,
           busy: data.isBusy,
-          collapsedSections: _collapsedSections,
           collapsedTreeNodes: _collapsedTreeNodes,
           expandedSubmodules: _expandedSubmodules,
           onToggleSection: _toggleSectionCollapsed,
@@ -153,6 +162,11 @@ extension on _WorkspaceGitDiffPanelState {
               : _discard,
         );
       },
+    );
+    return _ChangesListFocus(
+      workspacePath: widget.sourceControlScope.path,
+      sections: sections,
+      child: list,
     );
   }
 }

@@ -1,8 +1,8 @@
 part of 'workspace_git_diff_panel.dart';
 
 /// One line of the changes list. [key] names the file or folder, never its
-/// position, so a pressed, hovered or focused row follows its file when a
-/// refresh moves it.
+/// position, so a pressed or hovered row follows its file when a refresh moves
+/// it. No two rows of a section share a key.
 sealed class const _GitChangeRow({required final String key}) {
   /// Rows with an action button share one height; the others are as tall as
   /// their text.
@@ -52,10 +52,61 @@ class const _GitChangeRowRun({
   final _GitFileChangeRow? expandedSubmodule,
 });
 
+/// One section of the changes list with the rows it shows, collapsed folders
+/// applied. A snapshot: the panel's collapse state changes in place.
+class const _GitChangeSection({
+  required final String key,
+  required final GitChangeGroup group,
+  required final bool collapsed,
+  required final List<_GitChangeRow> rows,
+}) {
+  factory of(
+    GitChangeGroup group, {
+    required GitDiffViewMode viewMode,
+    required Set<String> collapsedSections,
+    required Set<String> collapsedTreeNodes,
+  }) {
+    final key = _sectionKeyForGroup(group);
+    final collapsed = collapsedSections.contains(key);
+    return _GitChangeSection(
+      key: key,
+      group: group,
+      collapsed: collapsed,
+      rows: collapsed
+          ? const <_GitChangeRow>[]
+          : viewMode == GitDiffViewMode.flat
+          ? _flatChangeRows(group)
+          : _treeChangeRows(group, collapsedTreeNodes),
+    );
+  }
+
+  /// Whether the group still has the file or folder of [row], shown or not.
+  bool hasChange(_GitChangeRow row) => switch (row) {
+    _GitFileChangeRow(:final entry) => group.entries.any(
+      (other) => other.id == entry.id,
+    ),
+    _GitDirectoryChangeRow(row: GitChangeTreeRow(:final path)) =>
+      group.treeRows.any((other) => other.entry == null && other.path == path),
+  };
+}
+
+/// Tells apart the keys of files that look the same: names that are not valid
+/// UTF-8 can become equal text.
+class _UniqueKeys {
+  final Map<String, int> _uses = <String, int>{};
+
+  String of(String key) {
+    final use = _uses.update(key, (count) => count + 1, ifAbsent: () => 0);
+    // No path contains the separator, so this never equals another key.
+    return use == 0 ? key : '$key\u0000$use';
+  }
+}
+
 List<_GitChangeRow> _flatChangeRows(GitChangeGroup group) {
+  final keys = _UniqueKeys();
   return <_GitChangeRow>[
     for (final entry in group.entries)
-      _GitFileChangeRow(key: entry.id, entry: entry, depth: 0),
+      _GitFileChangeRow(key: keys.of(entry.id), entry: entry, depth: 0),
   ];
 }
 
@@ -65,6 +116,7 @@ List<_GitChangeRow> _treeChangeRows(
   Set<String> collapsedTreeNodes,
 ) {
   final capabilities = _directoryCapabilities(group.treeRows);
+  final keys = _UniqueKeys();
   final rows = <_GitChangeRow>[];
   int? collapsedDepth;
   for (final row in group.treeRows) {
@@ -77,7 +129,11 @@ List<_GitChangeRow> _treeChangeRows(
     }
     if (row.entry case final entry?) {
       rows.add(
-        _GitFileChangeRow(key: entry.id, entry: entry, depth: row.depth),
+        _GitFileChangeRow(
+          key: keys.of(entry.id),
+          entry: entry,
+          depth: row.depth,
+        ),
       );
       continue;
     }
@@ -182,7 +238,7 @@ SliverChildBuilderDelegate _lazyRowDelegate({
   return SliverChildBuilderDelegate(
     (context, index) => _FocusedRowKeepAlive(
       key: ValueKey<String>(keys[index]),
-      child: itemBuilder(index),
+      child: _ChangeRowIdentity(rowKey: keys[index], child: itemBuilder(index)),
     ),
     childCount: keys.length,
     findChildIndexCallback: (key) =>
