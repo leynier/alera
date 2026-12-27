@@ -1,5 +1,5 @@
 use super::*;
-use crate::terminal_host::session::{DurableOutputBatch, DURABLE_OUTPUT_BATCH_MAX_BYTES};
+use crate::terminal_host::session::DurableOutputBatch;
 
 #[cfg(test)]
 #[path = "history_persistence_tests.rs"]
@@ -34,7 +34,13 @@ impl ServerActor {
                 .get(&session_id)
                 .is_some_and(|writer| writer.pending_len() > 0);
         if session_due || writer_due {
-            self.flush_durable_output_batch(&session_id).await;
+            self.collect_history_writer_completions(&session_id);
+            if self.history_held_for_checkpoint(&session_id) {
+                self.schedule_history_retry(&session_id);
+                self.release_pty_ack_if_unblocked(&session_id);
+            } else if !self.start_waiting_checkpoint(&session_id) {
+                self.flush_history_backlog(&session_id).await;
+            }
         }
         self.run_deferred_exit_if_settled(&session_id).await;
         if self
@@ -145,6 +151,7 @@ impl ServerActor {
 
     pub(super) async fn handle_history_writer_ready(&mut self, session_id: &str) {
         self.collect_history_writer_completions(session_id);
+        self.start_waiting_checkpoint(session_id);
         self.release_pty_ack_if_unblocked(session_id);
         self.run_deferred_exit_if_settled(session_id).await;
     }
@@ -204,6 +211,9 @@ impl ServerActor {
         };
         if let Some(result) = result {
             self.finish_checkpoint_completion(session_id, result);
+            self.flush_history_backlog(session_id).await;
+            // Another checkpoint may have been asked for while this one ran.
+            self.start_waiting_checkpoint(session_id);
         }
         self.run_deferred_exit_if_settled(session_id).await;
     }
@@ -238,10 +248,9 @@ impl ServerActor {
     }
 
     pub(super) fn release_pty_ack_if_unblocked(&mut self, session_id: &str) {
+        let limit = self.history_backlog_limit(session_id);
         let unblocked = self.sessions.get(session_id).is_some_and(|session| {
-            !session.history_barrier_held()
-                && !session.checkpoint_output_blocked()
-                && !session.should_pause_pty_output(DURABLE_OUTPUT_BATCH_MAX_BYTES)
+            !session.history_barrier_held() && !session.should_pause_pty_output(limit)
         });
         if !unblocked {
             return;
@@ -250,7 +259,7 @@ impl ServerActor {
         let ack = self
             .sessions
             .get_mut(session_id)
-            .and_then(|session| session.take_pty_ack_if_unblocked(DURABLE_OUTPUT_BATCH_MAX_BYTES));
+            .and_then(|session| session.take_pty_ack_if_unblocked(limit));
         if let Some(ack) = ack {
             let _ = ack.send(());
         }
@@ -277,7 +286,7 @@ impl ServerActor {
 
     pub(super) async fn flush_all_output(&mut self, session_id: &str) {
         self.flush_output_batch(session_id);
-        self.flush_durable_output_batch(session_id).await;
+        self.flush_history_backlog(session_id).await;
     }
 
     pub(super) fn hold_history_barrier(&mut self, session_id: &str) {
@@ -324,9 +333,11 @@ impl ServerActor {
         if !due {
             return;
         }
-        self.flush_durable_output_batch(&session_id).await;
+        if !self.history_held_for_checkpoint(&session_id) {
+            self.flush_durable_output_batch(&session_id).await;
+        }
         if !self.await_output_writes(&session_id).await {
-            self.schedule_checkpoint_retry(&session_id);
+            self.checkpoint_after_history_writes(&session_id);
             return;
         }
         self.spawn_checkpoint_job(&session_id);
@@ -335,7 +346,7 @@ impl ServerActor {
     pub(super) async fn immediate_checkpoint(&mut self, session_id: &str) {
         self.flush_durable_output_batch(session_id).await;
         if !self.await_output_writes(session_id).await {
-            self.schedule_checkpoint_retry(session_id);
+            self.checkpoint_after_history_writes(session_id);
             return;
         }
         let active = self
@@ -358,7 +369,7 @@ impl ServerActor {
         self.spawn_checkpoint_job(session_id);
     }
 
-    fn schedule_checkpoint_retry(&mut self, session_id: &str) {
+    pub(super) fn schedule_checkpoint_retry(&mut self, session_id: &str) {
         if let Some(generation) = self
             .sessions
             .get_mut(session_id)
@@ -368,7 +379,7 @@ impl ServerActor {
         }
     }
 
-    fn spawn_checkpoint_job(&mut self, session_id: &str) {
+    pub(super) fn spawn_checkpoint_job(&mut self, session_id: &str) {
         if self
             .sessions
             .get(session_id)
@@ -377,10 +388,9 @@ impl ServerActor {
             self.schedule_checkpoint_retry(session_id);
             return;
         }
-        // Freeze new PTY admission while this snapshot and trim run. History
-        // is flushed before this point, so the worker observes a stable
-        // metadata/output order and the actor remains free for controls.
-        self.inbox.pause_pty_session(session_id);
+        // No accepted write is in flight here and none starts until the worker
+        // ends, so it observes a stable metadata/output order. Output keeps
+        // arriving meanwhile and waits in the session's bounded live batch.
         let Some((checkpoint, max_bytes, generation)) =
             self.sessions.get(session_id).map(|session| {
                 (
@@ -407,7 +417,7 @@ impl ServerActor {
                     .map_err(|error| format!("checkpoint trim failed: {error}"))
             }
             .await;
-            // PTY admission stays paused until the actor collects this job.
+            // Output stays in the live batch until the actor collects this job.
             // The checkpoint timer remains the fallback if this wake is lost.
             let _ = inbox
                 .send_wait(ServerCommand::CheckpointJobFinished {

@@ -62,6 +62,7 @@ impl Session {
             deferred_exit: None,
             checkpoint_job: None,
             checkpoint_output_blocked: false,
+            checkpoint_waits_for_history: false,
             output_stream_bytes: 0,
             last_output_at: std::time::Instant::now(),
             title_tracker: TerminalTitleTracker::default(),
@@ -92,6 +93,10 @@ impl Session {
             }
         });
         probe_rx
+    }
+
+    pub fn set_durable_output_sequence_for_test(&mut self, sequence: i64) {
+        self.durable_output_batch_sequence = sequence;
     }
 
     pub fn mark_exited_for_test(&mut self) {

@@ -69,6 +69,7 @@ impl Session {
             deferred_exit: None,
             checkpoint_job: None,
             checkpoint_output_blocked: false,
+            checkpoint_waits_for_history: false,
             output_stream_bytes: checkpoint
                 .output_stream_bytes
                 .max(checkpoint.buffer.len() as u64),

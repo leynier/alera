@@ -1,4 +1,4 @@
-use git2::{Diff, DiffFormat, DiffLineType};
+use git2::{Diff, DiffFormat, DiffLine, DiffLineType, Patch};
 
 use super::{GitDiffLine, GitDiffLineKind, GitError};
 
@@ -15,34 +15,32 @@ pub(super) struct RenderedDiff {
     pub(super) line_preview_truncated: bool,
 }
 
-pub(super) fn render_diff_for_path(
-    diff: &mut Diff<'_>,
-    repo_path: &str,
-) -> Result<RenderedDiff, GitError> {
-    let mut lines = Vec::new();
-    let mut preview_bytes = 0usize;
-    let mut added = 0u32;
-    let mut removed = 0u32;
-    let mut is_binary = false;
-    let mut truncated = false;
-    let mut line_preview_truncated = false;
+/// Builds the bounded preview of one file from the lines libgit2 prints for it.
+#[derive(Default)]
+struct DiffRenderer {
+    lines: Vec<GitDiffLine>,
+    preview_bytes: usize,
+    added: u32,
+    removed: u32,
+    is_binary: bool,
+    truncated: bool,
+    line_preview_truncated: bool,
+}
 
-    let print_result = diff.print(DiffFormat::Patch, |delta, _hunk, line| {
-        if !delta_matches_repo_path(&delta, repo_path) {
-            return true;
-        }
+impl DiffRenderer {
+    fn push(&mut self, line: &DiffLine<'_>) {
         match line.origin_value() {
-            DiffLineType::Addition => added = added.saturating_add(line.num_lines()),
-            DiffLineType::Deletion => removed = removed.saturating_add(line.num_lines()),
-            DiffLineType::Binary => is_binary = true,
+            DiffLineType::Addition => self.added = self.added.saturating_add(line.num_lines()),
+            DiffLineType::Deletion => self.removed = self.removed.saturating_add(line.num_lines()),
+            DiffLineType::Binary => self.is_binary = true,
             _ => {}
         }
-        if line_preview_truncated || truncated {
-            return true;
+        if self.line_preview_truncated || self.truncated {
+            return;
         }
-        if preview_bytes >= MAX_DIFF_PATCH_BYTES {
-            truncated = true;
-            return true;
+        if self.preview_bytes >= MAX_DIFF_PATCH_BYTES {
+            self.truncated = true;
+            return;
         }
         let content = String::from_utf8_lossy(line.content());
         let (mut text, kind) = match line.origin_value() {
@@ -63,38 +61,79 @@ pub(super) fn render_diff_for_path(
             ),
         };
         let line_bytes = text.len().saturating_add(1);
-        if preview_bytes.saturating_add(line_bytes) > MAX_DIFF_PATCH_BYTES {
-            let remaining = MAX_DIFF_PATCH_BYTES.saturating_sub(preview_bytes);
+        if self.preview_bytes.saturating_add(line_bytes) > MAX_DIFF_PATCH_BYTES {
+            let remaining = MAX_DIFF_PATCH_BYTES.saturating_sub(self.preview_bytes);
             truncate_to_char_boundary(&mut text, remaining);
-            truncated = true;
+            self.truncated = true;
         }
         if !text.is_empty() {
-            if lines.len() >= MAX_DIFF_PREVIEW_LINES {
-                line_preview_truncated = true;
-                return true;
+            if self.lines.len() >= MAX_DIFF_PREVIEW_LINES {
+                self.line_preview_truncated = true;
+                return;
             }
-            preview_bytes = preview_bytes.saturating_add(text.len().saturating_add(1));
-            lines.push(GitDiffLine { text, kind });
+            self.preview_bytes = self
+                .preview_bytes
+                .saturating_add(text.len().saturating_add(1));
+            self.lines.push(GitDiffLine { text, kind });
         }
-        if truncated {
-            return true;
+    }
+
+    fn finish(self, printed: Result<(), git2::Error>) -> Result<RenderedDiff, GitError> {
+        match printed {
+            Ok(()) => {}
+            Err(_) if self.truncated || self.line_preview_truncated => {}
+            Err(error) => return Err(GitError::from_git2(error)),
+        }
+        Ok(RenderedDiff {
+            lines: self.lines,
+            added: self.added,
+            removed: self.removed,
+            is_binary: self.is_binary,
+            truncated: self.truncated,
+            line_preview_truncated: self.line_preview_truncated,
+        })
+    }
+}
+
+/// Prints the whole diff to find one path, so it only suits a diff that is
+/// already limited to that path. Use [`render_diff_deltas`] for many files.
+pub(super) fn render_diff_for_path(
+    diff: &mut Diff<'_>,
+    repo_path: &str,
+) -> Result<RenderedDiff, GitError> {
+    let mut renderer = DiffRenderer::default();
+    let printed = diff.print(DiffFormat::Patch, |delta, _hunk, line| {
+        if delta_matches_repo_path(&delta, repo_path) {
+            renderer.push(&line);
         }
         true
     });
-    match print_result {
-        Ok(()) => {}
-        Err(_) if truncated || line_preview_truncated => {}
-        Err(error) => return Err(GitError::from_git2(error)),
-    }
+    renderer.finish(printed)
+}
 
-    Ok(RenderedDiff {
-        lines,
-        added,
-        removed,
-        is_binary,
-        truncated,
-        line_preview_truncated,
-    })
+/// Renders the deltas at `indexes` as one file and loads no other delta.
+pub(super) fn render_diff_deltas(
+    diff: &Diff<'_>,
+    indexes: &[usize],
+) -> Result<RenderedDiff, GitError> {
+    let mut renderer = DiffRenderer::default();
+    let printed = indexes.iter().try_for_each(|index| {
+        #[cfg(test)]
+        LOADED_DELTAS.with(|count| count.set(count.get() + 1));
+        match Patch::from_diff(diff, *index)? {
+            Some(mut patch) => patch.print(&mut |_delta, _hunk, line| {
+                renderer.push(&line);
+                true
+            }),
+            None => Ok(()),
+        }
+    });
+    renderer.finish(printed)
+}
+
+#[cfg(test)]
+thread_local! {
+    pub(super) static LOADED_DELTAS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 fn delta_matches_repo_path(delta: &git2::DiffDelta<'_>, repo_path: &str) -> bool {

@@ -31,6 +31,66 @@ pub struct AgentChatPayloadPage {
     pub revision: String,
 }
 
+/// The chunk rows of one head. Every chunk is stored as `{head}:payload:{n}`,
+/// so the key range keeps the JSON checks off the other items of the chat. The
+/// range can also hold chunks of a head named `{head}:payload:{n}`, so the
+/// ownership check stays.
+macro_rules! owned_chunks {
+    () => {
+        "chatId = ? AND itemId >= ? AND itemId < ? AND \
+         json_extract(itemJson, '$.normalized.payloadOf') = ? AND \
+         json_extract(itemJson, '$.type') = 'payload' AND \
+         json_type(itemJson, '$.normalized.hidden') = 'true'"
+    };
+}
+
+pub(super) const CHUNK_IDS_SQL: &str = concat!(
+    "SELECT itemId FROM agentChatItems WHERE ",
+    owned_chunks!(),
+    " ORDER BY seq"
+);
+
+pub(super) const CHUNK_SUMMARY_SQL: &str = concat!(
+    "SELECT COUNT(*) AS total, \
+     COUNT(DISTINCT json_extract(itemJson, '$.normalized.payloadIndex')) AS distinctIndices, \
+     MIN(json_extract(itemJson, '$.normalized.payloadIndex')) AS firstIndex, \
+     MAX(json_extract(itemJson, '$.normalized.payloadIndex')) AS lastIndex, \
+     SUM(CASE WHEN json_extract(itemJson, '$.type') = 'payload' AND \
+     json_type(itemJson, '$.normalized.hidden') = 'true' AND \
+     json_type(itemJson, '$.normalized.payloadOf') = 'text' AND \
+     json_type(itemJson, '$.normalized.payloadIndex') = 'integer' AND \
+     json_extract(itemJson, '$.normalized.format') = 'json' AND \
+     json_type(itemJson, '$.text') = 'text' AND \
+     (? IS NULL OR (json_type(itemJson, '$.normalized.payloadVersion') = 'text' AND \
+     json_extract(itemJson, '$.normalized.payloadVersion') = ?)) \
+     THEN 0 ELSE 1 END) AS invalidRows, MAX(updatedCursor) AS maxCursor, \
+     MAX(CASE WHEN json_extract(itemJson, '$.normalized.payloadIndex') = 1 \
+     THEN itemId ELSE NULL END) AS firstId \
+     FROM agentChatItems WHERE ",
+    owned_chunks!()
+);
+
+pub(super) const CHUNK_SIZES_SQL: &str = concat!(
+    "SELECT byteSize FROM agentChatItems WHERE ",
+    owned_chunks!(),
+    " AND json_extract(itemJson, '$.normalized.payloadIndex') >= ? \
+     ORDER BY json_extract(itemJson, '$.normalized.payloadIndex') LIMIT ?"
+);
+
+pub(super) const CHUNK_TEXTS_SQL: &str = concat!(
+    "SELECT json_extract(itemJson, '$.normalized.payloadIndex') AS payloadIndex, \
+     json_extract(itemJson, '$.text') AS text FROM agentChatItems WHERE ",
+    owned_chunks!(),
+    " AND json_extract(itemJson, '$.normalized.payloadIndex') >= ? AND \
+     json_extract(itemJson, '$.normalized.payloadIndex') < ? \
+     ORDER BY json_extract(itemJson, '$.normalized.payloadIndex')"
+);
+
+/// Bounds of the chunk ids of `item_id`; `;` is the character after `:`.
+pub(super) fn chunk_id_range(item_id: &str) -> (String, String) {
+    (format!("{item_id}:payload:"), format!("{item_id}:payload;"))
+}
+
 fn invalid(message: &str) -> anyhow::Error {
     AgentChatStoreError::Invalid(message.into()).into()
 }
@@ -47,16 +107,14 @@ impl RuntimeStore {
         require_id("itemId", item_id)?;
         let mut tx = self.pool().begin().await?;
         require_session_row_in(&mut tx, chat_id).await?;
-        let ids = sqlx::query_scalar(
-            "SELECT itemId FROM agentChatItems WHERE chatId = ? AND \
-             json_extract(itemJson, '$.type') = 'payload' AND \
-             json_type(itemJson, '$.normalized.hidden') = 'true' AND \
-             json_extract(itemJson, '$.normalized.payloadOf') = ? ORDER BY seq",
-        )
-        .bind(chat_id)
-        .bind(item_id)
-        .fetch_all(&mut *tx)
-        .await?;
+        let (from, to) = chunk_id_range(item_id);
+        let ids = sqlx::query_scalar(CHUNK_IDS_SQL)
+            .bind(chat_id)
+            .bind(from)
+            .bind(to)
+            .bind(item_id)
+            .fetch_all(&mut *tx)
+            .await?;
         tx.commit().await?;
         Ok(ids)
     }
@@ -182,33 +240,16 @@ async fn require_chunks_in(
     count: u64,
     version: Option<&str>,
 ) -> Result<i64> {
-    let rows = sqlx::query(
-        "SELECT COUNT(*) AS total, \
-         COUNT(DISTINCT json_extract(itemJson, '$.normalized.payloadIndex')) AS distinctIndices, \
-         MIN(json_extract(itemJson, '$.normalized.payloadIndex')) AS firstIndex, \
-         MAX(json_extract(itemJson, '$.normalized.payloadIndex')) AS lastIndex, \
-         SUM(CASE WHEN json_extract(itemJson, '$.type') = 'payload' AND \
-         json_type(itemJson, '$.normalized.hidden') = 'true' AND \
-         json_type(itemJson, '$.normalized.payloadOf') = 'text' AND \
-         json_type(itemJson, '$.normalized.payloadIndex') = 'integer' AND \
-         json_extract(itemJson, '$.normalized.format') = 'json' AND \
-         json_type(itemJson, '$.text') = 'text' AND \
-         (? IS NULL OR (json_type(itemJson, '$.normalized.payloadVersion') = 'text' AND \
-         json_extract(itemJson, '$.normalized.payloadVersion') = ?)) \
-         THEN 0 ELSE 1 END) AS invalidRows, MAX(updatedCursor) AS maxCursor, \
-         MAX(CASE WHEN json_extract(itemJson, '$.normalized.payloadIndex') = 1 \
-         THEN itemId ELSE NULL END) AS firstId \
-         FROM agentChatItems WHERE chatId = ? AND \
-         json_extract(itemJson, '$.normalized.payloadOf') = ? AND \
-         json_extract(itemJson, '$.type') = 'payload' AND \
-         json_type(itemJson, '$.normalized.hidden') = 'true'",
-    )
-    .bind(version)
-    .bind(version)
-    .bind(chat_id)
-    .bind(item_id)
-    .fetch_one(&mut *connection)
-    .await?;
+    let (from, to) = chunk_id_range(item_id);
+    let rows = sqlx::query(CHUNK_SUMMARY_SQL)
+        .bind(version)
+        .bind(version)
+        .bind(chat_id)
+        .bind(from)
+        .bind(to)
+        .bind(item_id)
+        .fetch_one(&mut *connection)
+        .await?;
     if rows.try_get::<i64, _>("total")? != count as i64
         || rows.try_get::<i64, _>("distinctIndices")? != count as i64
         || rows.try_get::<Option<i64>, _>("invalidRows")? != Some(0)
@@ -231,20 +272,16 @@ async fn chunk_page_in(
     count: u64,
     limit: i64,
 ) -> Result<AgentChatPayloadPage> {
-    let sizes = sqlx::query(
-        "SELECT byteSize FROM agentChatItems WHERE chatId = ? AND \
-         json_extract(itemJson, '$.normalized.payloadOf') = ? AND \
-         json_extract(itemJson, '$.type') = 'payload' AND \
-         json_type(itemJson, '$.normalized.hidden') = 'true' AND \
-         json_extract(itemJson, '$.normalized.payloadIndex') >= ? \
-         ORDER BY json_extract(itemJson, '$.normalized.payloadIndex') LIMIT ?",
-    )
-    .bind(chat_id)
-    .bind(item_id)
-    .bind((index + 1) as i64)
-    .bind(limit.clamp(1, AGENT_CHAT_PAGE_MAX_ITEMS))
-    .fetch_all(&mut *connection)
-    .await?;
+    let (from, to) = chunk_id_range(item_id);
+    let sizes = sqlx::query(CHUNK_SIZES_SQL)
+        .bind(chat_id)
+        .bind(&from)
+        .bind(&to)
+        .bind(item_id)
+        .bind((index + 1) as i64)
+        .bind(limit.clamp(1, AGENT_CHAT_PAGE_MAX_ITEMS))
+        .fetch_all(&mut *connection)
+        .await?;
     let mut bytes = 4096_usize;
     let mut taken = 0_u64;
     for row in sizes {
@@ -255,22 +292,15 @@ async fn chunk_page_in(
         bytes = bytes.saturating_add(size);
         taken += 1;
     }
-    let rows = sqlx::query(
-        "SELECT json_extract(itemJson, '$.normalized.payloadIndex') AS payloadIndex, \
-         json_extract(itemJson, '$.text') AS text FROM agentChatItems WHERE chatId = ? AND \
-         json_extract(itemJson, '$.normalized.payloadOf') = ? AND \
-         json_extract(itemJson, '$.type') = 'payload' AND \
-         json_type(itemJson, '$.normalized.hidden') = 'true' AND \
-         json_extract(itemJson, '$.normalized.payloadIndex') >= ? AND \
-         json_extract(itemJson, '$.normalized.payloadIndex') < ? \
-         ORDER BY json_extract(itemJson, '$.normalized.payloadIndex')",
-    )
-    .bind(chat_id)
-    .bind(item_id)
-    .bind((index + 1) as i64)
-    .bind((index + taken + 1) as i64)
-    .fetch_all(&mut *connection)
-    .await?;
+    let rows = sqlx::query(CHUNK_TEXTS_SQL)
+        .bind(chat_id)
+        .bind(&from)
+        .bind(&to)
+        .bind(item_id)
+        .bind((index + 1) as i64)
+        .bind((index + taken + 1) as i64)
+        .fetch_all(&mut *connection)
+        .await?;
     let chunks = rows
         .into_iter()
         .map(|row| {
