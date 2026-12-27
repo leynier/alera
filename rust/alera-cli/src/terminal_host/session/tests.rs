@@ -106,6 +106,7 @@ fn test_session() -> Session {
         deferred_exit: None,
         checkpoint_job: None,
         checkpoint_output_blocked: false,
+        checkpoint_waits_for_history: false,
         output_stream_bytes: 0,
         last_output_at: std::time::Instant::now(),
         title_tracker: TerminalTitleTracker::default(),

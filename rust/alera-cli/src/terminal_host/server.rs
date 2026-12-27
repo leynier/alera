@@ -196,6 +196,7 @@ mod declared_catalog_requests;
 mod deferred_requests;
 mod deferred_workspace_lifecycle;
 mod deferred_workspace_setup;
+mod history_checkpoint_wait;
 mod history_persistence;
 mod history_request_retry;
 mod history_writer;

@@ -53,6 +53,9 @@ impl ServerActor {
             .sessions
             .get(session_id)
             .is_some_and(Session::checkpoint_output_blocked);
-        !writer_pending && !checkpoint_running
+        let unwritten = self.sessions.get(session_id).is_some_and(|session| {
+            session.durable_output_failure_count() == 0 && session.durable_output_batch_len() > 0
+        });
+        !writer_pending && !checkpoint_running && !unwritten
     }
 }

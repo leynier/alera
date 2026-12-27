@@ -215,6 +215,8 @@ pub struct Session {
     /// The actor polls this handle and never waits on its storage future.
     checkpoint_job: Option<JoinHandle<Result<(), String>>>,
     checkpoint_output_blocked: bool,
+    /// A due checkpoint waits for the accepted history writes to end.
+    checkpoint_waits_for_history: bool,
     output_stream_bytes: u64,
     /// When the PTY last wrote anything. Agent TUIs animate while they work.
     last_output_at: std::time::Instant,

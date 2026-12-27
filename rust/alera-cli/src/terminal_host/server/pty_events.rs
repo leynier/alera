@@ -108,18 +108,20 @@ impl ServerActor {
         if leading_edge || output_len >= OUTPUT_BATCH_MAX_BYTES {
             self.flush_output_batch(&session_id);
         }
-        if durable_len >= OUTPUT_BATCH_MAX_BYTES && !checkpoint_blocked {
+        if durable_len >= OUTPUT_BATCH_MAX_BYTES
+            && !checkpoint_blocked
+            && !self.history_held_for_checkpoint(&session_id)
+        {
             self.flush_durable_output_batch(&session_id).await;
         }
         if let Some(generation) = checkpoint {
             self.spawn_checkpoint_timer(session_id.clone(), generation);
         }
-        let should_pause = self.sessions.get(&session_id).is_some_and(|session| {
-            checkpoint_blocked
-                || session.should_pause_pty_output(
-                    crate::terminal_host::session::DURABLE_OUTPUT_BATCH_MAX_BYTES,
-                )
-        });
+        let limit = self.history_backlog_limit(&session_id);
+        let should_pause = self
+            .sessions
+            .get(&session_id)
+            .is_some_and(|session| session.should_pause_pty_output(limit));
         if should_pause {
             self.inbox.pause_pty_session(&session_id);
         }
