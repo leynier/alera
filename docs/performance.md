@@ -63,6 +63,8 @@ The changes list builds only the rows near its viewport, in the flat and the tre
 
 File edits refresh status and comparison while reusing repository metadata and the branch/remote catalog. Index changes refresh repository state without reloading the catalog. Ref/config changes and manual refresh invalidate both snapshots. PR busy/check updates recompute presentation from cached Git snapshots; changing the comparison base requests a new comparison. Counts retain their last successful values while a refresh runs.
 
+The combined working tree diff scans the repository once per area and once for submodules, then reads each changed file with a diff limited to its own paths. A file whose state no longer agrees with the scan is looked up again.
+
 ## Resource Sampling Cadence
 
 The sidecar's own process-table sweep is demand-driven: nothing samples until a client asks, and the ticker stops itself once they stop asking. The cadence is not fixed in the host. Each `resources.snapshot` request states the interval the caller polls at (`intervalMs`), and the host both samples at that interval and sizes its idle window around it. Closing the resource panel therefore makes the host proportionally cheaper rather than merely making the app ask less often.
