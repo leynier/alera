@@ -371,6 +371,8 @@ async fn malformed_payload_references_and_missing_identity_return_domain_errors(
     }
 }
 
+#[path = "agent_chat_payload_lookup_tests.rs"]
+mod lookup_tests;
 #[path = "agent_chat_payload_revision_tests.rs"]
 mod revision_tests;
 
