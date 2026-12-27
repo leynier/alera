@@ -13,6 +13,8 @@ use super::{
     GitErrorKind, GitStatusResult, GitSubmoduleStatus,
 };
 
+#[path = "git_commit_diff_files.rs"]
+mod git_commit_diff_files;
 #[path = "git_diff_combined.rs"]
 mod git_diff_combined;
 #[path = "git_diff_render.rs"]
@@ -22,8 +24,9 @@ mod git_diff_untracked;
 #[path = "git_reading_diff_patch.rs"]
 pub(crate) mod git_reading_diff_patch;
 
+use git_commit_diff_files::commit_diff_files;
 use git_diff_combined::{append_combined_diff_file, git_diff_all_for_file};
-use git_diff_render::render_diff_for_path;
+use git_diff_render::{render_diff_for_path, RenderedDiff};
 use git_diff_untracked::{build_untracked_patch, read_untracked_text_up_to, untracked_diff_file};
 
 #[path = "git_submodule_impl.rs"]
@@ -260,27 +263,8 @@ pub(super) fn git_commit_diff(
         });
     }
 
-    let mut diff = diff_for_commit_range(&repo, parent_oid, commit_oid, &[])?;
-    let mut files = Vec::new();
-    let mut total_bytes = 0usize;
-    let mut truncated = false;
-    let selections = commit_diff_selections(&diff)?;
-    for selection in selections {
-        let Some(file) = commit_diff_file_for_path(
-            &repo,
-            &paths,
-            &mut diff,
-            &selection.path,
-            selection.old_path.as_deref(),
-        )?
-        else {
-            continue;
-        };
-        if append_combined_diff_file(&mut files, &mut total_bytes, &mut truncated, file) {
-            break;
-        }
-    }
-    Ok(GitDiffResult { files, truncated })
+    let diff = diff_for_commit_range(&repo, parent_oid, commit_oid, &[])?;
+    commit_diff_files(&paths, &diff)
 }
 
 fn status_options() -> StatusOptions {
@@ -624,15 +608,21 @@ fn commit_diff_file_for_path(
         return Ok(None);
     };
     let rendered = render_diff_for_path(diff, &selection.path)?;
-    let Some(path) = visible_workspace_path(
+    Ok(commit_diff_file(paths, selection, rendered))
+}
+
+fn commit_diff_file(
+    paths: &GitPathContext,
+    selection: &DiffSelection,
+    rendered: RenderedDiff,
+) -> Option<GitDiffFile> {
+    let path = visible_workspace_path(
         paths,
         &selection.path,
         selection.old_path.as_deref(),
         selection.status,
-    ) else {
-        return Ok(None);
-    };
-    Ok(Some(GitDiffFile {
+    )?;
+    Some(GitDiffFile {
         path,
         old_path: selection
             .old_path
@@ -648,7 +638,7 @@ fn commit_diff_file_for_path(
         is_gitlink: false,
         truncated: rendered.truncated,
         line_preview_truncated: rendered.line_preview_truncated,
-    }))
+    })
 }
 
 fn diff_for_commit_range<'repo>(
