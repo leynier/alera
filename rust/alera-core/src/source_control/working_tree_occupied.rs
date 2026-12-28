@@ -6,7 +6,7 @@ use std::collections::{BTreeSet, HashSet};
 use super::*;
 
 /// Every folder above [name].
-fn folders_above(name: &[u8]) -> impl Iterator<Item = &[u8]> {
+pub(super) fn folders_above(name: &[u8]) -> impl Iterator<Item = &[u8]> {
     name.iter()
         .enumerate()
         .filter(|(_, byte)| **byte == b'/')

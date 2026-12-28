@@ -105,7 +105,7 @@ fn a_locked_submodule_refuses_before_any_change() {
 
 /// Runs [test] with a folder that takes no new files, or not at all for a user
 /// that no permission stops.
-fn with_locked_folder(checkout: &Checkout, folder: &str, test: impl FnOnce()) {
+pub(super) fn with_locked_folder(checkout: &Checkout, folder: &str, test: impl FnOnce()) {
     struct Locked(PathBuf);
     impl Locked {
         fn set_mode(&self, mode: u32) {

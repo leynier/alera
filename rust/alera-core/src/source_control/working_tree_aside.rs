@@ -9,20 +9,30 @@ use super::*;
 #[derive(Default)]
 pub(super) struct FilesAside {
     folder: Option<PathBuf>,
-    /// Where each file was and where it is now.
-    files: Vec<(PathBuf, PathBuf)>,
+    files: Vec<FileAside>,
+}
+
+struct FileAside {
+    from: PathBuf,
+    to: PathBuf,
+    /// The checkout writes the staged content to the same place, so what stands
+    /// there after a failure is only that.
+    is_restored: bool,
 }
 
 impl FilesAside {
-    /// Moves every file of [names] or none.
+    /// Moves every file or none: those [in_the_way] of a checkout and those that
+    /// it writes itself, [restored].
     pub(super) fn move_from<'a>(
         repo: &Repository,
         workspace_path: &str,
-        names: impl IntoIterator<Item = &'a [u8]>,
+        in_the_way: impl IntoIterator<Item = &'a [u8]>,
+        restored: impl IntoIterator<Item = &'a [u8]>,
     ) -> Result<Self, GitError> {
         let mut aside = Self::default();
-        for name in names {
-            if let Err(error) = aside.take(repo, workspace_path, name) {
+        let names = in_the_way.into_iter().map(|name| (name, false));
+        for (name, is_restored) in names.chain(restored.into_iter().map(|name| (name, true))) {
+            if let Err(error) = aside.take(repo, workspace_path, name, is_restored) {
                 return Err(aside.put_back(error));
             }
         }
@@ -34,6 +44,7 @@ impl FilesAside {
         repo: &Repository,
         workspace_path: &str,
         name: &[u8],
+        is_restored: bool,
     ) -> Result<(), GitError> {
         let Some(from) = removable_path(workspace_path, name)? else {
             return Ok(());
@@ -59,7 +70,11 @@ impl FilesAside {
                 format!("\"{name}\" stands where another file has to be restored, and it could not be moved: {error}. Nothing was discarded. Discard \"{name}\" on its own first."),
             )
         })?;
-        self.files.push((from, to));
+        self.files.push(FileAside {
+            from,
+            to,
+            is_restored,
+        });
         Ok(())
     }
 
@@ -70,11 +85,16 @@ impl FilesAside {
             return cause;
         };
         let mut kept = Vec::new();
-        for (from, to) in self.files.iter().rev() {
+        for FileAside {
+            from,
+            to,
+            is_restored,
+        } in self.files.iter().rev()
+        {
             if let Some(parent) = from.parent() {
                 let _ = std::fs::create_dir_all(parent);
             }
-            let is_free = std::fs::symlink_metadata(from).is_err();
+            let is_free = *is_restored || std::fs::symlink_metadata(from).is_err();
             if !is_free || std::fs::rename(to, from).is_err() {
                 kept.push(to.strip_prefix(&folder).unwrap_or(to).to_string_lossy());
             }
@@ -99,6 +119,41 @@ impl FilesAside {
             std::fs::remove_dir_all(folder).map_err(GitError::from_io)
         })
     }
+}
+
+/// Whether writing to [path] changes a file with another name: through a link,
+/// or because the file has more names.
+pub(super) fn leads_to_another_file(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|metadata| {
+        metadata.is_symlink() || (!metadata.is_dir() && has_more_names(&metadata))
+    })
+}
+
+#[cfg(unix)]
+fn has_more_names(metadata: &std::fs::Metadata) -> bool {
+    std::os::unix::fs::MetadataExt::nlink(metadata) > 1
+}
+
+/// Rust cannot tell yet on Windows.
+#[cfg(not(unix))]
+fn has_more_names(_: &std::fs::Metadata) -> bool {
+    false
+}
+
+/// Gives a file with more names a copy of its own under [path], with the same
+/// content, so that writing to it leaves the others alone. A link stays.
+pub(super) fn keep_other_names(repo: &Repository, path: &Path) -> Result<(), GitError> {
+    if path.is_symlink() || !leads_to_another_file(path) {
+        return Ok(());
+    }
+    let copy = tempfile::Builder::new()
+        .prefix("alera-copy-")
+        .tempfile_in(repo.path())
+        .map_err(GitError::from_io)?;
+    std::fs::copy(path, copy.path()).map_err(GitError::from_io)?;
+    copy.persist(path)
+        .map(drop)
+        .map_err(|error| GitError::from_io(error.error))
 }
 
 /// Refuses while another Git process holds the index of [repo]. A checkout would
