@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:alera/src/design_system/layout/alera_confirm_dialog.dart';
 import 'package:alera/src/design_system/layout/subject_bound_questions.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -48,6 +51,7 @@ void main() {
     WidgetTester tester,
     String? subject, {
     bool opensQuestion = true,
+    bool settle = true,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -62,7 +66,9 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    if (settle) {
+      await tester.pumpAndSettle();
+    }
   }
 
   Future<void> ask(WidgetTester tester) async {
@@ -133,6 +139,72 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(answers, <(String, bool?)>[('first', true)]);
+  });
+
+  testWidgets('a click or a key just after the change leaves the page alone', (
+    tester,
+  ) async {
+    Future<void> expectPage(String subject) async {
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Ask'), findsOneWidget);
+      expect(find.text('Sure?'), findsNothing);
+      expect(answers.last, (subject, null));
+    }
+
+    for (final button in <String>['Confirm', 'Cancel']) {
+      await show(tester, 'first');
+      await ask(tester);
+      final center = tester.getCenter(find.text(button));
+      await show(tester, 'second $button', settle: false);
+      await tester.tapAt(center);
+      await expectPage('second $button');
+    }
+    for (final key in <LogicalKeyboardKey>[.enter, .escape]) {
+      await show(tester, 'first');
+      await ask(tester);
+      Focus.of(tester.element(find.text('Confirm'))).requestFocus();
+      await tester.pump();
+      await show(tester, 'second ${key.keyId}', settle: false);
+      await tester.sendKeyEvent(key);
+      await expectPage('second ${key.keyId}');
+    }
+  });
+
+  testWidgets('a question that closed before its turn is not closed again', (
+    tester,
+  ) async {
+    await show(tester, 'first');
+    for (final closeFirst in <void Function(BuildContext question)>[
+      (question) => Navigator.of(question).pop(true),
+      (question) =>
+          Navigator.of(question).removeRoute(ModalRoute.of(question)!),
+    ]) {
+      await show(tester, 'first');
+      answers.clear();
+      await ask(tester);
+      final question = tester.element(find.text('Sure?'));
+      // Runs after the frame that changes the subject, ahead of the question.
+      tester.binding.addPostFrameCallback(
+        (_) => scheduleMicrotask(() => closeFirst(question)),
+      );
+      await show(tester, 'second');
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Ask'), findsOneWidget);
+      expect(answers, <(String, bool?)>[('second', null)]);
+    }
+  });
+
+  testWidgets('a question of an app that is gone needs no closing', (
+    tester,
+  ) async {
+    await show(tester, 'first');
+    await ask(tester);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('an answer that needed no question leaves the page alone', (

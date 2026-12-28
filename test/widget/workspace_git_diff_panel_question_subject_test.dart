@@ -170,6 +170,23 @@ void main() {
         await panel.expectClosedWithoutChanges();
       });
 
+      testWidgets('a click just after it closed leaves the page alone', (
+        tester,
+      ) async {
+        final panel = _PanelHarness(tester, question);
+        await panel.show(_first);
+        await panel.ask();
+        final answer = tester.getCenter(question.answer());
+
+        // One frame closes the question; the next one has not come yet.
+        await panel.show(_second, settle: false);
+        await tester.tapAt(answer);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(WorkspaceGitDiffPanel), findsOneWidget);
+        await panel.expectClosedWithoutChanges();
+      });
+
       testWidgets('closes when the workspace is removed', (tester) async {
         final panel = _PanelHarness(tester, question);
         await panel.show(_first);
@@ -316,7 +333,11 @@ class _PanelHarness(
 
   /// Shows a workspace the way the shell does: in the same panel, without a
   /// key. Null is what remains after the last workspace is removed.
-  Future<void> show(_Shown? shown, {String name = 'Workspace'}) async {
+  Future<void> show(
+    _Shown? shown, {
+    String name = 'Workspace',
+    bool settle = true,
+  }) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -335,7 +356,9 @@ class _PanelHarness(
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    if (settle) {
+      await tester.pumpAndSettle();
+    }
   }
 
   Widget _panel(_Shown shown, String name) {

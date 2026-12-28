@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 /// Dialogs, menus and pickers that ask about what a widget shows.
@@ -53,7 +55,11 @@ mixin SubjectBoundQuestions<W extends StatefulWidget> on State<W> {
     for (final question in _openQuestions) {
       question.outdated = true;
       // Routes cannot be removed while the tree builds.
-      WidgetsBinding.instance.addPostFrameCallback((_) => question.close());
+      // After the frame, not at its end: only then does the navigator swallow
+      // the clicks that arrive before the closed question leaves the screen.
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => scheduleMicrotask(question.close),
+      );
     }
   }
 }
