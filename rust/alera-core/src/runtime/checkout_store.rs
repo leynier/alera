@@ -435,3 +435,6 @@ fn checkout_from_row(row: sqlx::sqlite::SqliteRow) -> Result<RepositoryCheckout>
 #[cfg(test)]
 #[path = "checkout_origin_store_tests.rs"]
 mod origin_tests;
+#[cfg(test)]
+#[path = "checkout_write_lock_tests.rs"]
+mod write_lock_tests;

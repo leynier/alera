@@ -3,8 +3,8 @@ use std::time::Duration;
 
 use anyhow::Result;
 
-use super::checkout_store_tests::{fixture, workspace};
-use super::*;
+use super::super::checkout_store_tests::{fixture, workspace};
+use super::super::*;
 
 /// Runs `mutation` while another connection holds the writer lock, commits
 /// that writer's own `change`, and returns what the mutation answered.
