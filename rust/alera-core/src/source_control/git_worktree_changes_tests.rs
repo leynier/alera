@@ -363,7 +363,8 @@ fn combined_diff_keeps_both_limits() {
 
 #[test]
 fn file_that_changes_after_the_scan_is_read_again() {
-    let edits: [(&str, fn(&Fixture)); 6] = [
+    type Edit = fn(&Fixture);
+    let edits: [(&str, Edit); 6] = [
         ("vanished", |fixture| fixture.remove("src/f001.txt")),
         ("edited again", |fixture| {
             fixture.write("src/f001.txt", text(25, 1))
