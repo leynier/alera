@@ -113,8 +113,8 @@ pub(crate) fn prepare_unstash(repo: &Repository, stash: &Commit<'_>) -> Result<(
 }
 
 /// The same before libgit2 pops [stash]. It passes over a file that Git was told
-/// not to look at, and over a new one in a folder with the name of a tracked
-/// file, and then drops the stash that holds their content.
+/// not to look at, and it can remove a new file again. Then it drops the stash
+/// that holds their content.
 pub(crate) fn prepare_pop(repo: &Repository, stash: &Commit<'_>) -> Result<(), GitError> {
     let places = written_places(repo, stash)?;
     let index = repo.index().map_err(GitError::from_git2)?;
@@ -124,26 +124,38 @@ pub(crate) fn prepare_pop(repo: &Repository, stash: &Commit<'_>) -> Result<(), G
         .map(|entry| String::from_utf8_lossy(&entry.path).into_owned())
         .collect::<Vec<_>>();
     reject_unseen(&unseen, "the stash changes them")?;
-    let tracked = tracked_names(repo)?;
-    let new_files = match stash.parent(2).and_then(|commit| commit.tree()) {
-        Ok(tree) => entries_of(&tree)?,
-        Err(_) => BTreeMap::new(),
-    };
-    let below_a_file = new_files
-        .keys()
-        .filter(|name| folders_above(name).any(|folder| tracked.contains(folder)))
-        .map(|name| String::from_utf8_lossy(name))
-        .collect::<Vec<_>>();
-    if !below_a_file.is_empty() {
-        return Err(GitError::new(
-            GitErrorKind::Conflict,
-            format!(
-                "Nothing was changed, because this checkout has a file with the name of a folder in the stash, and these new files need the folder: {}. Pop the stash in a terminal with \"git stash pop\".",
-                quoted(&below_a_file)
-            ),
-        ));
-    }
+    reject_new_files_without_place(repo, stash)?;
     prepare_places(repo, &places)
+}
+
+/// libgit2 writes the new files of a stash first. Then it removes each tracked
+/// file that the stash deletes, with everything that is at its name by now: the
+/// folder that a new file is in, or the new file in the place of its folder.
+fn reject_new_files_without_place(repo: &Repository, stash: &Commit<'_>) -> Result<(), GitError> {
+    let Ok(tree) = stash.parent(2).and_then(|commit| commit.tree()) else {
+        return Ok(());
+    };
+    let tracked = tracked_names(repo)?;
+    let folders = tracked.iter().flat_map(|name| folders_above(name));
+    let folders = folders.collect::<HashSet<_>>();
+    let has_no_place = |name: &&Vec<u8>| {
+        folders.contains(name.as_slice())
+            || folders_above(name).any(|folder| tracked.contains(folder))
+    };
+    let new_files = entries_of(&tree)?;
+    let names = new_files.keys().filter(has_no_place);
+    let names = names.map(|name| String::from_utf8_lossy(name));
+    let names = names.collect::<Vec<_>>();
+    if names.is_empty() {
+        return Ok(());
+    }
+    Err(GitError::new(
+        GitErrorKind::Conflict,
+        format!(
+            "Nothing was changed, because this checkout has files or folders in the place of these new files of the stash: {}. Pop the stash in a terminal with \"git stash pop\".",
+            quoted(&names)
+        ),
+    ))
 }
 
 /// What the stash changes on the disk.

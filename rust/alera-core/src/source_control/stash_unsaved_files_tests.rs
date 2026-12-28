@@ -269,20 +269,45 @@ fn a_pop_refuses_where_it_would_replace_an_unsaved_file() {
     }
 }
 
-#[test]
-fn a_pop_keeps_new_files_of_a_folder_that_was_a_file() {
-    let checkout = checkout(&["place", "a.txt"]);
-    std::fs::remove_file(checkout.root.join("place")).unwrap();
-    checkout.write("place/staged.txt", "staged work");
-    git_stage(checkout.path(), None).unwrap();
-    checkout.write("place/new.txt", "new work");
-    let before = (checkout.index(), checkout.disk());
+/// A pop that cannot keep [new] refuses, and Git itself brings the file back.
+fn assert_pop_keeps(checkout: &Checkout, new: &str) {
+    let content = |checkout: &Checkout| checkout.disk().remove(format!("one/two/{new}").as_bytes());
+    let before = content(checkout);
     let stash = stash_for_handoff(&checkout.path()).unwrap().unwrap();
-    let places = ["place/new.txt"];
-    assert_refused(&checkout, &places, || git_stash_pop(checkout.path(), 0));
-    assert_refused(&checkout, &places, || stash_pop(&checkout.path()));
+    assert_refused(checkout, &[new], || git_stash_pop(checkout.path(), 0));
+    assert_refused(checkout, &[new], || stash_pop(&checkout.path()));
     apply_handoff_stash(&checkout.path(), &stash).unwrap();
-    assert!((checkout.index(), checkout.disk()) == before);
+    assert!(before.is_some() && content(checkout) == before, "{new}");
+}
+
+#[test]
+fn a_pop_keeps_a_new_file_in_a_folder_that_was_a_file() {
+    for (file, staged, new) in [("q", "q/a", "q/s"), ("a/b/q", "a/b/q/a", "a/b/q/d/s")] {
+        let checkout = checkout(&[]);
+        checkout.write(file, "committed work");
+        checkout.commit_all();
+        std::fs::remove_file(checkout.root.join(file)).unwrap();
+        checkout.write(staged, "staged work");
+        git_stage(checkout.path(), None).unwrap();
+        std::fs::remove_file(checkout.root.join(staged)).unwrap();
+        checkout.write(new, "new work");
+        assert_pop_keeps(&checkout, new);
+    }
+}
+
+#[test]
+fn a_pop_keeps_a_new_file_that_was_a_folder() {
+    for (file, new) in [("p/a", "p"), ("a/b/p/d/a", "a/b/p")] {
+        for is_link in [false, true] {
+            let checkout = checkout(&[file]);
+            std::fs::remove_dir_all(checkout.root.join(new)).unwrap();
+            match is_link {
+                true => symlink(checkout.root.join("keep.txt"), checkout.root.join(new)).unwrap(),
+                false => checkout.write(new, "new work"),
+            }
+            assert_pop_keeps(&checkout, new);
+        }
+    }
 }
 
 #[test]

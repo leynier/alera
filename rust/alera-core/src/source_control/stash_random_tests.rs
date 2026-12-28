@@ -288,11 +288,13 @@ fn a_stash_keeps_what_it_takes_and_a_pop_replaces_nothing_else() {
             let label = format!("{label} {result:?} {expected:?} {:?}", show(&back));
             // Only where a folder took the place of a staged file, or the stash holds
             // a file that Git was told not to look at, it refuses more.
-            // Also where that is a file of the last commit.
+            // Also where that is a file of the last commit, or the other way round.
             let has_folder = has_folder_in_place(&state)
                 || saved_contents(&state.repo(), None)[1].keys().any(|name| {
                     let inside = format!("{name}/");
-                    before.keys().any(|other| other.starts_with(&inside))
+                    before.keys().any(|other| {
+                        other.starts_with(&inside) || name.starts_with(&format!("{other}/"))
+                    })
                 });
             assert!(
                 result.is_ok() == expected.is_ok()
