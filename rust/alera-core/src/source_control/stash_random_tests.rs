@@ -3,6 +3,7 @@
 //! `STASH_FIRST` choose others.
 
 use std::collections::BTreeSet;
+use std::os::unix::fs::PermissionsExt;
 
 use super::super::action_scope_tests::Checkout;
 use super::super::discard_plan_random_tests::{
@@ -163,7 +164,19 @@ fn is_known(checkout: &Checkout, name: &str) -> bool {
             .skip(1)
             .any(|it| it.is_file() || it.is_symlink());
     }
-    on_disk(checkout).get(name) == staged.get(name)
+    if place.is_dir() && !place.is_symlink() {
+        // Folders without a file in them hold no edits.
+        let inside = format!("{name}/");
+        return !on_disk(checkout).keys().any(|it| it.starts_with(&inside));
+    }
+    // A changed mode is an edit too, and links have none.
+    let index = checkout.repo().index().unwrap();
+    let mode = index
+        .get_path(Path::new(name), 0)
+        .map(|entry| entry.mode & 0o100);
+    let is_same_mode =
+        place.is_symlink() || mode == Some(place.metadata().unwrap().permissions().mode() & 0o100);
+    is_same_mode && on_disk(checkout).get(name) == staged.get(name)
 }
 
 #[test]
