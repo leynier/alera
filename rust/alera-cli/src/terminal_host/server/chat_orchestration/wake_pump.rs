@@ -10,7 +10,7 @@
 //! settled (`followups`).
 
 use std::collections::HashSet;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
@@ -19,6 +19,7 @@ use tokio::sync::{broadcast, mpsc};
 
 use crate::terminal_host::server::agent_chat_runtime::ChatRuntimeEvent;
 
+use super::monitor_wakes::MonitorWakes;
 use super::service::ChatOrchestrationService;
 use super::wakes::deliver_next_wake;
 
@@ -62,13 +63,18 @@ impl WakePump {
         let _ = self.nudge.send(());
     }
 
-    pub(super) fn begin_wait(self: &std::sync::Arc<Self>, task_id: &str) -> LiveWait {
+    pub(super) fn begin_wait(
+        self: &Arc<Self>,
+        task_id: &str,
+        monitors: &Arc<MonitorWakes>,
+    ) -> LiveWait {
         self.live_waits
             .lock()
             .expect("wake pump lock")
             .insert(task_id.to_owned());
         LiveWait {
             pump: self.clone(),
+            monitors: monitors.clone(),
             task_id: task_id.to_owned(),
         }
     }
@@ -101,9 +107,11 @@ impl WakePump {
     }
 }
 
-/// Marks a task's bounded wait live until it is dropped.
+/// Marks a task's bounded wait live until it is dropped. A question the
+/// wait held back is the monitor's to route then, so it is woken.
 pub(super) struct LiveWait {
-    pump: std::sync::Arc<WakePump>,
+    pump: Arc<WakePump>,
+    monitors: Arc<MonitorWakes>,
     task_id: String,
 }
 
@@ -112,6 +120,7 @@ impl Drop for LiveWait {
         if let Ok(mut waits) = self.pump.live_waits.lock() {
             waits.remove(&self.task_id);
         }
+        self.monitors.wake_task(&self.task_id);
     }
 }
 

@@ -15,7 +15,9 @@ use tokio::time::Instant;
 
 use super::continuation::{
     answers_question_of, child_leftover_work, is_continuation, next_turn_after,
+    recorded_leftover_work,
 };
+use super::monitor_wakes::TASK_POLL;
 use super::service::ChatOrchestrationService;
 
 /// How long a child must stay without leftover work, with its cursor
@@ -25,9 +27,14 @@ pub(super) const SETTLE_QUIET: Duration = Duration::from_millis(500);
 pub(super) enum HoldStep {
     /// The head moved to a continuation turn.
     Advanced,
-    Hold,
+    /// Look again after this long, or when the child changes.
+    Hold(Duration),
     Settle,
 }
+
+/// How often a child is read while only `backgroundSubagentsRunning` holds
+/// its task.
+const LIVE_WORK_RECHECK: Duration = Duration::from_secs(1);
 
 /// When the child went quiet, and at which cursor.
 pub(super) type Quiet = Option<(Instant, Value)>;
@@ -71,7 +78,7 @@ impl ChatOrchestrationService {
         };
         let Ok(Some(turn)) = self.runtime.child_turn(child_chat_id, &next, None).await else {
             // Not recorded yet; it may still be the answer.
-            return HoldStep::Hold;
+            return HoldStep::Hold(TASK_POLL);
         };
         if !answers_question_of(&turn, head) {
             return HoldStep::Settle;
@@ -95,7 +102,7 @@ impl ChatOrchestrationService {
                 self.emit_change(&task).await;
                 HoldStep::Advanced
             }
-            _ => HoldStep::Hold,
+            _ => HoldStep::Hold(TASK_POLL),
         }
     }
 
@@ -110,29 +117,39 @@ impl ChatOrchestrationService {
         if let Some(next) = next_turn_after(snapshot, head) {
             *quiet = None;
             let Ok(Some(turn)) = self.runtime.child_turn(child_chat_id, &next, None).await else {
-                return HoldStep::Hold;
+                return HoldStep::Hold(TASK_POLL);
             };
             if !is_continuation(&turn) {
                 return HoldStep::Settle;
             }
             return self.advance_head(task, head, &next).await;
         }
-        if child_leftover_work(snapshot) || self.owes_child_wakes(child_chat_id).await {
+        if child_leftover_work(snapshot) {
             *quiet = None;
-            return HoldStep::Hold;
+            let recheck = if recorded_leftover_work(snapshot) {
+                self.task_recheck
+            } else {
+                self.task_recheck.min(LIVE_WORK_RECHECK)
+            };
+            return HoldStep::Hold(recheck);
+        }
+        if self.owes_child_wakes(child_chat_id).await {
+            *quiet = None;
+            return HoldStep::Hold(self.task_recheck);
         }
         let cursor = snapshot.get("cursor").cloned().unwrap_or(Value::Null);
         match quiet {
             Some((since, seen)) if *seen == cursor => {
-                if since.elapsed() >= SETTLE_QUIET {
+                let left = SETTLE_QUIET.saturating_sub(since.elapsed());
+                if left.is_zero() {
                     HoldStep::Settle
                 } else {
-                    HoldStep::Hold
+                    HoldStep::Hold(left)
                 }
             }
             _ => {
                 *quiet = Some((Instant::now(), cursor));
-                HoldStep::Hold
+                HoldStep::Hold(SETTLE_QUIET)
             }
         }
     }

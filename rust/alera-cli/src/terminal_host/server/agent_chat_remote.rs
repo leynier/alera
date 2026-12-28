@@ -183,8 +183,13 @@ impl RemoteChatRouter {
     }
 
     pub(crate) async fn chat_workspace(&self, chat_id: &str) -> HostResult<Option<String>> {
-        if let Some(chat) = self.store.agent_chat(chat_id).await.map_err(store_error)? {
-            return Ok(Some(chat.workspace_id));
+        if let Some(workspace_id) = self
+            .store
+            .agent_chat_workspace_id(chat_id)
+            .await
+            .map_err(store_error)?
+        {
+            return Ok(Some(workspace_id));
         }
         if let Some((workspace_id, host_id)) = self.directory.route(chat_id) {
             if self.remote_workspace(&workspace_id).await?.as_deref() == Some(&host_id) {

@@ -71,6 +71,8 @@ impl ChatOrchestrationService {
             .stop_chat_orchestration_parent(chat_id)
             .await
             .map_err(|error| HostError::state(error.to_string()))?;
+        // The dropped wakes may have held the chat's own task open.
+        self.monitors.wake_child(chat_id);
         for client_message_id in stop.sealed_wake_message_ids {
             // The sealed cohort's message may already wait in the queue.
             if let Err(error) = self

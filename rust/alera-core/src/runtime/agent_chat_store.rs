@@ -305,6 +305,16 @@ impl RuntimeStore {
         Ok(Some(row.into_record(snapshot)))
     }
 
+    /// The workspace of a chat, without reading its transcript.
+    pub async fn agent_chat_workspace_id(&self, chat_id: &str) -> Result<Option<String>> {
+        Ok(
+            sqlx::query_scalar("SELECT workspaceId FROM agentChatSessions WHERE chatId = ?")
+                .bind(chat_id)
+                .fetch_optional(self.pool())
+                .await?,
+        )
+    }
+
     /// The open chat shown by a tab.
     pub async fn agent_chat_for_tab(&self, tab_id: &str) -> Result<Option<AgentChatRecord>> {
         let chat_id: Option<String> = sqlx::query_scalar(

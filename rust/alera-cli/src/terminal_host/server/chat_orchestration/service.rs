@@ -12,6 +12,7 @@ use super::authorization::{authorize_request, BoundChat, OrchestrationCaller};
 use super::credentials::ChatCredentialLaunchHook;
 use super::job_lifecycle::{OrchestrationJobs, RequestJob};
 use super::models::OrchestrationRequest;
+use super::monitor_wakes::{MonitorWakes, WakingEventSink, TASK_RECHECK};
 use super::request_admission::RequestAdmission;
 use super::runtime::{ChatOrchestrationRuntime, LocalChatOrchestrationRuntime};
 use super::targets::ChatTargetResolver;
@@ -42,8 +43,11 @@ pub(crate) struct ChatOrchestrationService {
     pub(super) admission: Arc<RequestAdmission>,
     pub(super) jobs: Arc<OrchestrationJobs>,
     pub(super) wake_pump: Arc<WakePump>,
-    /// Tasks a monitor follows, so a re-armed task never gets two.
-    pub(super) monitored: Arc<std::sync::Mutex<std::collections::HashSet<String>>>,
+    /// Tasks a monitor follows, so a re-armed task never gets two, and what
+    /// wakes each monitor.
+    pub(super) monitors: Arc<MonitorWakes>,
+    /// How often a monitor that nothing woke reads its child.
+    pub(super) task_recheck: std::time::Duration,
     /// How long one delegated task may take to stop when its parent stops.
     pub(super) child_stop_deadline: std::time::Duration,
     /// Secret requests (`agentChatSecretRequestsV1`); off without a store.
@@ -59,16 +63,21 @@ impl ChatOrchestrationService {
         targets: Arc<dyn ChatTargetResolver>,
         credentials: Arc<ChatCredentialLaunchHook>,
     ) -> Self {
+        let monitors = Arc::<MonitorWakes>::default();
         Self {
             runtime: LocalChatOrchestrationRuntime::new(store.clone(), runtime),
             store,
             targets,
             credentials,
-            events: Arc::new(NullOrchestrationEventSink),
+            events: Arc::new(WakingEventSink {
+                wakes: monitors.clone(),
+                events: Arc::new(NullOrchestrationEventSink),
+            }),
             admission: Arc::new(RequestAdmission::default()),
             jobs: Arc::default(),
             wake_pump: Arc::default(),
-            monitored: Arc::default(),
+            monitors,
+            task_recheck: TASK_RECHECK,
             child_stop_deadline: super::stop::CHILD_STOP_DEADLINE,
             secrets: None,
             schedules: None,
@@ -98,13 +107,22 @@ impl ChatOrchestrationService {
         self
     }
 
+    #[cfg(test)]
+    pub(crate) fn with_task_recheck(mut self, recheck: std::time::Duration) -> Self {
+        self.task_recheck = recheck;
+        self
+    }
+
     pub(crate) fn with_runtime(mut self, runtime: Arc<dyn ChatOrchestrationRuntime>) -> Self {
         self.runtime = runtime;
         self
     }
 
     pub(crate) fn with_events(mut self, events: Arc<dyn OrchestrationEventSink>) -> Self {
-        self.events = events;
+        self.events = Arc::new(WakingEventSink {
+            wakes: self.monitors.clone(),
+            events,
+        });
         self
     }
 

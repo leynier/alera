@@ -26,6 +26,7 @@ mod model_refusal;
 mod models;
 mod monitor;
 mod monitor_hold;
+mod monitor_wakes;
 mod native_operation_guard;
 pub(crate) mod operation_wire;
 mod operations;
@@ -109,6 +110,12 @@ mod followup_rules_tests;
 mod frozen_receipt_replay_tests;
 #[cfg(test)]
 pub(crate) mod mock_provider;
+#[cfg(test)]
+mod monitor_fixture;
+#[cfg(test)]
+mod monitor_hold_tests;
+#[cfg(test)]
+mod monitor_tests;
 #[cfg(test)]
 mod native_operation_guard_tests;
 #[cfg(test)]

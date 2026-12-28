@@ -77,11 +77,13 @@ impl TestHarness {
         runtime.register_launch_hook(credentials.clone());
         let satellites =
             SatelliteTransport::new(store.clone(), directory.path().into(), factory.clone());
+        let remote_chats = RemoteChatDirectory::default();
+        satellites.relay_events_to(remote_chats.clone());
         let routed = RoutedChatRuntime::new(
             runtime.clone(),
             RemoteChatRouter {
                 store: store.clone(),
-                directory: RemoteChatDirectory::default(),
+                directory: remote_chats,
                 transport: satellites.clone(),
             },
         );
