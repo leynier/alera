@@ -27,8 +27,6 @@ pub(super) struct NamedPath {
     pub(super) path: Vec<u8>,
     /// Relative to the repository.
     pub(super) repo_path: Vec<u8>,
-    /// Whether the text is not the exact name.
-    pub(super) shown_differently: bool,
 }
 
 impl ActionTarget {
@@ -98,7 +96,6 @@ impl NamedPath {
         check_file_name(&path)?;
         Ok(Some(Self {
             repo_path: paths.exact_repo_path(&path),
-            shown_differently: has_bytes || path != shown.as_bytes(),
             path,
         }))
     }

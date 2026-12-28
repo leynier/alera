@@ -248,7 +248,7 @@ fn a_repository_inside_the_workspace_is_never_removed() {
     }
 }
 
-fn add_submodule(checkout: &Checkout, name: &str) -> Checkout {
+pub(super) fn add_submodule(checkout: &Checkout, name: &str) -> Checkout {
     let child = Checkout {
         outer: tempfile::tempdir().unwrap(),
         root: checkout.root.join(name),

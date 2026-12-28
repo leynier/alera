@@ -118,24 +118,6 @@ impl CaseNames {
     pub(super) fn may_be_tracked(&self, name: &[u8]) -> bool {
         self.tracked.contains(name) || (!self.disk_has_case && self.confuses(&[name]))
     }
-
-    /// Whether a checkout limited to [scope] would leave it.
-    pub(super) fn checkout_leaves(
-        &self,
-        repo: &Repository,
-        scope: &[u8],
-    ) -> Result<bool, GitError> {
-        if !self.ignores_case || self.disk_has_case {
-            return Ok(self.ignores_case);
-        }
-        let folded = scope.to_ascii_lowercase();
-        let index = repo.index().map_err(GitError::from_git2)?;
-        let leaves = index.iter().any(|entry| {
-            !path_is_in_scope(&entry.path, scope)
-                && path_is_in_scope(&entry.path.to_ascii_lowercase(), &folded)
-        });
-        Ok(leaves)
-    }
 }
 
 /// Refuses an operation of libgit2 that takes several files at once when it
