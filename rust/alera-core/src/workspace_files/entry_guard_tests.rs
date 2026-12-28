@@ -160,6 +160,26 @@ fn the_root_and_the_folder_of_git_are_never_an_entry() {
 }
 
 #[test]
+fn no_entry_gets_the_name_of_a_protected_folder() {
+    let fixture = Fixture::new(&["a.txt", "folder/x"]);
+    let before = fixture.snapshot();
+    let workspace = fixture.workspace();
+    for name in [".git", ".GIT", " .git ", ".hg", ".svn"] {
+        for path in ["a.txt", "folder", "folder/x"] {
+            let error = files::rename_workspace_entry(workspace, path, name).unwrap_err();
+            assert_eq!(
+                error.kind,
+                WorkspaceFileErrorKind::ProtectedPath,
+                "{path} {name}"
+            );
+        }
+        files::create_workspace_file(workspace, "folder", name).unwrap_err();
+        files::create_workspace_directory(workspace, "folder", name).unwrap_err();
+        assert!(fixture.snapshot() == before, "{name}");
+    }
+}
+
+#[test]
 fn a_link_on_the_way_is_refused() {
     for target in [".git", "..", "../..", ".", "real"] {
         let fixture = Fixture::new(&["target/x", "real/HEAD", "real/two", "HEAD"]);

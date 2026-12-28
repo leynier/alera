@@ -115,6 +115,7 @@ pub fn rename_workspace_entry(
         WorkspaceFileError::new(WorkspaceFileErrorKind::InvalidPath, relative_path)
     })?;
     let new_name = sanitize_name(new_name)?;
+    reject_protected(&new_name)?;
     let destination = parent.join(&new_name);
     if is_name_taken(parent, new_name.as_ref()) {
         return Err(WorkspaceFileError::new(
