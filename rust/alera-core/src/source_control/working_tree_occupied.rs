@@ -38,6 +38,12 @@ pub(super) fn occupying_entries(
         .collect())
 }
 
+/// Whether [tree] has a folder called [name].
+pub(super) fn is_folder_in(tree: Option<&git2::Tree<'_>>, name: &[u8]) -> bool {
+    let entry = git_path(name).map(|name| tree.and_then(|tree| tree.get_path(name).ok()));
+    matches!(entry, Ok(Some(entry)) if entry.kind() == Some(ObjectType::Tree))
+}
+
 /// Whether one of [names] is a folder above [name] or lies below it.
 pub(super) fn shares_place(names: &BTreeSet<Vec<u8>>, name: &[u8]) -> bool {
     let inside = [name, b"/"].concat();

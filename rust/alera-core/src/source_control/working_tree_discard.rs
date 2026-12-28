@@ -1,31 +1,83 @@
 //! Discard: files go back to their staged content, and new files are removed.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::git_diff_impl::git_exact_changes::ExactChange;
+use super::git_diff_impl::git_submodule_move::SubmoduleMove;
 use super::working_tree_aside::{reject_locked_index, FilesAside};
-use super::working_tree_left::LeftReason;
+use super::working_tree_left::{left_unchanged, LeftChange, LeftReason};
 use super::working_tree_named_path::ActionTarget;
-use super::working_tree_occupied::{is_occupied_on_disk, shares_place};
+use super::working_tree_occupied::{is_folder_in, is_occupied_on_disk, shares_place};
 use super::working_tree_removal::{check_file_name, remove_workspace_file};
 use super::working_tree_stage::{finish, ScopedAction};
 use super::*;
 
 pub(super) fn discard_changes(
     action: &ScopedAction,
-    mut changes: Vec<ExactChange>,
+    changes: Vec<ExactChange>,
     reject_dirty_submodules: bool,
 ) -> Result<(), GitError> {
     if let ActionTarget::Gone(_) = action.target {
         return Ok(());
     }
-    let (repo, path) = (&action.repo, action.workspace_path.as_str());
-    let pathspecs = discard_pathspecs(action, &changes)?;
-    changes.retain(|change| change.entry.area != GitChangeArea::Staged);
+    let changes = named_changes(&action.target, changes)?;
+    let (changes, left) = split_off_kept(action, changes)?;
+    if changes.is_empty() {
+        return Ok(());
+    }
+    DiscardPlan::new(action, &changes, reject_dirty_submodules)?.run(action)?;
+    finish(&left, "Discard")
+}
+
+/// What the request names. The name of a file stands for that file only, and a
+/// folder for the files listed in it.
+fn named_changes(
+    target: &ActionTarget,
+    mut changes: Vec<ExactChange>,
+) -> Result<Vec<ExactChange>, GitError> {
+    let is_staged = |change: &ExactChange| change.entry.area == GitChangeArea::Staged;
+    if let ActionTarget::Named(name) = target {
+        let is_named = |change: &ExactChange| {
+            change.path == name.path || change.old_path.as_ref() == Some(&name.path)
+        };
+        if changes.iter().any(is_named) {
+            let has_more = !changes.iter().all(is_staged);
+            changes.retain(is_named);
+            if has_more && changes.iter().all(is_staged) {
+                return Err(GitError::new(
+                    GitErrorKind::Conflict,
+                    "This is the name of a staged file and of a folder. Nothing was discarded. Choose the files in the folder one by one.",
+                ));
+            }
+        }
+        for change in &mut changes {
+            if is_named(change) || path_is_in_scope(&change.path, &name.path) {
+                continue;
+            }
+            // The file was moved out of the folder: its old name comes back, and
+            // the new one is a file of another folder.
+            if let Some(old_path) = change.old_path.take() {
+                change.path = old_path;
+                change.entry.path = change.entry.old_path.take().unwrap_or_default();
+                change.entry.status = GitChangeStatus::Deleted;
+            }
+        }
+    }
+    changes.retain(|change| !is_staged(change));
+    Ok(changes)
+}
+
+/// Splits off the changes that cannot be discarded without touching a file they
+/// do not name.
+fn split_off_kept(
+    action: &ScopedAction,
+    changes: Vec<ExactChange>,
+) -> Result<(Vec<ExactChange>, Vec<LeftChange>), GitError> {
+    let repo = &action.repo;
     let case_names = action.case_names(&changes)?;
-    let own = action.own_names(&changes);
     let workdir = repo.workdir().map(Path::to_path_buf).unwrap_or_default();
-    let (changes, left) = action.split_unreachable(changes, "Discard", |change| {
+    let head = repo.head().ok().and_then(|head| head.peel_to_tree().ok());
+    let reason_to_keep = |change: &ExactChange, removed: &HashSet<Vec<u8>>| {
         let name = action.repo_path(&change.path);
         let is_folder = || {
             let path = git_path(&name).map(|name| workdir.join(name));
@@ -37,125 +89,184 @@ pub(super) fn discard_changes(
             // Git lists a folder only when it is another repository.
             return Some(LeftReason::Repository);
         }
-        let is_exact = if change.entry.area == GitChangeArea::Untracked {
+        if change.entry.area == GitChangeArea::Untracked {
             // Removing uses the exact name, so only a tracked file is in danger.
-            check_file_name(&name).is_ok()
+            let is_exact = check_file_name(&name).is_ok()
                 && git_path(&name).is_ok()
-                && !case_names.may_be_tracked(&name)
-        } else if !action.is_reachable(change, &case_names) {
-            false
-        } else if change.entry.submodule.is_some() {
+                && !case_names.may_be_tracked(&name);
+            return (!is_exact).then_some(LeftReason::OtherFile);
+        }
+        if !action.is_reachable(change, &case_names) {
+            return Some(LeftReason::OtherFile);
+        }
+        if change.entry.submodule.is_some() {
             // A submodule is opened by its text, so one that has another is left.
-            action.paths.to_repo_path(&change.entry.path).as_bytes() == name
-        } else {
-            action.repo_names(change).iter().all(|name| {
-                is_occupied_on_disk(&workdir, name, &own).is_ok_and(|occupied| !occupied)
-            })
-        };
-        (!is_exact).then_some(LeftReason::OtherFile)
-    })?;
-    if changes.is_empty() {
-        return Ok(());
+            let is_exact = action.paths.to_repo_path(&change.entry.path).as_bytes() == name;
+            return (!is_exact).then_some(LeftReason::OtherFile);
+        }
+        let restored = change.old_path.as_ref().unwrap_or(&change.path);
+        if is_folder_in(head.as_ref(), &action.repo_path(restored)) {
+            return Some(LeftReason::CommittedFolder);
+        }
+        let is_free = action.repo_names(change).iter().all(|name| {
+            is_occupied_on_disk(&workdir, name, removed).is_ok_and(|occupied| !occupied)
+        });
+        (!is_free).then_some(LeftReason::Occupied)
+    };
+    // A file that is kept also keeps its place, so nothing can come back there.
+    let mut removed = action.own_names(&changes);
+    loop {
+        let still_removed = changes
+            .iter()
+            .filter(|change| is_removed_by_discard(change))
+            .filter(|change| reason_to_keep(change, &removed).is_none())
+            .map(|change| action.repo_path(&change.path))
+            .collect::<HashSet<_>>();
+        if still_removed == removed {
+            break;
+        }
+        removed = still_removed;
+    }
+    action.split_unreachable(changes, "Discard", |change| {
+        reason_to_keep(change, &removed)
+    })
+}
+
+/// Why a discard may replace or remove what a path holds.
+#[derive(Clone, Copy, PartialEq)]
+enum Planned {
+    /// The path holds nothing, so its staged content comes back over no other.
+    BringBack,
+    /// The request names this file, so its edits give way to the staged content.
+    Restore,
+    /// The request names this file, and Git has no content to give it back.
+    Remove,
+}
+
+/// Every path that a discard replaces or removes, written down before its first
+/// change. A path that is not in it keeps what it holds.
+#[derive(Default)]
+struct DiscardPlan {
+    /// By the name in the workspace.
+    paths: BTreeMap<Vec<u8>, Planned>,
+    submodules: Vec<SubmoduleMove>,
+}
+
+impl DiscardPlan {
+    /// Everything that can refuse the action is checked here.
+    fn new(
+        action: &ScopedAction,
+        changes: &[ExactChange],
+        reject_dirty_submodules: bool,
+    ) -> Result<Self, GitError> {
+        reject_locked_index(&action.repo)?;
+        let mut plan = Self::default();
+        for change in changes {
+            if is_removed_by_discard(change) {
+                plan.paths.insert(change.path.clone(), Planned::Remove);
+                if let Some(old_path) = &change.old_path {
+                    plan.paths.insert(old_path.clone(), Planned::BringBack);
+                }
+                continue;
+            }
+            if let Some(submodule) = &change.entry.submodule {
+                if !submodule.commit_changed || !submodule.inspectable {
+                    continue;
+                }
+                let prepared = git_diff_impl::prepare_submodule_discard(
+                    &action.repo,
+                    &action.workspace_path,
+                    &change.entry.path,
+                    !reject_dirty_submodules,
+                )?;
+                let Some(submodule_move) = prepared else {
+                    continue;
+                };
+                plan.submodules.push(submodule_move);
+            }
+            let planned = match change.entry.status {
+                GitChangeStatus::Deleted => Planned::BringBack,
+                _ => Planned::Restore,
+            };
+            plan.paths.insert(change.path.clone(), planned);
+        }
+        Ok(plan)
     }
 
-    // Everything that can refuse the action comes before its first change.
-    reject_locked_index(repo)?;
-    let mut submodule_moves = Vec::new();
-    let mut skipped_submodules = HashSet::new();
-    for change in changes.iter().filter(|change| {
-        change.entry.area == GitChangeArea::Unstaged
-            && change
-                .entry
-                .submodule
-                .as_ref()
-                .is_some_and(|status| status.commit_changed && status.inspectable)
-    }) {
-        let prepared = git_diff_impl::prepare_submodule_discard(
-            repo,
-            path,
-            &change.entry.path,
-            !reject_dirty_submodules,
-        )?;
-        match prepared {
-            Some(submodule_move) => submodule_moves.push(submodule_move),
-            None => {
-                skipped_submodules.insert(change.path.as_slice());
+    /// The only place where a discard changes the disk.
+    fn run(self, action: &ScopedAction) -> Result<(), GitError> {
+        let (repo, path) = (&action.repo, action.workspace_path.as_str());
+        let (removed, restored) = self
+            .paths
+            .iter()
+            .partition::<Vec<_>, _>(|(_, planned)| **planned == Planned::Remove);
+        let written = restored
+            .iter()
+            .map(|(name, _)| (*name).clone())
+            .collect::<BTreeSet<_>>();
+        // Only what stands where the checkout writes goes before it, and it can
+        // come back. The rest is removed after nothing else can fail.
+        let (in_the_way, others) = removed
+            .into_iter()
+            .map(|(name, _)| name.as_slice())
+            .partition::<Vec<_>, _>(|name| shares_place(&written, name));
+        let aside = FilesAside::move_from(repo, path, in_the_way)?;
+        let result = self
+            .submodules
+            .iter()
+            .try_for_each(|item| item.run())
+            .and_then(|()| restore(action, &restored));
+        if let Err(error) = result {
+            return Err(aside.put_back(error));
+        }
+        aside.delete()?;
+
+        let mut not_removed = Vec::new();
+        for name in others {
+            if let Err(error) = remove_workspace_file(path, name) {
+                let name = String::from_utf8_lossy(name);
+                not_removed.push(format!("\"{name}\" ({})", error.context));
             }
         }
-    }
-
-    let restored = changes
-        .iter()
-        .filter(|change| {
-            change.entry.area == GitChangeArea::Unstaged
-                && is_parent_discardable(&change.entry)
-                && !skipped_submodules.contains(change.path.as_slice())
-        })
-        .collect::<Vec<_>>();
-    let mut checkout = CheckoutBuilder::new();
-    checkout.force();
-    if !restored.is_empty() {
-        let mut restores_other_files = !left.is_empty()
-            || !skipped_submodules.is_empty()
-            || changes.iter().any(|change| {
-                change.entry.area == GitChangeArea::Unstaged
-                    && change.entry.submodule.is_some()
-                    && !is_parent_discardable(&change.entry)
-            });
-        for scope in &pathspecs {
-            restores_other_files |= case_names.checkout_leaves(repo, scope)?;
+        if not_removed.is_empty() {
+            return Ok(());
         }
-        if restores_other_files {
-            let names = restored
-                .iter()
-                .flat_map(|change| action.repo_names(change))
-                .collect::<Vec<_>>();
-            restrict_checkout(&mut checkout, names)?;
-        } else if pathspecs != [b"."] {
-            restrict_checkout(&mut checkout, pathspecs)?;
-        }
-    }
-
-    // Only what stands where the checkout writes goes before it, and it can come
-    // back. The rest is removed after nothing else can fail.
-    let written = restored
-        .iter()
-        .map(|change| change.old_path.as_ref().unwrap_or(&change.path).clone())
-        .collect::<BTreeSet<_>>();
-    let (in_the_way, others) = changes
-        .iter()
-        .filter(|change| is_removed_by_discard(change))
-        .map(|change| change.path.as_slice())
-        .partition::<Vec<_>, _>(|name| shares_place(&written, name));
-    let aside = FilesAside::move_from(repo, path, in_the_way)?;
-    let mut result = submodule_moves.iter().try_for_each(|item| item.run());
-    if result.is_ok() && !restored.is_empty() {
-        result = repo
-            .checkout_index(None, Some(&mut checkout))
-            .map_err(GitError::from_git2);
-    }
-    if let Err(error) = result {
-        return Err(aside.put_back(error));
-    }
-    aside.delete()?;
-
-    let mut not_removed = Vec::new();
-    for name in others {
-        if let Err(error) = remove_workspace_file(path, name) {
-            let name = String::from_utf8_lossy(name);
-            not_removed.push(format!("\"{name}\" ({})", error.context));
-        }
-    }
-    if !not_removed.is_empty() {
-        return Err(GitError::new(
+        Err(GitError::new(
             GitErrorKind::Conflict,
             format!(
                 "The changes were discarded, but these files could not be removed: {}.",
                 not_removed.join(", ")
             ),
-        ));
+        ))
     }
-    finish(&left, "Discard")
+}
+
+/// Gives [restored] their staged content back and touches no other path.
+fn restore(action: &ScopedAction, restored: &[(&Vec<u8>, &Planned)]) -> Result<(), GitError> {
+    if restored.is_empty() {
+        return Ok(());
+    }
+    let workdir = action.repo.workdir().map(Path::to_path_buf);
+    let workdir = workdir.unwrap_or_default();
+    let mut names = Vec::new();
+    for (name, planned) in restored {
+        let repo_path = action.repo_path(name);
+        let holds_a_file = std::fs::symlink_metadata(workdir.join(git_path(&repo_path)?))
+            .is_ok_and(|metadata| !metadata.is_dir());
+        if **planned == Planned::BringBack && holds_a_file {
+            return Err(left_unchanged(
+                &[String::from_utf8_lossy(name).into_owned()],
+            ));
+        }
+        names.push(repo_path);
+    }
+    let mut checkout = CheckoutBuilder::new();
+    checkout.force();
+    restrict_checkout(&mut checkout, names)?;
+    action
+        .repo
+        .checkout_index(None, Some(&mut checkout))
+        .map_err(GitError::from_git2)
 }
 
 /// Whether discarding [change] removes the file at its path. A renamed file goes
@@ -189,33 +300,4 @@ fn restrict_checkout(
         checkout.path(".git");
     }
     Ok(())
-}
-
-fn discard_pathspecs(
-    action: &ScopedAction,
-    changes: &[ExactChange],
-) -> Result<Vec<Vec<u8>>, GitError> {
-    match &action.target {
-        // The panel sends one request for both names of such a rename.
-        ActionTarget::Named(name) if name.shown_differently => Ok(changes
-            .iter()
-            .filter_map(|change| Some([change.old_path.as_ref()?, &change.path]))
-            .filter(|names| names.contains(&&name.path))
-            .flatten()
-            .map(|path| action.repo_path(path))
-            .chain([name.repo_path.clone()])
-            .collect()),
-        ActionTarget::Named(name) => Ok(vec![name.repo_path.clone()]),
-        _ => Ok(vec![workspace_repo_relative_path(
-            &action.repo,
-            &action.workspace_path,
-        )?]),
-    }
-}
-
-fn is_parent_discardable(entry: &GitChangeEntry) -> bool {
-    entry
-        .submodule
-        .as_ref()
-        .is_none_or(|status| status.commit_changed && status.inspectable)
 }
