@@ -52,7 +52,7 @@ impl RuntimeStore {
         workspace_id: &str,
         terminal: Option<(&str, &str)>,
     ) -> Result<()> {
-        let mut tx = self.pool().begin().await?;
+        let mut tx = self.begin_write().await?;
         super::workspace_checkout_relocation_barrier::require_checkout_process_launch_available(
             &mut tx,
             workspace_id,

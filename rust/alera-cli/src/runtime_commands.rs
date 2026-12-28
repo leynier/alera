@@ -46,12 +46,7 @@ pub(crate) async fn run_runtime_command(command: RuntimeCommand) -> i32 {
         }
         RuntimeAction::Start => {
             let runtime_dir = runtime_dir(&command.runtime);
-            let mut client =
-                match RuntimeHostRpcClient::connect_or_start_persistent(&runtime_dir).await {
-                    Ok(client) => client,
-                    Err(error) => return print_error(error),
-                };
-            match client.request_value("status.get", &json!({})).await {
+            match RuntimeHostRpcClient::start_persistent(&runtime_dir).await {
                 Ok(status) => print_value(&status, command.output.json, "runtime host started"),
                 Err(error) => return print_error(error),
             }

@@ -1,13 +1,17 @@
+use std::borrow::Cow;
 use std::path::{Component, Path, PathBuf};
 
 use git2::Repository;
 
+use super::working_tree_named_path::names_shown_as;
 use super::{GitError, GitErrorKind};
 
 pub struct GitPathContext {
     workspace_prefix: String,
     /// The same prefix as Git stores it, for names that are not valid UTF-8.
     exact_prefix: Vec<u8>,
+    /// `None` for the whole repository, which is never asked about one path.
+    workspace_root: Option<PathBuf>,
 }
 
 impl GitPathContext {
@@ -21,6 +25,7 @@ impl GitPathContext {
         Ok(Self {
             workspace_prefix: prefix.map(path_to_repo_string).unwrap_or_default(),
             exact_prefix: prefix.map(exact_path_bytes).unwrap_or_default(),
+            workspace_root: Some(workspace_root),
         })
     }
 
@@ -28,6 +33,7 @@ impl GitPathContext {
         Self {
             workspace_prefix: String::new(),
             exact_prefix: Vec::new(),
+            workspace_root: None,
         }
     }
 
@@ -71,7 +77,11 @@ impl GitPathContext {
     }
 
     pub fn to_repo_path(&self, workspace_path: &str) -> String {
-        let workspace_path = normalize_repo_path(workspace_path);
+        let workspace_path = if self.reads_as_windows_path(workspace_path) {
+            normalize_repo_path(&workspace_path.replace('\\', "/"))
+        } else {
+            normalize_repo_path(workspace_path)
+        };
         if self.workspace_prefix.is_empty() {
             workspace_path
         } else if workspace_path.is_empty() {
@@ -79,6 +89,24 @@ impl GitPathContext {
         } else {
             format!("{}/{workspace_path}", self.workspace_prefix)
         }
+    }
+}
+
+impl GitPathContext {
+    /// A Windows app can ask a unix host for a diff with its own separator. The
+    /// text is read that way only when no file has it as its real name.
+    fn reads_as_windows_path(&self, workspace_path: &str) -> bool {
+        if cfg!(windows) || !workspace_path.contains('\\') {
+            return false;
+        }
+        let Some(root) = &self.workspace_root else {
+            return false;
+        };
+        let shown = normalize_repo_path(workspace_path);
+        Repository::discover(root)
+            .ok()
+            .and_then(|repo| names_shown_as(&repo, self, root, &shown).ok())
+            .is_some_and(|names| names.is_empty())
     }
 }
 
@@ -110,9 +138,15 @@ pub(super) fn exact_path_bytes(path: &Path) -> Vec<u8> {
         .join(&b'/')
 }
 
+/// Only Windows separates folders with a backslash. Elsewhere it is part of a
+/// name, and turning it into a slash names another file.
 pub(super) fn normalize_repo_path(path: &str) -> String {
-    path.replace('\\', "/")
-        .split('/')
+    let path = if cfg!(windows) {
+        Cow::Owned(path.replace('\\', "/"))
+    } else {
+        Cow::Borrowed(path)
+    };
+    path.split('/')
         .filter(|part| !part.is_empty() && *part != ".")
         .collect::<Vec<_>>()
         .join("/")

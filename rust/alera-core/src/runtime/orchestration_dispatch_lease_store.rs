@@ -16,7 +16,7 @@ impl RuntimeStore {
         assignee_handle: &str,
         context_token_hash: &str,
     ) -> Result<OrchestrationDispatchContext> {
-        let mut tx = self.pool().begin().await?;
+        let mut tx = self.begin_write().await?;
         let previous: Option<String> =
             sqlx::query_scalar("SELECT status FROM orchestrationDispatchContexts WHERE id = ?")
                 .bind(dispatch_id)
@@ -88,7 +88,7 @@ impl RuntimeStore {
         dispatch_id: &str,
         error: &str,
     ) -> Result<OrchestrationDispatchContext> {
-        let mut tx = self.pool().begin().await?;
+        let mut tx = self.begin_write().await?;
         let row = sqlx::query(sqlx::AssertSqlSafe(format!(
             "SELECT {DISPATCH_COLUMNS} FROM orchestrationDispatchContexts WHERE id = ?"
         )))

@@ -1,24 +1,25 @@
 //! Which file a request means when its text may not be the exact name.
 //!
 //! A Git name that is not valid UTF-8 is shown with U+FFFD in place of the bad
-//! bytes, and outside Windows a backslash in a name is shown as `/`. That text
-//! can also be the real name of another file, or stand for several names. It is
-//! matched against every name Git or the disk knows, and an action only runs
-//! when exactly one of them reads that way.
+//! bytes, and on Windows a backslash in it is shown as `/`. That text can also be
+//! the real name of another file, or stand for several names. It is matched
+//! against every name Git or the disk knows, and an action only runs when
+//! exactly one of them reads that way.
 
 use std::collections::BTreeSet;
 
 use super::git_diff_impl::git_exact_changes::ExactChange;
-use super::git_diff_paths::normalize_repo_path;
+use super::git_diff_paths::{exact_path_bytes, normalize_repo_path};
 #[cfg(not(unix))]
 use super::working_tree_left::left_unchanged;
 use super::working_tree_removal::check_file_name;
 use super::*;
+use crate::shown_disk_paths::disk_paths_shown_as;
 
 pub(super) enum ActionTarget {
     Everything,
     Named(NamedPath),
-    /// The text stands for bytes, and no name reads that way any more.
+    /// No name reads like the text any more.
     Gone(String),
 }
 
@@ -67,7 +68,7 @@ impl ActionTarget {
 }
 
 impl NamedPath {
-    /// `None` when [text] stands for bytes and no name reads that way.
+    /// `None` when [text] only makes sense as an existing name and there is none.
     pub(super) fn resolve(
         repo: &Repository,
         paths: &GitPathContext,
@@ -83,14 +84,16 @@ impl NamedPath {
         }
         check_file_name(shown.as_bytes())?;
         let has_bytes = text.contains(char::REPLACEMENT_CHARACTER);
+        // Outside Windows a backslash never falls back to a separator.
+        let has_to_exist = has_bytes || (!cfg!(windows) && text.contains('\\'));
         let mut names = BTreeSet::new();
         if has_bytes || !cfg!(windows) {
-            names = names_shown_as(repo, paths, workspace_path, &shown)?;
+            names = names_shown_as(repo, paths, Path::new(workspace_path), &shown)?;
         }
         let path = match (names.pop_first(), names.is_empty()) {
             (Some(path), true) => path,
             (Some(_), false) => return Err(not_one_name(text)),
-            (None, _) if has_bytes => return Ok(None),
+            (None, _) if has_to_exist => return Ok(None),
             (None, _) => shown.as_bytes().to_vec(),
         };
         check_file_name(&path)?;
@@ -111,10 +114,10 @@ fn not_one_name(text: &str) -> GitError {
 }
 
 /// Every name shown as [text], relative to the workspace.
-fn names_shown_as(
+pub(super) fn names_shown_as(
     repo: &Repository,
     paths: &GitPathContext,
-    workspace_path: &str,
+    workspace_path: &Path,
     text: &str,
 ) -> Result<BTreeSet<Vec<u8>>, GitError> {
     let wanted = text.split('/').collect::<Vec<_>>();
@@ -145,7 +148,8 @@ fn names_shown_as(
         }
     }
 
-    collect_disk_names(Path::new(workspace_path), &wanted, b"", &mut names)?;
+    let on_disk = disk_paths_shown_as(workspace_path, &wanted).map_err(GitError::from_io)?;
+    names.extend(on_disk.iter().map(|path| exact_path_bytes(path)));
     Ok(names)
 }
 
@@ -206,34 +210,6 @@ fn collect_tree_names(
         if entry.kind() == Some(ObjectType::Tree) {
             let subtree = repo.find_tree(entry.id()).map_err(GitError::from_git2)?;
             collect_tree_names(repo, &subtree, rest, &path, names)?;
-        }
-        if rest.is_empty() {
-            names.insert(path);
-        }
-    }
-    Ok(())
-}
-
-fn collect_disk_names(
-    directory: &Path,
-    wanted: &[&str],
-    parent: &[u8],
-    names: &mut BTreeSet<Vec<u8>>,
-) -> Result<(), GitError> {
-    let entries = match std::fs::read_dir(directory) {
-        Ok(entries) => entries,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        Err(error) => return Err(GitError::from_io(error)),
-    };
-    for entry in entries {
-        let entry = entry.map_err(GitError::from_io)?;
-        let name = entry.file_name();
-        let Some(rest) = after_name(wanted, &name.to_string_lossy()) else {
-            continue;
-        };
-        let path = child_name(parent, name.as_encoded_bytes());
-        if entry.file_type().map_err(GitError::from_io)?.is_dir() {
-            collect_disk_names(&entry.path(), rest, &path, names)?;
         }
         if rest.is_empty() {
             names.insert(path);

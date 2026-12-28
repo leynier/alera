@@ -217,7 +217,7 @@ impl RuntimeStore {
         automation_id: &str,
         reason: &str,
     ) -> Result<bool> {
-        let mut transaction = self.pool().begin().await?;
+        let mut transaction = self.begin_write().await?;
         let released = release_tab_in(&mut transaction, automation_id, reason).await?;
         transaction.commit().await?;
         Ok(released)
@@ -230,7 +230,7 @@ impl RuntimeStore {
         automation_id: &str,
         reason: &str,
     ) -> Result<bool> {
-        let mut transaction = self.pool().begin().await?;
+        let mut transaction = self.begin_write().await?;
         let cleared = clear_in(&mut transaction, automation_id, reason).await?;
         transaction.commit().await?;
         Ok(cleared)
@@ -243,7 +243,7 @@ impl RuntimeStore {
         tab_id: &str,
         reason: &str,
     ) -> Result<Vec<String>> {
-        let mut transaction = self.pool().begin().await?;
+        let mut transaction = self.begin_write().await?;
         let ids = release_bound_tabs_for_tab_in(&mut transaction, tab_id, reason).await?;
         transaction.commit().await?;
         Ok(ids)
@@ -256,7 +256,7 @@ impl RuntimeStore {
         workspace_id: &str,
         reason: &str,
     ) -> Result<Vec<String>> {
-        let mut transaction = self.pool().begin().await?;
+        let mut transaction = self.begin_write().await?;
         let ids =
             clear_bound_targets_for_workspace_in(&mut transaction, workspace_id, reason).await?;
         transaction.commit().await?;

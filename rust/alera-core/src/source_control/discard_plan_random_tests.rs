@@ -349,14 +349,8 @@ fn check(checkout: &Checkout, rows: &[GitChangeEntry], form: Form, text: Option<
             }
         }
         (Ok(()), _) => {
-            // Without a section Git is asked about one name, not about the rename.
-            let is_asked = |name: &String| match (form, text) {
-                (Form::Whole, Some(text)) => path_is_in_scope(name.as_bytes(), text.as_bytes()),
-                _ => true,
-            };
-            for name in named.iter().filter(|name| is_asked(name)) {
-                let is_done = is_done(name);
-                assert!(is_done, "{name}: {label}");
+            for name in &named {
+                assert!(is_done(name), "{name}: {label}");
             }
             if (form, text) == (Form::Whole, None) {
                 let tracked = index.iter().all(|(name, it)| after.get(name) == Some(it));

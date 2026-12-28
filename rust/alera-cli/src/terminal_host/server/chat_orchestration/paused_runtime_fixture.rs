@@ -6,7 +6,7 @@ use async_trait::async_trait;
 use serde_json::Value;
 use tokio::sync::{broadcast, Notify};
 
-use crate::terminal_host::host_error::HostResult;
+use crate::terminal_host::host_error::{HostError, HostResult};
 use crate::terminal_host::server::agent_chat_runtime::{
     CallerCtx, ChatOp, ChatRuntimeEvent, CreateChatInput, ReceiptKey, SendInput,
 };
@@ -87,6 +87,8 @@ pub(super) struct PausedChatRuntime {
     pub feed: Mutex<Option<broadcast::Sender<ChatRuntimeEvent>>>,
     pub snapshot_calls: AtomicUsize,
     pub sent_messages: Mutex<Vec<(String, String)>>,
+    /// A chat that no message reaches.
+    pub unreachable: Mutex<Option<String>>,
 }
 
 impl PausedChatRuntime {
@@ -98,6 +100,7 @@ impl PausedChatRuntime {
             feed: Mutex::default(),
             snapshot_calls: AtomicUsize::new(0),
             sent_messages: Mutex::new(Vec::new()),
+            unreachable: Mutex::default(),
         })
     }
 
@@ -116,6 +119,7 @@ impl PausedChatRuntime {
             feed: Mutex::default(),
             snapshot_calls: AtomicUsize::new(0),
             sent_messages: Mutex::new(Vec::new()),
+            unreachable: Mutex::default(),
         })
     }
 
@@ -176,6 +180,9 @@ impl ChatOrchestrationRuntime for PausedChatRuntime {
             .lock()
             .unwrap()
             .push((chat_id.to_owned(), input.client_message_id.clone()));
+        if self.unreachable.lock().unwrap().as_deref() == Some(chat_id) {
+            return Err(HostError::state("the chat is unreachable"));
+        }
         self.inner.send(chat_id, input, caller).await
     }
     async fn snapshot(&self, chat_id: &str) -> HostResult<Value> {

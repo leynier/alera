@@ -82,7 +82,7 @@ impl RuntimeStore {
         {
             bail!("Owner precheck requires exact origin, run, project, checkout and bounded command identities");
         }
-        let mut tx = self.pool().begin().await?;
+        let mut tx = self.begin_write().await?;
         let registered =
             super::automation_precheck_workspace_store::owner_target_registered(&mut tx, request)
                 .await?;
@@ -159,7 +159,7 @@ impl RuntimeStore {
         if !matches!(platform, "linux" | "macos" | "windows") {
             bail!("Unsupported precheck owner platform");
         }
-        let mut tx = self.pool().begin().await?;
+        let mut tx = self.begin_write().await?;
         let row = sqlx::query_as::<_, (String, bool, Option<String>, Option<String>, Option<String>)>("SELECT requestJson, cancelRequested, processId, resultJson, attention FROM ownerAutomationPrechecks WHERE id = ?")
             .bind(&request.operation_id).fetch_optional(&mut *tx).await?.context("Owner precheck reservation is missing")?;
         let job = decode(row)?;
@@ -209,7 +209,7 @@ impl RuntimeStore {
         request: &OwnerAutomationPrecheckRequest,
         outcome: &OwnerAutomationPrecheckOutcome,
     ) -> Result<()> {
-        let mut tx = self.pool().begin().await?;
+        let mut tx = self.begin_write().await?;
         let row = sqlx::query_as::<_, (String, bool, Option<String>, Option<String>, Option<String>)>(
             "SELECT requestJson, cancelRequested, processId, resultJson, attention FROM ownerAutomationPrechecks WHERE id = ?",
         ).bind(&request.operation_id).fetch_optional(&mut *tx).await?

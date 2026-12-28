@@ -85,6 +85,32 @@ void _registerWorkspaceExplorerContextMenuTests() {
     expect(service.copiedFiles, <String>['readme.md->']);
   });
 
+  testWidgets('a refused delete shows the reason and keeps the row', (
+    tester,
+  ) async {
+    final toasts = <AleraToastData>[];
+    final subscription = AleraToast.stream.listen(toasts.add);
+    addTearDown(subscription.cancel);
+    const name = 'bad\u{FFFD}.txt';
+    const reason = 'More than one item is shown as "$name".';
+    final service = _RefusingWorkspaceFileService(reason)
+      ..childrenByDirectory[''] = <native.WorkspaceFileEntry>[_file(name)];
+    await _pumpExplorer(tester, service);
+
+    await tester.tap(find.text(name), buttons: kSecondaryMouseButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(service.deleteRequests, <String>[name]);
+    expect(toasts.single.message, contains(reason));
+    expect(toasts.single.tone, AleraToastTone.error);
+    expect(find.text(name), findsOneWidget);
+  });
+
   testWidgets('context menu reveals entries in the file manager', (
     tester,
   ) async {
@@ -320,4 +346,22 @@ void _registerWorkspaceExplorerContextMenuTests() {
     expect(find.byIcon(AleraIcons.gitBranch), findsOneWidget);
     expect(find.byType(WorkspaceExplorer), findsOneWidget);
   });
+}
+
+class _RefusingWorkspaceFileService(final String reason)
+    extends _FakeWorkspaceFileService {
+  final List<String> deleteRequests = <String>[];
+
+  @override
+  Future<void> deleteEntry({
+    required String workspacePath,
+    required String relativePath,
+    bool useTrash = true,
+  }) async {
+    deleteRequests.add(relativePath);
+    throw native.WorkspaceFileError(
+      kind: native.WorkspaceFileErrorKind.invalidPath,
+      context: reason,
+    );
+  }
 }

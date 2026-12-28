@@ -19,6 +19,7 @@ use crate::terminal_host::host_error::{HostError, HostResult};
 use super::mobile_workspace_file_requests::{
     spawn_blocking_workspace, workspace_for_mobile_file_request,
 };
+use super::request_path::optional_path_key;
 use super::requests::{optional_string_key, require_string_key};
 
 pub(super) const WORKSPACE_FILE_ERROR_CODE: &str = "workspaceFile";
@@ -73,7 +74,7 @@ pub(super) async fn handle_workspace_file_mutation(
             .await
         }
         "workspace.files.create" => {
-            let parent = optional_string_key(&payload, "parentRelativePath").unwrap_or_default();
+            let parent = optional_path_key(&payload, "parentRelativePath")?.unwrap_or_default();
             let name = require_string_key(&payload, "name")?;
             let directory = payload.get("kind").and_then(Value::as_str) == Some("directory");
             spawn_blocking_workspace("Workspace entry creation", move || {
@@ -99,7 +100,7 @@ pub(super) async fn handle_workspace_file_mutation(
         "workspace.files.copy" | "workspace.files.move" => {
             let relative_path = require_string_key(&payload, "relativePath")?;
             let target =
-                optional_string_key(&payload, "targetParentRelativePath").unwrap_or_default();
+                optional_path_key(&payload, "targetParentRelativePath")?.unwrap_or_default();
             let copy = request_type == "workspace.files.copy";
             spawn_blocking_workspace("Workspace entry copy or move", move || {
                 let entry = if copy {

@@ -16,7 +16,7 @@ use super::mobile_source_control_snapshot::{git_host_error, git_status_snapshot,
 use super::mobile_workspace_file_requests::{
     spawn_blocking_workspace, workspace_for_mobile_file_request,
 };
-use super::request_path::optional_action_path;
+use super::request_path::optional_path_key;
 use super::requests::{optional_string_key, require_string_key};
 
 /// Every write verb, for the gateway allowlist test.
@@ -142,7 +142,7 @@ async fn mobile_git_branches(runtime_store: &RuntimeStore, payload: &Value) -> H
 fn parse_write(request_type: &str, payload: &Value) -> HostResult<GitWrite> {
     let selection = || -> HostResult<Selection> {
         Ok(Selection {
-            path: optional_action_path(payload, "path")?,
+            path: optional_path_key(payload, "path")?,
             area: optional_string_key(payload, "area")
                 .map(|area| parse_area(&area))
                 .transpose()?,

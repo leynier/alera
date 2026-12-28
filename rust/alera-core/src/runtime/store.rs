@@ -5,7 +5,7 @@ use std::time::Duration;
 use anyhow::Result;
 use chrono::{DateTime, SecondsFormat, TimeZone, Utc};
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous};
-use sqlx::{Row, SqlitePool};
+use sqlx::{Row, Sqlite, SqlitePool, Transaction};
 use uuid::Uuid;
 
 use super::runtime_schema::{RUNTIME_REPLACED_TRIGGERS, RUNTIME_SCHEMA};
@@ -21,6 +21,10 @@ use super::{
 #[cfg(debug_assertions)]
 #[path = "store_template.rs"]
 mod store_template;
+
+#[cfg(test)]
+#[path = "writer_lock_first_tests.rs"]
+mod writer_lock_first_tests;
 
 pub const RUNTIME_DATABASE_FILE_NAME: &str = "runtime.sqlite";
 pub const LOCAL_HOST_ID: &str = "local";
@@ -121,6 +125,16 @@ impl RuntimeStore {
 
     pub fn pool(&self) -> &SqlitePool {
         &self.pool
+    }
+
+    /// Begins a transaction that takes the writer lock before its first read.
+    ///
+    /// Use it when a transaction reads before it writes. SQLite refuses at once
+    /// to turn a read into a write while another connection is writing, and the
+    /// busy timeout only covers waiting for the lock here. All other writers
+    /// wait until this ends, so nothing inside may wait for one of them.
+    pub(super) async fn begin_write(&self) -> sqlx::Result<Transaction<'static, Sqlite>> {
+        self.pool.begin_with("BEGIN IMMEDIATE").await
     }
 
     async fn migrate(&self) -> Result<()> {
@@ -433,7 +447,7 @@ impl RuntimeStore {
         secret_hash: &str,
         device: MobileDevice,
     ) -> Result<MobileDevice> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.begin_write().await?;
         let row = sqlx::query(
             "SELECT id, endpoint, secretHash, expectedDeviceName, serverPublicKeyB64, \
              createdAt, expiresAt, claimedDeviceId FROM mobilePairingOffers WHERE id = ?",
@@ -666,7 +680,7 @@ impl RuntimeStore {
     }
 
     pub async fn remove_project(&self, project_id: &str) -> Result<()> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.begin_write().await?;
         super::project_automation_dependencies::require_project_automation_idle_in_transaction(
             &mut tx, project_id,
         )
@@ -880,7 +894,7 @@ impl RuntimeStore {
         automation_run: Option<&super::AutomationRun>,
         remote_automation: Option<&super::RemoteAutomationCleanup>,
     ) -> Result<()> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.begin_write().await?;
         if let Some(workspace) = receipt {
             if let Some(scope) = remote_automation {
                 super::remote_automation_cleanup::validate(&mut tx, scope, workspace).await?;
