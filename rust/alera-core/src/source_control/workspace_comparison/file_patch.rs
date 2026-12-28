@@ -30,7 +30,8 @@ pub(super) fn patch_text(
                 // A binary file has no lines to show, whatever its size.
                 return Ok((Vec::new(), false));
             }
-            if store_file(objects.repo(), &new.path).ok() != Some(new.id) {
+            let stored = store_file(objects.repo(), &new.path, &kept.replaced_attributes);
+            if stored.ok() != Some(new.id) {
                 return Err(files_changed());
             }
         }

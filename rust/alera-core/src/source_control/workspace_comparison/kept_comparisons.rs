@@ -21,11 +21,14 @@ pub(super) struct ComparisonKey {
     pub(super) tree_oid: String,
 }
 
+#[derive(Default)]
 pub(super) struct KeptComparison {
     pub(super) changes: Vec<FileChange>,
     /// Content that is in no object store. A file that is missing here has to
     /// be read from the checkout again.
     pub(super) contents: HashMap<Oid, Arc<[u8]>>,
+    /// Attribute files whose indexed version the comparison replaced.
+    pub(super) replaced_attributes: Vec<Vec<u8>>,
 }
 
 #[derive(Default)]

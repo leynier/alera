@@ -268,3 +268,40 @@ fn random_repositories_compare_as_before_and_get_no_objects() {
     assert!(seen.values().all(|count| *count as u64 > cases / 12));
     assert!(differences.split as u64 > cases / 50);
 }
+
+/// Files that were not held are stored later, and have to become the same
+/// objects although their attributes changed.
+#[test]
+fn changed_attributes_leave_every_file_what_it_was() {
+    let mut stored = 0;
+    for seed in 7000..7000 + setting("COMPARISON_CASES", CASES) {
+        for limits in [TINY, NOTHING_HELD] {
+            let mut case = Case::new(seed);
+            case.change_attributes();
+            let path = case.workspace.clone();
+            let Ok(compared) = compare(&path, None, limits) else {
+                continue;
+            };
+            let found = outcome(&path, None, limits).unwrap();
+            let repo = case.repo();
+            for new in compared
+                .kept
+                .changes
+                .iter()
+                .filter_map(|change| change.new.as_ref())
+            {
+                let entry = index_entry(&new.path, new.mode, new.id);
+                store_compared_file(&repo, &compared.kept, &entry)
+                    .unwrap_or_else(|error| panic!("case {seed}: {entry:?} {error:?}"));
+                stored += 1;
+            }
+            let reference = |renames| reference_comparison(&path, None, renames, &mut |_| {});
+            let expected = Expected {
+                comparison: reference(true).unwrap(),
+                plain: reference(false).unwrap(),
+            };
+            expected.check(&found, &format!("case {seed}"), &mut Differences::default());
+        }
+    }
+    assert!(stored > 200, "only {stored} files");
+}

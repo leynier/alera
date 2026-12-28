@@ -6,6 +6,8 @@ use git2::DiffFlags;
 
 use super::*;
 
+#[cfg(target_os = "linux")]
+mod attributes;
 mod commits;
 mod formats;
 #[cfg(target_os = "linux")]

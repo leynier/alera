@@ -66,6 +66,8 @@ pub(super) struct Checkout {
     /// Objects that only the object layer has.
     pub(super) held: HashSet<Oid>,
     pub(super) dropped: BTreeMap<Vec<u8>, DroppedFile>,
+    /// Tracked attribute files that changed or are gone, in the order of the walk.
+    pub(super) replaced_attributes: Vec<Vec<u8>>,
 }
 
 struct Change {
@@ -100,10 +102,18 @@ pub(super) fn read_checkout(
     let mut held = HashSet::new();
     let mut held_bytes = 0;
     let mut dropped = BTreeMap::new();
+    let mut replaced_attributes = Vec::new();
     for untracked in [false, true] {
         for change in changes(&scratch, &index, untracked)? {
             let file = git_path(&change.path)?;
             dropped.remove(&change.path);
+            if !untracked
+                && file
+                    .file_name()
+                    .is_some_and(|name| name == ".gitattributes")
+            {
+                replaced_attributes.push(change.path.clone());
+            }
             if !change.exists {
                 index.remove_path(file).map_err(GitError::from_git2)?;
                 continue;
@@ -183,6 +193,7 @@ pub(super) fn read_checkout(
         held_tree,
         held,
         dropped,
+        replaced_attributes,
     })
 }
 
@@ -311,12 +322,30 @@ pub(super) fn patch_counts(patch: &Patch<'_>) -> Result<LineCounts, GitError> {
 
 /// Writes one file of the checkout to [repo] as `git add` would, and returns
 /// its id. The index of [repo] stays as it is.
-pub(super) fn store_file(repo: &Repository, path: &[u8]) -> Result<Oid, GitError> {
+///
+/// libgit2 follows the attributes of the checkout and also those of the index.
+/// The comparison had put [replaced_attributes] into its index when it came to a
+/// later tracked file, and all of them when it came to the new files.
+pub(super) fn store_file(
+    repo: &Repository,
+    path: &[u8],
+    replaced_attributes: &[Vec<u8>],
+) -> Result<Oid, GitError> {
+    let name = path;
     let path = git_path(path)?;
     #[cfg(test)]
     super::read_hook::run(path);
     let mut original = repo.index().map_err(GitError::from_git2)?;
     let mut index = copy_index(&original)?;
+    let is_new = index.get_path(path, 0).is_none();
+    for attributes in replaced_attributes {
+        if is_new || attributes.as_slice() < name {
+            // What the checkout has instead is read from there.
+            index
+                .remove_path(git_path(attributes)?)
+                .map_err(GitError::from_git2)?;
+        }
+    }
     repo.set_index(&mut index).map_err(GitError::from_git2)?;
     let stored = index.add_path(path);
     repo.set_index(&mut original).map_err(GitError::from_git2)?;

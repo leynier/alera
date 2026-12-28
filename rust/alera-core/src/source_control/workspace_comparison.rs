@@ -247,7 +247,11 @@ fn compare_workspace(
     }
     Ok(ComparedWorkspace {
         comparison,
-        kept: KeptComparison { changes, contents },
+        kept: KeptComparison {
+            changes,
+            contents,
+            replaced_attributes: checkout.replaced_attributes,
+        },
         index: checkout.index,
     })
 }
@@ -367,7 +371,7 @@ fn find_comparison(
         let mut diff = comparison_diff(objects.repo(), base, tree, paths)?;
         KeptComparison {
             changes: list_changes(&mut diff, &BTreeMap::new())?,
-            contents: HashMap::new(),
+            ..KeptComparison::default()
         }
     } else {
         let compared = compare_workspace(path, None, Some(base), COMPARISON_LIMITS)?;

@@ -25,7 +25,7 @@ pub(super) fn store_compared_file(
     let stored = match compared.contents.get(&entry.id) {
         Some(content) => repo.blob(content).map_err(GitError::from_git2)?,
         None if has_object(repo, entry.id)? => return Ok(()),
-        None => store_file(repo, &entry.path)?,
+        None => store_file(repo, &entry.path, &compared.replaced_attributes)?,
     };
     if stored == entry.id {
         return Ok(());

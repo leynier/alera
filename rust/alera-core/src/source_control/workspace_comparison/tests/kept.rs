@@ -17,8 +17,8 @@ fn holding(files: &[(u32, usize)]) -> KeptComparison {
         (id, vec![0; *size].into())
     });
     KeptComparison {
-        changes: Vec::new(),
         contents: contents.collect(),
+        ..KeptComparison::default()
     }
 }
 

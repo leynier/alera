@@ -116,6 +116,25 @@ impl Case {
         case
     }
 
+    /// Edits, adds or deletes attribute files, some of them staged.
+    pub(super) fn change_attributes(&mut self) {
+        for folder in ["", "src", "ws"] {
+            let folder = self.root.join(folder);
+            if self.random.chance(40) || !folder.is_dir() {
+                continue;
+            }
+            let file = folder.join(".gitattributes");
+            if self.random.chance(40) {
+                let _ = fs::remove_file(file);
+            } else {
+                fs::write(file, self.random.pick(ATTRIBUTES)).unwrap();
+            }
+            if self.random.chance(20) {
+                self.stage();
+            }
+        }
+    }
+
     pub(super) fn repo(&self) -> Repository {
         Repository::open(&self.root).unwrap()
     }

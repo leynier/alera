@@ -199,8 +199,8 @@ fn no_reference_moves_to_an_object_that_is_only_in_memory() {
     // Content that is not what its id says is noticed before the commit exists.
     let expected = Oid::hash_object(ObjectType::Blob, b"expected").unwrap();
     let mixed_up = KeptComparison {
-        changes: Vec::new(),
         contents: HashMap::from([(expected, b"other".to_vec().into())]),
+        ..KeptComparison::default()
     };
     let entry = index_entry(b"a.txt", 0o100644, expected);
     let error = store_compared_file(&checkout.repo(), &mixed_up, &entry).unwrap_err();
