@@ -213,32 +213,121 @@ fn a_pop_drops_its_own_stash_when_every_file_is_back() {
     }
 }
 
+const LINES: &str = "1\n2\n3\n4\n5\n6\n7\n8\n9\n";
+
+/// A stash that changes the first line of `file` and has clean files beside it,
+/// and a commit after it that [later] makes.
+fn stashed_before(later: impl Fn(&Checkout)) -> Checkout {
+    let checkout = checkout(&["edited"]);
+    checkout.write("file", LINES);
+    checkout.commit_all();
+    checkout.write("file", &LINES.replace('1', "one"));
+    checkout.write("edited", "edited work");
+    checkout.write("new", "new work");
+    save(&checkout);
+    later(&checkout);
+    checkout.commit_all();
+    checkout
+}
+
+fn assert_clean_files_are_back(checkout: &Checkout) {
+    assert_eq!(checkout.content("edited").as_deref(), Some("edited work"));
+    assert_eq!(checkout.content("new").as_deref(), Some("new work"));
+}
+
 #[test]
-fn a_merged_file_and_a_recorded_conflict_are_there() {
-    let lines = "1\n2\n3\n4\n5\n6\n7\n8\n9\n";
-    for (later, is_conflict) in [
-        (lines.replace('9', "nine"), false),
-        (lines.replace('1', "I"), true),
-    ] {
-        let checkout = checkout(&[]);
-        checkout.write("file", lines);
-        checkout.commit_all();
-        checkout.write("file", &lines.replace('1', "one"));
-        checkout.write("new", "new work");
+fn a_pop_without_a_conflict_drops_the_stash() {
+    let checkout = stashed_before(|it| it.write("file", &LINES.replace('9', "nine")));
+    git_stash_pop(checkout.path(), 0).unwrap();
+    assert!(stashes(&checkout).is_empty());
+    let merged = LINES.replace('1', "one").replace('9', "nine");
+    assert_eq!(checkout.content("file"), Some(merged));
+    assert_clean_files_are_back(&checkout);
+}
+
+#[test]
+fn a_pop_with_a_conflict_keeps_the_stash() {
+    type Pop = fn(&Checkout) -> Result<(), GitError>;
+    let pops: [Pop; 2] = [
+        |checkout| git_stash_pop(checkout.path(), 1),
+        |checkout| {
+            let stash = Oid::from_str(&stashes(checkout)[1]).unwrap();
+            pop_stash(&mut checkout.repo(), stash, &mut StashApplyOptions::new())
+        },
+    ];
+    for pop in pops {
+        let checkout = stashed_before(|it| it.write("file", &LINES.replace('1', "I")));
+        checkout.write("edited", "work on top");
         save(&checkout);
-        checkout.write("file", &later);
-        checkout.commit_all();
-        git_stash_pop(checkout.path(), 0).unwrap();
-        assert!(stashes(&checkout).is_empty());
+        let before = stashes(&checkout);
+        let error = pop(&checkout).unwrap_err();
+        for part in [
+            "The stash was applied",
+            "conflicts to resolve: \"file\".",
+            "The stash was kept.",
+            "git stash drop stash@{1}",
+        ] {
+            assert!(error.context.contains(part), "{part} {}", error.context);
+        }
+        assert_eq!(stashes(&checkout), before);
+        assert_clean_files_are_back(&checkout);
         let content = checkout.content("file").unwrap();
-        assert!(content.contains("one\n"), "{content}");
-        assert_eq!(content.contains("nine\n"), !is_conflict);
-        assert_eq!(
-            checkout.repo().index().unwrap().has_conflicts(),
-            is_conflict
+        assert!(
+            content.contains("one\n") && content.contains("I\n"),
+            "{content}"
         );
-        assert_eq!(checkout.content("new").as_deref(), Some("new work"));
+        // The panels show it as a change, and know that a conflict is open.
+        let state = git_repository_state(checkout.path()).unwrap();
+        assert!(state.has_conflicts);
+        let entries = git_status(checkout.path()).unwrap().entries;
+        assert!(entries.iter().any(|entry| entry.path == "file"));
+
+        // A second pop waits for the person.
+        for position in [0, 1] {
+            assert_refused(&checkout, &["file"], || {
+                git_stash_pop(checkout.path(), position)
+            });
+        }
+        assert_refused(&checkout, &["file"], || stash_pop(&checkout.path()));
     }
+}
+
+#[test]
+fn a_file_that_one_side_deleted_is_a_conflict_too() {
+    // Changed by the stash and deleted after it.
+    let checkout = stashed_before(|it| remove(it, "file"));
+    let before = stashes(&checkout);
+    let error = git_stash_pop(checkout.path(), 0).unwrap_err();
+    assert!(error.context.contains("\"file\""), "{}", error.context);
+    assert!(
+        error.context.contains("The stash was kept."),
+        "{}",
+        error.context
+    );
+    assert_eq!(stashes(&checkout), before);
+
+    // Deleted by the stash and changed after it.
+    let checkout = checkout_with_deletion();
+    let before = stashes(&checkout);
+    let error = git_stash_pop(checkout.path(), 0).unwrap_err();
+    assert!(error.context.contains("\"file\""), "{}", error.context);
+    assert!(
+        error.context.contains("The stash was kept."),
+        "{}",
+        error.context
+    );
+    assert_eq!(stashes(&checkout), before);
+}
+
+fn checkout_with_deletion() -> Checkout {
+    let checkout = checkout(&[]);
+    checkout.write("file", LINES);
+    checkout.commit_all();
+    remove(&checkout, "file");
+    save(&checkout);
+    checkout.write("file", &LINES.replace('1', "I"));
+    checkout.commit_all();
+    checkout
 }
 
 #[test]
