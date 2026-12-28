@@ -8,6 +8,9 @@ use super::super::{
 use super::*;
 use crate::child_process::windowless_command;
 
+#[path = "git_folder_replacement_tests.rs"]
+mod git_folder_replacement_tests;
+
 struct Fixture {
     dir: tempfile::TempDir,
 }
