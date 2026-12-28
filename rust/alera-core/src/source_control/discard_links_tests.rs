@@ -1,7 +1,7 @@
 //! A discard changes the entry at a name and never the file that a link leads
 //! to, nor the other names of a file.
 
-use std::os::unix::fs::symlink;
+use std::os::unix::fs::{symlink, PermissionsExt};
 
 use super::action_scope_recovery_tests::{add_submodule, kept_aside, with_locked_folder};
 use super::action_scope_tests::{some, Checkout};
@@ -217,6 +217,162 @@ fn a_section_keeps_a_place_that_only_another_section_names() {
         checkout.content("../outside.txt").as_deref(),
         Some("outside")
     );
+}
+
+#[test]
+fn a_move_to_the_place_of_another_file_goes_back_with_it() {
+    for name in ["a.txt", "link"] {
+        for area in [Some(GitChangeArea::Unstaged), None] {
+            let checkout = Checkout::new(false, &["b.txt"]);
+            checkout.write("a.txt", "moved content");
+            symlink("b.txt", checkout.root.join("link")).unwrap();
+            checkout.commit_all();
+            let before = checkout.disk();
+            let (from, to) = (checkout.root.join("a.txt"), checkout.root.join("link"));
+            std::fs::rename(from, to).unwrap();
+            match area {
+                Some(area) => git_discard_area(checkout.path(), area, some(name)).unwrap(),
+                // Without a section Git is asked about one name only.
+                None if name == "link" => continue,
+                None => git_discard(checkout.path(), some(name)).unwrap(),
+            }
+            let expected = match area {
+                Some(_) => before[&b"one/two/link"[..]].clone(),
+                None => b"moved content".to_vec(),
+            };
+            assert_eq!(
+                checkout.disk()[&b"one/two/link"[..]],
+                expected,
+                "{name} {area:?}"
+            );
+            assert_eq!(checkout.content("a.txt").as_deref(), Some("moved content"));
+        }
+    }
+}
+
+/// The kind that is staged differs from the one in the last commit.
+#[test]
+fn a_staged_change_between_file_and_link_is_restored_or_kept() {
+    for is_link_staged in [true, false] {
+        for on_disk in ["other link", "hard link", "missing", "file"] {
+            for form in 0..4 {
+                let checkout = Checkout::new(false, &["place", "a.txt", "b.txt"]);
+                let place = checkout.root.join("place");
+                let relink = |target: &str| {
+                    let _ = std::fs::remove_file(&place);
+                    symlink(target, &place).unwrap();
+                };
+                if is_link_staged {
+                    relink("a.txt");
+                } else {
+                    relink("a.txt");
+                    checkout.commit_all();
+                    std::fs::remove_file(&place).unwrap();
+                    checkout.write("place", "staged content");
+                }
+                git_stage(checkout.path(), some("place")).unwrap();
+                let index = checkout.index();
+                match on_disk {
+                    "other link" => relink("../outside.txt"),
+                    "hard link" => {
+                        std::fs::remove_file(&place).unwrap();
+                        std::fs::hard_link(checkout.root.join("../outside.txt"), &place).unwrap();
+                    }
+                    "missing" => std::fs::remove_file(&place).unwrap(),
+                    _ => {
+                        std::fs::remove_file(&place).unwrap();
+                        checkout.write("place", "edited work");
+                    }
+                }
+                checkout.write("b.txt", "edited");
+                let before = checkout.disk();
+                let (path, area) = (checkout.path(), GitChangeArea::Unstaged);
+                let result = match form {
+                    0 => git_discard(path, some("place")),
+                    1 => git_discard_area(path, area, some("place")),
+                    2 => git_discard_area(path, area, None),
+                    _ => git_discard(path, None),
+                };
+                let label = format!("{is_link_staged} {on_disk} {form} {result:?}");
+                let after = checkout.disk();
+                let name = &b"one/two/place"[..];
+                let staged = if is_link_staged {
+                    "a.txt"
+                } else {
+                    "staged content"
+                };
+                match &result {
+                    Ok(()) => assert_eq!(after[name], staged.as_bytes(), "{label}"),
+                    Err(error) => {
+                        assert!(error.context.contains("\"place\""), "{label}");
+                        assert_eq!(after.get(name), before.get(name), "{label}");
+                    }
+                }
+                assert_eq!(result.is_ok(), on_disk == "file", "{label}");
+                let b = if form >= 2 { "old" } else { "edited" };
+                assert_eq!(checkout.content("b.txt").as_deref(), Some(b), "{label}");
+                assert_eq!(
+                    checkout.content("../outside.txt").as_deref(),
+                    Some("outside")
+                );
+                assert!(checkout.index() == index && kept_aside(&checkout).is_empty());
+            }
+        }
+    }
+}
+
+#[test]
+fn a_restored_file_has_its_staged_mode() {
+    let set_mode = |path: &Path, mode| {
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+    };
+    for committed in [0o644, 0o755] {
+        for staged in [0o644, 0o755] {
+            for on_disk in [
+                "edit",
+                "edit with other mode",
+                "link",
+                "hard link",
+                "missing",
+            ] {
+                let checkout = Checkout::new(false, &["a.sh"]);
+                let place = checkout.root.join("a.sh");
+                set_mode(&place, committed);
+                checkout.commit_all();
+                checkout.write("a.sh", "staged content");
+                set_mode(&place, staged);
+                git_stage(checkout.path(), None).unwrap();
+                let outside = checkout.root.join("../outside.txt");
+                match on_disk {
+                    "edit" => checkout.write("a.sh", "edited work"),
+                    "edit with other mode" => {
+                        checkout.write("a.sh", "edited work");
+                        set_mode(&place, staged ^ 0o111);
+                    }
+                    "link" => {
+                        std::fs::remove_file(&place).unwrap();
+                        symlink("../outside.txt", &place).unwrap();
+                    }
+                    "hard link" => {
+                        std::fs::remove_file(&place).unwrap();
+                        std::fs::hard_link(outside, &place).unwrap();
+                    }
+                    _ => std::fs::remove_file(&place).unwrap(),
+                }
+                git_discard(checkout.path(), None).unwrap();
+                let mode = std::fs::symlink_metadata(&place)
+                    .unwrap()
+                    .permissions()
+                    .mode();
+                let label = format!("{committed:o} {staged:o} {on_disk} {mode:o}");
+                assert_eq!(mode & 0o111 != 0, staged & 0o111 != 0, "{label}");
+                assert_eq!(checkout.content("a.sh").as_deref(), Some("staged content"));
+                let rows = git_status(checkout.path()).unwrap().entries;
+                let is_staged = |row: &GitChangeEntry| row.area == GitChangeArea::Staged;
+                assert!(rows.iter().all(is_staged), "{label} {rows:?}");
+            }
+        }
+    }
 }
 
 #[test]
