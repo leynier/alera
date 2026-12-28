@@ -376,6 +376,51 @@ fn a_restored_file_has_its_staged_mode() {
 }
 
 #[test]
+fn a_new_file_never_stands_for_a_tracked_one_in_other_case() {
+    for form in 0..3 {
+        let checkout = Checkout::new(true, &["Cap", "a.txt"]);
+        checkout.write("Cap", "edited work");
+        checkout.write("cap", "new content");
+        let index = checkout.index();
+        let (path, area) = (checkout.path(), GitChangeArea::Untracked);
+        let result = match form {
+            0 => git_discard_area(path, area, some("cap")),
+            1 => git_discard_area(path, area, None),
+            _ => git_discard(path, some("cap")),
+        };
+        let label = format!("{form} {result:?}");
+        assert_eq!(
+            checkout.content("Cap").as_deref(),
+            Some("edited work"),
+            "{label}"
+        );
+        assert_ne!(checkout.content("cap").as_deref(), Some("old"), "{label}");
+        assert!(checkout.index() == index, "{label}");
+    }
+}
+
+#[test]
+fn a_file_moved_over_a_submodule_does_not_stop_a_discard_halfway() {
+    let checkout = Checkout::new(false, &["a.txt"]);
+    checkout.write("b.txt", "moved content");
+    checkout.commit_all();
+    add_submodule(&checkout, "sub");
+    std::fs::remove_dir_all(checkout.root.join("sub")).unwrap();
+    std::fs::rename(checkout.root.join("b.txt"), checkout.root.join("sub")).unwrap();
+    checkout.write("a.txt", "edited");
+    let index = checkout.index();
+    let _ = git_discard(checkout.path(), None);
+    assert_eq!(checkout.content("a.txt").as_deref(), Some("old"));
+    let places = [checkout.content("b.txt"), checkout.content("sub")];
+    let kept = places
+        .iter()
+        .flatten()
+        .any(|content| content == "moved content");
+    assert!(kept, "{places:?}");
+    assert!(checkout.index() == index && kept_aside(&checkout).is_empty());
+}
+
+#[test]
 fn a_submodule_keeps_the_other_names_of_its_files() {
     let checkout = Checkout::new(false, &[]);
     let child = add_submodule(&checkout, "sub");

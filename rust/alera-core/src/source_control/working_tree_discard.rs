@@ -335,7 +335,9 @@ fn confirm_restored(
         };
         let place = place_of(action, name)?;
         if is_file_at(&place) {
-            restore_mode(&action.repo, &place, entry.mode)?;
+            // The content is back. A disk without modes, or a file of another
+            // owner, does not take one, and that is no reason to undo anything.
+            let _ = restore_mode(&action.repo, &place, entry.mode);
         } else {
             missing.push(String::from_utf8_lossy(name));
         }
@@ -359,8 +361,12 @@ fn kind_of(mode: u32) -> u32 {
     mode & 0o170000
 }
 
+/// Whether the index has a file or a link with exactly this name. The lookup of
+/// libgit2 also answers with a name in other case when Git ignores case, and a
+/// submodule does not come back through a checkout.
 fn is_tracked(index: &Index, name: &[u8]) -> bool {
-    git_path(name).is_ok_and(|name| index.get_path(name, 0).is_some())
+    let entry = git_path(name).map(|name| index.get_path(name, 0));
+    matches!(entry, Ok(Some(entry)) if entry.path == name && kind_of(entry.mode) != SUBMODULE)
 }
 
 /// Whether the last commit has something else than the index at [name], so that
