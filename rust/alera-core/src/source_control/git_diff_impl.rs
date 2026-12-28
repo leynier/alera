@@ -36,6 +36,12 @@ use git_exact_changes::changes_with_options;
 
 #[path = "git_submodule_impl.rs"]
 mod git_submodule_impl;
+#[path = "git_worktree_changes.rs"]
+mod git_worktree_changes;
+
+use git_worktree_changes::{
+    diff_file_for_selection, diff_for_selection, selected_delta_for_area, WorktreeChanges,
+};
 
 use super::git_diff_paths::GitPathContext;
 
@@ -122,6 +128,7 @@ pub(super) fn git_diff_all(
         return git_diff_all_for_file(&repo, &paths, &file_path);
     }
     let status = git_status(path.clone())?;
+    let mut changes = WorktreeChanges::default();
     let mut files = Vec::new();
     let mut total_bytes = 0usize;
     let mut truncated = false;
@@ -159,7 +166,7 @@ pub(super) fn git_diff_all(
             }
             continue;
         }
-        if let Some(file) = diff_file_for_area(&repo, &paths, &entry.path, entry.area)? {
+        if let Some(file) = changes.diff_file(&repo, &paths, &entry.path, entry.area)? {
             if append_combined_diff_file(&mut files, &mut total_bytes, &mut truncated, file) {
                 break;
             }
@@ -430,11 +437,22 @@ fn diff_file_for_area(
     workspace_file_path: &str,
     area: GitChangeArea,
 ) -> Result<Option<GitDiffFile>, GitError> {
+    #[cfg(test)]
+    git_worktree_changes::count_repository_scan();
     match git_submodule_impl::diff_file_for_submodule(repo, paths, workspace_file_path, area)? {
         git_submodule_impl::SubmoduleDiff::NotSubmodule => {}
         git_submodule_impl::SubmoduleDiff::NoDiff => return Ok(None),
         git_submodule_impl::SubmoduleDiff::File(file) => return Ok(Some(file)),
     }
+    diff_file_outside_submodules(repo, paths, workspace_file_path, area)
+}
+
+fn diff_file_outside_submodules(
+    repo: &Repository,
+    paths: &GitPathContext,
+    workspace_file_path: &str,
+    area: GitChangeArea,
+) -> Result<Option<GitDiffFile>, GitError> {
     let file_path = paths.to_repo_path(workspace_file_path);
     match area {
         GitChangeArea::Untracked => {
@@ -455,40 +473,8 @@ fn diff_file_for_area(
             let Some(selection) = selected_delta_for_area(repo, &file_path, area)? else {
                 return Ok(None);
             };
-            let mut pathspecs = vec![selection.path.as_str()];
-            if let Some(old_path) = selection.old_path.as_deref() {
-                pathspecs.push(old_path);
-            }
-            let mut diff = diff_for_area(repo, &pathspecs, area)?;
-            let rendered = render_diff_for_path(&mut diff, &selection.path)?;
-            if rendered.lines.is_empty() {
-                return Ok(None);
-            }
-            let Some(path) = visible_workspace_path(
-                paths,
-                &selection.path,
-                selection.old_path.as_deref(),
-                selection.status,
-            ) else {
-                return Ok(None);
-            };
-            Ok(Some(GitDiffFile {
-                path,
-                old_path: selection
-                    .old_path
-                    .as_deref()
-                    .and_then(|old_path| paths.to_workspace_path(old_path)),
-                area,
-                status: selection.status,
-                lines: rendered.lines,
-                added: Some(rendered.added),
-                removed: Some(rendered.removed),
-                is_binary: rendered.is_binary,
-                is_large: false,
-                is_gitlink: false,
-                truncated: rendered.truncated,
-                line_preview_truncated: rendered.line_preview_truncated,
-            }))
+            let mut diff = diff_for_selection(repo, &selection, area)?;
+            diff_file_for_selection(paths, &selection, area, &mut diff)
         }
     }
 }
@@ -724,27 +710,6 @@ struct DiffSelection {
     status: GitChangeStatus,
 }
 
-fn selected_delta_for_area(
-    repo: &Repository,
-    file_path: &str,
-    area: GitChangeArea,
-) -> Result<Option<DiffSelection>, GitError> {
-    let diff = diff_for_area(repo, &[], area)?;
-    for delta in diff.deltas() {
-        let new_path = delta_path(&delta, false)?;
-        let old_path = old_path_for_delta(&delta)?;
-        let delta_status = delta.status();
-        if selected_delta_matches_path(delta_status, &new_path, old_path.as_deref(), file_path) {
-            return Ok(Some(DiffSelection {
-                path: new_path,
-                old_path,
-                status: change_status_for_delta(delta_status, area),
-            }));
-        }
-    }
-    Ok(None)
-}
-
 fn selected_delta_matches_path(
     delta_status: Delta,
     new_path: &str,
@@ -774,6 +739,10 @@ fn diff_for_area<'repo>(
     pathspecs: &[&str],
     area: GitChangeArea,
 ) -> Result<Diff<'repo>, GitError> {
+    #[cfg(test)]
+    if pathspecs.is_empty() {
+        git_worktree_changes::count_repository_scan();
+    }
     let mut options = DiffOptions::new();
     if !pathspecs.is_empty() {
         options.disable_pathspec_match(true);
