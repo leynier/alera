@@ -2,9 +2,11 @@
 //! so a save, rename or delete follows the same containment and protection
 //! rules whether the checkout is local or on a satellite host.
 
+use std::ffi::OsStr;
 use std::fs;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
+use super::exact_entry_path::{exact_entry_path, is_name_taken, is_shown_like_another};
 use super::listing::{entry_for_path, WorkspaceExplorerEntry};
 use super::{
     content_token, is_protected_workspace_path, modified_millis, relative_string, workspace_root,
@@ -112,7 +114,7 @@ pub fn rename_workspace_entry(
     })?;
     let new_name = sanitize_name(new_name)?;
     let destination = parent.join(&new_name);
-    if destination.exists() {
+    if is_name_taken(parent, new_name.as_ref()) {
         return Err(WorkspaceFileError::new(
             WorkspaceFileErrorKind::AlreadyExists,
             new_name,
@@ -137,7 +139,7 @@ pub fn copy_workspace_entry(
     let name = source.file_name().ok_or_else(|| {
         WorkspaceFileError::new(WorkspaceFileErrorKind::InvalidPath, relative_path)
     })?;
-    let destination = unique_copy_destination(&target_parent.join(name));
+    let destination = unique_copy_destination(&target_parent, name);
     ensure_not_descendant(&source, &destination)?;
     copy_recursively(&source, &destination)?;
     created_entry(&root, &destination, relative_path.to_string())
@@ -157,7 +159,7 @@ pub fn move_workspace_entry(
         WorkspaceFileError::new(WorkspaceFileErrorKind::InvalidPath, relative_path)
     })?;
     let destination = target_parent.join(name);
-    if destination.exists() {
+    if is_name_taken(&target_parent, name) {
         return Err(WorkspaceFileError::new(
             WorkspaceFileErrorKind::AlreadyExists,
             destination.to_string_lossy(),
@@ -220,7 +222,7 @@ fn created_entry(
 }
 
 fn resolve_existing(root: &Path, relative_path: &str) -> Result<PathBuf, WorkspaceFileError> {
-    let path = root.join(relative_components(relative_path)?);
+    let path = root.join(exact_entry_path(root, relative_path)?);
     let canonical = fs::canonicalize(&path)
         .map_err(|error| WorkspaceFileError::from_io(error, relative_path))?;
     if !canonical.starts_with(root) {
@@ -236,7 +238,7 @@ fn resolve_existing_no_follow(
     root: &Path,
     relative_path: &str,
 ) -> Result<PathBuf, WorkspaceFileError> {
-    let path = root.join(relative_components(relative_path)?);
+    let path = root.join(exact_entry_path(root, relative_path)?);
     let parent = path.parent().ok_or_else(|| {
         WorkspaceFileError::new(WorkspaceFileErrorKind::InvalidPath, relative_path)
     })?;
@@ -270,8 +272,15 @@ fn resolve_new_child(
     parent: &Path,
     name: &str,
 ) -> Result<PathBuf, WorkspaceFileError> {
-    let destination = parent.join(sanitize_name(name)?);
+    let name = sanitize_name(name)?;
+    let destination = parent.join(&name);
     ensure_inside_existing_parent(root, &destination)?;
+    if is_shown_like_another(parent, name.as_ref()) {
+        return Err(WorkspaceFileError::new(
+            WorkspaceFileErrorKind::AlreadyExists,
+            name,
+        ));
+    }
     Ok(destination)
 }
 
@@ -294,33 +303,6 @@ fn ensure_inside_existing_parent(
         ));
     }
     Ok(())
-}
-
-fn relative_components(relative_path: &str) -> Result<PathBuf, WorkspaceFileError> {
-    if relative_path.trim().is_empty() {
-        return Ok(PathBuf::new());
-    }
-    let path = Path::new(relative_path);
-    if path.is_absolute() {
-        return Err(WorkspaceFileError::new(
-            WorkspaceFileErrorKind::InvalidPath,
-            relative_path,
-        ));
-    }
-    let mut out = PathBuf::new();
-    for component in path.components() {
-        match component {
-            Component::Normal(part) => out.push(part),
-            Component::CurDir => {}
-            _ => {
-                return Err(WorkspaceFileError::new(
-                    WorkspaceFileErrorKind::InvalidPath,
-                    relative_path,
-                ));
-            }
-        }
-    }
-    Ok(out)
 }
 
 fn sanitize_name(name: &str) -> Result<String, WorkspaceFileError> {
@@ -358,29 +340,25 @@ fn join_relative(parent: &str, name: &str) -> String {
     }
 }
 
-fn unique_copy_destination(initial: &Path) -> PathBuf {
-    if !initial.exists() {
-        return initial.to_path_buf();
+fn unique_copy_destination(parent: &Path, name: &OsStr) -> PathBuf {
+    let initial = parent.join(name);
+    if !is_name_taken(parent, name) {
+        return initial;
     }
-    let parent = initial.parent().unwrap_or_else(|| Path::new(""));
-    let stem = initial
-        .file_stem()
-        .map(|stem| stem.to_string_lossy().to_string())
-        .unwrap_or_else(|| "item".to_string());
-    let extension = initial
-        .extension()
-        .map(|extension| format!(".{}", extension.to_string_lossy()))
-        .unwrap_or_default();
+    let stem = initial.file_stem().unwrap_or(OsStr::new("item"));
     let mut index = 1;
     loop {
-        let suffix = if index == 1 {
-            COPY_SUFFIX.to_string()
-        } else {
-            format!("{COPY_SUFFIX} {index}")
-        };
-        let candidate = parent.join(format!("{stem}{suffix}{extension}"));
-        if !candidate.exists() {
-            return candidate;
+        let mut candidate = stem.to_os_string();
+        candidate.push(COPY_SUFFIX);
+        if index > 1 {
+            candidate.push(format!(" {index}"));
+        }
+        if let Some(extension) = initial.extension() {
+            candidate.push(".");
+            candidate.push(extension);
+        }
+        if !is_name_taken(parent, &candidate) {
+            return parent.join(candidate);
         }
         index += 1;
     }

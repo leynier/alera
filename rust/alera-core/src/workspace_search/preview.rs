@@ -20,7 +20,12 @@ pub(super) fn preview_workspace_replace_impl(
     let mut result = run_search(&compiled, false, cancellation)?;
     for file in &mut result.files {
         ensure_not_cancelled(cancellation)?;
-        let (path, _) = resolve_replace_file(&compiled.root, &file.relative_path)?;
+        let path = match resolve_replace_file(&compiled.root, &file.relative_path) {
+            Ok((path, _)) => path,
+            // Replace reports this file by name; the others must still go through.
+            Err(error) if error.kind == WorkspaceSearchErrorKind::InvalidPath => continue,
+            Err(error) => return Err(error),
+        };
         let content = fs::read_to_string(&path)
             .map_err(|error| WorkspaceSearchError::from_io(error, file.relative_path.clone()))?;
         if content_token(&content) != file.content_token {

@@ -8,6 +8,7 @@ use same_file::Handle;
 
 mod containment;
 mod editor_text;
+mod exact_entry_path;
 mod listing;
 mod mime;
 mod mutations;
@@ -18,6 +19,7 @@ use mime::{mime_type_for_path, path_has_binary_preview_mime};
 
 pub use containment::{contained_workspace_relative_path, ContainedWorkspacePath};
 pub use editor_text::{encode_workspace_editor_text_for_save, expand_workspace_editor_tabs};
+pub use exact_entry_path::exact_entry_path;
 pub use listing::{list_workspace_children, WorkspaceExplorerEntry, WorkspaceExplorerEntryKind};
 pub use mutations::{
     copy_workspace_entry, create_workspace_directory, create_workspace_file,
@@ -237,7 +239,8 @@ fn open_workspace_file_without_symlinks(
             relative_path,
         ));
     }
-    let components = relative
+    let exact = exact_entry_path(&root.canonical_path, relative_path)?;
+    let components = exact
         .components()
         .filter_map(|component| match component {
             Component::Normal(value) => Some(value.to_os_string()),
@@ -379,3 +382,6 @@ pub fn is_protected_workspace_path(path: &Path) -> bool {
 #[cfg(test)]
 #[path = "workspace_file_root_tests.rs"]
 mod tests;
+
+#[cfg(all(test, target_os = "linux"))]
+mod exact_entry_names_tests;

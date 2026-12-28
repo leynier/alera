@@ -19,6 +19,8 @@ mod replace;
 mod backslash_file_names_tests;
 #[cfg(test)]
 mod cancellation_tests;
+#[cfg(all(test, target_os = "linux"))]
+mod exact_file_names_tests;
 #[cfg(test)]
 mod ignore_tests;
 #[cfg(test)]

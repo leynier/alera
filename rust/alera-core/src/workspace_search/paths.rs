@@ -2,6 +2,8 @@ use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
+use crate::shown_disk_paths::{ambiguous_name_message, exact_disk_path};
+
 use super::{WorkspaceSearchError, WorkspaceSearchErrorKind, PROTECTED_NAMES};
 
 pub(super) fn safe_regular_file_metadata(
@@ -32,13 +34,21 @@ pub(super) fn resolve_replace_file(
     root: &Path,
     relative_path: &str,
 ) -> Result<(PathBuf, fs::Metadata), WorkspaceSearchError> {
-    let path = root.join(relative_path);
     if is_protected_relative_path(relative_path) {
         return Err(WorkspaceSearchError::new(
             WorkspaceSearchErrorKind::OutsideWorkspace,
             relative_path,
         ));
     }
+    let path = exact_disk_path(root, Path::new(relative_path))
+        .map_err(|error| WorkspaceSearchError::from_io(error, relative_path))?
+        .ok_or_else(|| {
+            WorkspaceSearchError::new(
+                WorkspaceSearchErrorKind::InvalidPath,
+                ambiguous_name_message(relative_path),
+            )
+        })?;
+    let path = root.join(path);
     let metadata = safe_regular_file_metadata(root, &path, relative_path)?;
     Ok((path, metadata))
 }

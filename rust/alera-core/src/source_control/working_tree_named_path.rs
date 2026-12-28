@@ -9,11 +9,12 @@
 use std::collections::BTreeSet;
 
 use super::git_diff_impl::git_exact_changes::ExactChange;
-use super::git_diff_paths::normalize_repo_path;
+use super::git_diff_paths::{exact_path_bytes, normalize_repo_path};
 #[cfg(not(unix))]
 use super::working_tree_left::left_unchanged;
 use super::working_tree_removal::check_file_name;
 use super::*;
+use crate::shown_disk_paths::disk_paths_shown_as;
 
 pub(super) enum ActionTarget {
     Everything,
@@ -147,7 +148,8 @@ pub(super) fn names_shown_as(
         }
     }
 
-    collect_disk_names(workspace_path, &wanted, b"", &mut names)?;
+    let on_disk = disk_paths_shown_as(workspace_path, &wanted).map_err(GitError::from_io)?;
+    names.extend(on_disk.iter().map(|path| exact_path_bytes(path)));
     Ok(names)
 }
 
@@ -208,34 +210,6 @@ fn collect_tree_names(
         if entry.kind() == Some(ObjectType::Tree) {
             let subtree = repo.find_tree(entry.id()).map_err(GitError::from_git2)?;
             collect_tree_names(repo, &subtree, rest, &path, names)?;
-        }
-        if rest.is_empty() {
-            names.insert(path);
-        }
-    }
-    Ok(())
-}
-
-fn collect_disk_names(
-    directory: &Path,
-    wanted: &[&str],
-    parent: &[u8],
-    names: &mut BTreeSet<Vec<u8>>,
-) -> Result<(), GitError> {
-    let entries = match std::fs::read_dir(directory) {
-        Ok(entries) => entries,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        Err(error) => return Err(GitError::from_io(error)),
-    };
-    for entry in entries {
-        let entry = entry.map_err(GitError::from_io)?;
-        let name = entry.file_name();
-        let Some(rest) = after_name(wanted, &name.to_string_lossy()) else {
-            continue;
-        };
-        let path = child_name(parent, name.as_encoded_bytes());
-        if entry.file_type().map_err(GitError::from_io)?.is_dir() {
-            collect_disk_names(&entry.path(), rest, &path, names)?;
         }
         if rest.is_empty() {
             names.insert(path);
