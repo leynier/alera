@@ -6,6 +6,8 @@ use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::shown_disk_paths::passes_a_link;
+
 use super::exact_entry_path::{exact_entry_path, is_name_taken, is_shown_like_another};
 use super::listing::{entry_for_path, WorkspaceExplorerEntry};
 use super::{
@@ -75,7 +77,7 @@ pub fn create_workspace_file(
     name: &str,
 ) -> Result<WorkspaceExplorerEntry, WorkspaceFileError> {
     let root = workspace_root(workspace_path)?;
-    let parent = resolve_existing(&root, parent_relative_path)?;
+    let parent = resolve_folder(&root, parent_relative_path)?;
     let relative_path = join_relative(parent_relative_path, &sanitize_name(name)?);
     reject_protected(&relative_path)?;
     let path = resolve_new_child(&root, &parent, name)?;
@@ -93,7 +95,7 @@ pub fn create_workspace_directory(
     name: &str,
 ) -> Result<WorkspaceExplorerEntry, WorkspaceFileError> {
     let root = workspace_root(workspace_path)?;
-    let parent = resolve_existing(&root, parent_relative_path)?;
+    let parent = resolve_folder(&root, parent_relative_path)?;
     let relative_path = join_relative(parent_relative_path, &sanitize_name(name)?);
     reject_protected(&relative_path)?;
     let path = resolve_new_child(&root, &parent, name)?;
@@ -108,7 +110,7 @@ pub fn rename_workspace_entry(
 ) -> Result<WorkspaceExplorerEntry, WorkspaceFileError> {
     let root = workspace_root(workspace_path)?;
     reject_protected(relative_path)?;
-    let path = resolve_existing(&root, relative_path)?;
+    let path = resolve_entry(&root, relative_path)?;
     let parent = path.parent().ok_or_else(|| {
         WorkspaceFileError::new(WorkspaceFileErrorKind::InvalidPath, relative_path)
     })?;
@@ -133,9 +135,9 @@ pub fn copy_workspace_entry(
 ) -> Result<WorkspaceExplorerEntry, WorkspaceFileError> {
     let root = workspace_root(workspace_path)?;
     reject_protected(relative_path)?;
-    let source = resolve_existing_no_follow(&root, relative_path)?;
+    let source = resolve_entry(&root, relative_path)?;
     reject_symlink(&source, relative_path)?;
-    let target_parent = resolve_existing(&root, target_parent_relative_path)?;
+    let target_parent = resolve_folder(&root, target_parent_relative_path)?;
     let name = source.file_name().ok_or_else(|| {
         WorkspaceFileError::new(WorkspaceFileErrorKind::InvalidPath, relative_path)
     })?;
@@ -152,9 +154,9 @@ pub fn move_workspace_entry(
 ) -> Result<WorkspaceExplorerEntry, WorkspaceFileError> {
     let root = workspace_root(workspace_path)?;
     reject_protected(relative_path)?;
-    let source = resolve_existing_no_follow(&root, relative_path)?;
+    let source = resolve_entry(&root, relative_path)?;
     reject_symlink(&source, relative_path)?;
-    let target_parent = resolve_existing(&root, target_parent_relative_path)?;
+    let target_parent = resolve_folder(&root, target_parent_relative_path)?;
     let name = source.file_name().ok_or_else(|| {
         WorkspaceFileError::new(WorkspaceFileErrorKind::InvalidPath, relative_path)
     })?;
@@ -184,7 +186,7 @@ pub fn delete_workspace_entry(
     })
 }
 
-fn delete_entry_with(
+pub(super) fn delete_entry_with(
     workspace_path: &str,
     relative_path: &str,
     use_trash: bool,
@@ -192,7 +194,7 @@ fn delete_entry_with(
 ) -> Result<(), WorkspaceFileError> {
     let root = workspace_root(workspace_path)?;
     reject_protected(relative_path)?;
-    let path = resolve_existing_no_follow(&root, relative_path)?;
+    let path = resolve_entry(&root, relative_path)?;
     if use_trash {
         return move_to_trash(&path).map_err(|error| {
             WorkspaceFileError::new(
@@ -234,17 +236,44 @@ fn resolve_existing(root: &Path, relative_path: &str) -> Result<PathBuf, Workspa
     Ok(canonical)
 }
 
-fn resolve_existing_no_follow(
-    root: &Path,
-    relative_path: &str,
-) -> Result<PathBuf, WorkspaceFileError> {
-    let path = root.join(exact_entry_path(root, relative_path)?);
-    let parent = path.parent().ok_or_else(|| {
-        WorkspaceFileError::new(WorkspaceFileErrorKind::InvalidPath, relative_path)
-    })?;
-    let canonical_parent = fs::canonicalize(parent)
+/// The folder a new entry goes into.
+fn resolve_folder(root: &Path, relative_path: &str) -> Result<PathBuf, WorkspaceFileError> {
+    let folder = resolve_existing(root, relative_path)?;
+    // A link can lead to a protected folder that the text does not name.
+    reject_protected(&relative_string(root, &folder)?)?;
+    Ok(folder)
+}
+
+/// The place of an entry an action changes or takes away. It is always inside
+/// the workspace and never the workspace itself, a protected folder or the
+/// target of a link.
+fn resolve_entry(root: &Path, relative_path: &str) -> Result<PathBuf, WorkspaceFileError> {
+    let relative = exact_entry_path(root, relative_path)?;
+    if relative.as_os_str().is_empty() {
+        return Err(WorkspaceFileError::new(
+            WorkspaceFileErrorKind::OutsideWorkspace,
+            relative_path,
+        ));
+    }
+    if is_protected_workspace_path(&relative) {
+        return Err(WorkspaceFileError::new(
+            WorkspaceFileErrorKind::ProtectedPath,
+            relative_path,
+        ));
+    }
+    if passes_a_link(root, &relative) {
+        return Err(WorkspaceFileError::new(
+            WorkspaceFileErrorKind::InvalidPath,
+            format!(
+                "\"{relative_path}\" is reached through a link. Use the folder the link points to."
+            ),
+        ));
+    }
+    let path = root.join(relative);
+    let parent = path.parent().unwrap_or(root);
+    let parent = fs::canonicalize(parent)
         .map_err(|error| WorkspaceFileError::from_io(error, relative_path))?;
-    if !canonical_parent.starts_with(root) {
+    if !parent.starts_with(root) {
         return Err(WorkspaceFileError::new(
             WorkspaceFileErrorKind::OutsideWorkspace,
             relative_path,

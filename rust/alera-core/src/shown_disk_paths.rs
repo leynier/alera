@@ -68,3 +68,12 @@ pub(crate) fn ambiguous_name_message(text: &str) -> String {
         "More than one item is shown as \"{text}\" because a name is not valid UTF-8, so Alera cannot tell which one you mean. Rename one of them in a terminal first."
     )
 }
+
+/// Whether a folder above [relative] is a link, so the entry lies elsewhere.
+pub(crate) fn passes_a_link(root: &Path, relative: &Path) -> bool {
+    relative
+        .ancestors()
+        .skip(1)
+        .filter(|folder| !folder.as_os_str().is_empty())
+        .any(|folder| std::fs::symlink_metadata(root.join(folder)).is_ok_and(|it| it.is_symlink()))
+}

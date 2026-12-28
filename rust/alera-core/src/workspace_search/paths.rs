@@ -1,10 +1,11 @@
 use sha2::{Digest, Sha256};
 use std::fs;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
-use crate::shown_disk_paths::{ambiguous_name_message, exact_disk_path};
+use crate::shown_disk_paths::{ambiguous_name_message, exact_disk_path, passes_a_link};
+use crate::workspace_files::is_protected_workspace_path;
 
-use super::{WorkspaceSearchError, WorkspaceSearchErrorKind, PROTECTED_NAMES};
+use super::{WorkspaceSearchError, WorkspaceSearchErrorKind};
 
 pub(super) fn safe_regular_file_metadata(
     root: &Path,
@@ -48,13 +49,22 @@ pub(super) fn resolve_replace_file(
                 ambiguous_name_message(relative_path),
             )
         })?;
+    if passes_a_link(root, &path) {
+        return Err(WorkspaceSearchError::new(
+            WorkspaceSearchErrorKind::OutsideWorkspace,
+            relative_path,
+        ));
+    }
     let path = root.join(path);
     let metadata = safe_regular_file_metadata(root, &path, relative_path)?;
     Ok((path, metadata))
 }
 
 pub(super) fn should_walk_entry(root: &Path, path: &Path) -> bool {
-    path == root || !is_protected_workspace_path(root, path)
+    path == root
+        || path
+            .strip_prefix(root)
+            .is_ok_and(|relative| !is_protected_workspace_path(relative))
 }
 
 pub(super) fn workspace_root(path: &str) -> Result<PathBuf, WorkspaceSearchError> {
@@ -81,19 +91,7 @@ pub(super) fn relative_string(root: &Path, path: &Path) -> Option<String> {
 }
 
 pub(super) fn is_protected_relative_path(relative_path: &str) -> bool {
-    relative_path
-        .split(['/', '\\'])
-        .any(|component| PROTECTED_NAMES.contains(&component))
-}
-
-fn is_protected_workspace_path(root: &Path, path: &Path) -> bool {
-    let Ok(relative_path) = path.strip_prefix(root) else {
-        return true;
-    };
-    relative_path.components().any(|component| match component {
-        Component::Normal(name) => PROTECTED_NAMES.contains(&name.to_string_lossy().as_ref()),
-        _ => false,
-    })
+    is_protected_workspace_path(Path::new(relative_path))
 }
 
 pub(super) fn content_token(content: &str) -> String {

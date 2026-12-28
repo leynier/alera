@@ -13,7 +13,6 @@ use crate::frb_generated::StreamSink;
 use editor_text::{editor_text_file_from_raw, encode_workspace_editor_text_for_save};
 
 const MAX_TEXT_FILE_BYTES: u64 = 10 * 1024 * 1024;
-const PROTECTED_NAMES: [&str; 3] = [".git", ".hg", ".svn"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WorkspaceFileKind {
@@ -565,15 +564,12 @@ fn resolve_existing(root: &Path, relative_path: &str) -> Result<PathBuf, Workspa
 }
 
 fn is_protected_relative_path(relative_path: &str) -> bool {
-    relative_path
-        .split('/')
-        .any(|component| PROTECTED_NAMES.contains(&component))
+    alera_core::workspace_files::is_protected_workspace_path(Path::new(relative_path))
 }
 
 fn is_protected_child_path(path: &Path) -> bool {
     path.file_name()
-        .and_then(|name| name.to_str())
-        .is_some_and(|name| PROTECTED_NAMES.contains(&name))
+        .is_some_and(|name| is_protected_relative_path(&name.to_string_lossy()))
 }
 
 fn entry_for_path(

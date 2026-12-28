@@ -374,7 +374,13 @@ pub(super) fn relative_string(root: &Path, path: &Path) -> Result<String, Worksp
 pub fn is_protected_workspace_path(path: &Path) -> bool {
     path.components().any(|component| {
         matches!(component, Component::Normal(value) if value.to_str().is_some_and(|value| {
-            matches!(value.to_ascii_lowercase().as_str(), ".git" | ".hg" | ".svn")
+            let value = value.to_ascii_lowercase();
+            // Windows drops dots and spaces at the end of a name.
+            let value = match cfg!(windows) {
+                true => value.trim_end_matches(['.', ' ']),
+                false => value.as_str(),
+            };
+            matches!(value, ".git" | ".hg" | ".svn") || (cfg!(windows) && value == "git~1")
         }))
     })
 }
@@ -383,5 +389,7 @@ pub fn is_protected_workspace_path(path: &Path) -> bool {
 #[path = "workspace_file_root_tests.rs"]
 mod tests;
 
+#[cfg(all(test, target_os = "linux"))]
+mod entry_guard_tests;
 #[cfg(all(test, target_os = "linux"))]
 mod exact_entry_names_tests;

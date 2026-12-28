@@ -27,7 +27,8 @@ pub fn exact_entry_path(root: &Path, relative_path: &str) -> Result<PathBuf, Wor
 /// Whether [parent] has an entry called [name], or another one that is shown the
 /// same way: with two of those, neither could be opened or changed any more.
 pub(super) fn is_name_taken(parent: &Path, name: &OsStr) -> bool {
-    parent.join(name).exists() || is_shown_like_another(parent, name)
+    // A link without a target has the name as well.
+    parent.join(name).symlink_metadata().is_ok() || is_shown_like_another(parent, name)
 }
 
 pub(super) fn is_shown_like_another(parent: &Path, name: &OsStr) -> bool {
