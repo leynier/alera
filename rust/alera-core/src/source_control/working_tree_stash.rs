@@ -1,6 +1,7 @@
 //! Stash save, pop and listing, scoped to the workspace.
 
 use super::git_diff_impl::git_exact_changes::exact_changes;
+use super::unsaved_places::{prepare_stash, prepare_unstash};
 use super::working_tree_case_names::{can_confuse_names, diff_names, reject_confused_names};
 use super::*;
 
@@ -26,6 +27,7 @@ pub fn git_stash(path: String) -> Result<(), GitError> {
     let mut options = StashSaveOptions::new(signature);
     options.flags(Some(git2::StashFlags::DEFAULT));
     reject_unsafe_tracked_changes(&repo, &path)?;
+    prepare_stash(&repo, false)?;
     repo.stash_save_ext(Some(&mut options))
         .map_err(|error| match error.code() {
             ErrorCode::NotFound => GitError::new(GitErrorKind::NothingToCommit, "nothing to stash"),
@@ -91,7 +93,8 @@ fn reject_unsafe_stash_pop(
         reject_names_out_of_scope(&names, &scope, context)?;
         groups.extend(names);
     }
-    reject_confused_names(repo, &groups)
+    reject_confused_names(repo, &groups)?;
+    prepare_unstash(repo, &stash)
 }
 
 fn reject_names_out_of_scope(

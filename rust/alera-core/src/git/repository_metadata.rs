@@ -41,6 +41,22 @@ pub fn is_worktree_clean(path: &str) -> Result<bool, GitError> {
     Ok(clean)
 }
 
+/// Like [is_worktree_clean], for a checkout whose changes were moved: other
+/// repositories inside it stay there.
+pub fn has_no_changes_to_move(path: &str) -> Result<bool, GitError> {
+    let repo = open_repo(path)?;
+    let mut options = git2::StatusOptions::new();
+    options.include_untracked(true).recurse_untracked_dirs(true);
+    let statuses = repo
+        .statuses(Some(&mut options))
+        .map_err(GitError::from_git2)?;
+    // Git lists a folder only when it is another repository.
+    let is_clean = statuses
+        .iter()
+        .all(|entry| entry.status() == git2::Status::WT_NEW && entry.path_bytes().ends_with(b"/"));
+    Ok(is_clean)
+}
+
 pub fn repository_remote_url(path: &str) -> Result<Option<String>, GitError> {
     let repo = open_repo(path)?;
     if let Ok(remote) = repo.find_remote("origin") {

@@ -9,17 +9,17 @@ use std::os::unix::fs::{symlink, MetadataExt, PermissionsExt};
 use super::action_scope_tests::Checkout;
 use super::*;
 
-type Contents = BTreeMap<String, Vec<u8>>;
+pub(super) type Contents = BTreeMap<String, Vec<u8>>;
 
 const CASES: u64 = 40;
 const NAMES: [&str; 10] = [
     "p", "p/a", "p/b", "p/s/c", "q", "q/a", "q/s", "lib/x", "lib/y", "top",
 ];
 
-struct Random(u64);
+pub(super) struct Random(pub(super) u64);
 
 impl Random {
-    fn below(&mut self, limit: usize) -> usize {
+    pub(super) fn below(&mut self, limit: usize) -> usize {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
@@ -27,7 +27,7 @@ impl Random {
     }
 
     /// Long enough for Git to see an edited file that moved as a rename.
-    fn text(&mut self) -> String {
+    pub(super) fn text(&mut self) -> String {
         (0..12)
             .map(|_| format!("line {}\n", self.below(1_000_000)))
             .collect()
@@ -128,7 +128,7 @@ fn add_links(checkout: &Checkout, random: &mut Random) {
     }
 }
 
-fn random_state(random: &mut Random) -> Checkout {
+pub(super) fn random_state(random: &mut Random) -> Checkout {
     let checkout = Checkout::new(false, &[]);
     checkout.write(".gitignore", "*.log\n");
     for name in ["p/a", "p/b", "q", "lib/x", "lib/y"] {
@@ -169,7 +169,7 @@ fn random_state(random: &mut Random) -> Checkout {
 }
 
 /// With links as links, and files with more names as such.
-fn copy(checkout: &Checkout) -> Checkout {
+pub(super) fn copy(checkout: &Checkout) -> Checkout {
     fn copy_folder(from: &Path, to: &Path, copied: &mut BTreeMap<u64, PathBuf>) {
         std::fs::create_dir_all(to).unwrap();
         for entry in std::fs::read_dir(from).unwrap() {
@@ -194,7 +194,7 @@ fn copy(checkout: &Checkout) -> Checkout {
     Checkout { outer, root }
 }
 
-fn on_disk(checkout: &Checkout) -> Contents {
+pub(super) fn on_disk(checkout: &Checkout) -> Contents {
     checkout
         .disk()
         .into_iter()
@@ -205,7 +205,7 @@ fn on_disk(checkout: &Checkout) -> Contents {
         .collect()
 }
 
-fn contents_of(repo: &Repository, index: &Index) -> Contents {
+pub(super) fn contents_of(repo: &Repository, index: &Index) -> Contents {
     index
         .iter()
         .filter_map(|entry| {

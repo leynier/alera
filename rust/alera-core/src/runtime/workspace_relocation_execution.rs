@@ -152,6 +152,11 @@ pub(super) fn validate_prepared(journal: &WorkspaceRelocation) -> Result<()> {
         &journal.source_commit,
     )?;
     git::validate_handoff_state(&journal.source.path)?;
+    if journal.move_changes {
+        let destination = (journal.destination.kind == WorkspaceKind::Main)
+            .then_some(journal.destination.path.as_str());
+        git::validate_handoff_changes(&journal.source.path, destination)?;
+    }
     if journal.original_branch == "HEAD" {
         bail!("Create or check out a branch before relocating this workspace");
     }
@@ -212,14 +217,14 @@ fn prepare_destination(journal: &WorkspaceRelocation) -> Result<()> {
                     &journal.original_branch,
                     &journal.source_commit,
                 )?;
-                if !git::is_worktree_clean(&journal.source.path)? {
+                if !git::has_no_changes_to_move(&journal.source.path)? {
                     bail!("Source acquired local changes after snapshotting; preserve them before retrying");
                 }
                 validate_replacement(journal)?;
                 git::checkout_branch(&journal.source.path, replacement)?;
             }
             require_checkout(&journal.source.path, replacement, replacement_commit)?;
-            if !git::is_worktree_clean(&journal.source.path)? {
+            if !git::has_no_changes_to_move(&journal.source.path)? {
                 bail!("Replacement checkout acquired local changes; preserve them before retrying");
             }
         } else {
@@ -228,7 +233,7 @@ fn prepare_destination(journal: &WorkspaceRelocation) -> Result<()> {
                 &journal.original_branch,
                 &journal.source_commit,
             )?;
-            if journal.move_changes && !git::is_worktree_clean(&journal.source.path)? {
+            if journal.move_changes && !git::has_no_changes_to_move(&journal.source.path)? {
                 bail!("Source acquired local changes after snapshotting; preserve them before retrying");
             }
         }
