@@ -284,15 +284,15 @@ fn changed_attributes_leave_every_file_what_it_was() {
             };
             let found = outcome(&path, None, limits).unwrap();
             let repo = case.repo();
-            for new in compared
-                .kept
-                .changes
-                .iter()
-                .filter_map(|change| change.new.as_ref())
-            {
-                let entry = index_entry(&new.path, new.mode, new.id);
-                store_compared_file(&repo, &compared.kept, &entry)
-                    .unwrap_or_else(|error| panic!("case {seed}: {entry:?} {error:?}"));
+            let mut files = compared.files(&repo);
+            for change in &compared.kept.changes {
+                let Some(new) = &change.new else { continue };
+                let entry = files
+                    .store(git_path(&new.path).unwrap())
+                    .unwrap_or_else(|error| {
+                        panic!("case {seed}: {} {error:?}", change.shown_path())
+                    });
+                assert_eq!(entry.unwrap().id, new.id, "case {seed}");
                 stored += 1;
             }
             let reference = |renames| reference_comparison(&path, None, renames, &mut |_| {});

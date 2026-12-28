@@ -154,9 +154,9 @@ fn a_file_that_changed_since_the_comparison_is_not_committed() {
         checkout.write("large.log", large_text());
         let path = checkout.full("large.log");
         let mut reads = 0;
-        read_hook::set(move |_| {
-            reads += 1;
-            if reads == change_at {
+        read_hook::set(move |file| {
+            reads += usize::from(file == Path::new("large.log"));
+            if reads == change_at && file == Path::new("large.log") {
                 fs::write(&path, large_text() + "changed").unwrap();
             }
         });
@@ -202,8 +202,17 @@ fn no_reference_moves_to_an_object_that_is_only_in_memory() {
         contents: HashMap::from([(expected, b"other".to_vec().into())]),
         ..KeptComparison::default()
     };
-    let entry = index_entry(b"a.txt", 0o100644, expected);
-    let error = store_compared_file(&checkout.repo(), &mixed_up, &entry).unwrap_err();
+    let mut index = Index::new().unwrap();
+    index
+        .add(&index_entry(b"a.txt", 0o100644, expected))
+        .unwrap();
+    let mut files = ComparedFiles {
+        repo: &checkout.repo(),
+        index: &index,
+        kept: &mixed_up,
+        checkout: None,
+    };
+    let error = files.store(Path::new("a.txt")).unwrap_err();
     assert_eq!(error.kind, GitErrorKind::Conflict);
 
     let objects = ComparisonObjects::open(&path).unwrap();
@@ -265,4 +274,40 @@ fn a_branch_does_not_move_to_a_commit_with_a_missing_file() {
     read_hook::clear();
     assert!(result.is_err());
     assert_eq!(checkout.repo().head().unwrap().target(), Some(head));
+}
+
+#[test]
+fn one_copy_of_the_index_serves_a_commit() {
+    let checkout = Checkout::new();
+    checkout.write("a.txt", "one\n");
+    checkout.commit();
+    // These two take all the room there is, so that no other file is held.
+    for name in ["a1.bin", "a2.bin"] {
+        checkout.write(name, vec![name.as_bytes()[1]; PRODUCTION.file as usize]);
+    }
+    let files = (0..100).map(|file| format!("new{file}.txt"));
+    let files = files.collect::<Vec<_>>();
+    for file in &files {
+        checkout.write(file, file);
+    }
+    let snapshot = git_workspace_comparison(checkout.path(), None).unwrap();
+    let copies = std::rc::Rc::new(std::cell::Cell::new(0));
+    let counter = copies.clone();
+    read_hook::set(move |path| {
+        if path == Path::new(".git/index") {
+            counter.set(counter.get() + 1);
+        }
+    });
+    let chosen = files.iter().map(String::as_str).collect::<Vec<_>>();
+    let commit = commit_chosen(&checkout.path(), snapshot, &chosen);
+    read_hook::clear();
+    let commit = commit.unwrap();
+    // One for the comparison that checks the snapshot, one for all the files.
+    assert_eq!(copies.get(), 2);
+    let repo = checkout.repo();
+    let tree = repo.find_commit(commit).unwrap().tree().unwrap();
+    for file in &files {
+        let stored = tree.get_path(Path::new(file)).unwrap().id();
+        assert_eq!(repo.find_blob(stored).unwrap().content(), file.as_bytes());
+    }
 }

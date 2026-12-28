@@ -2,38 +2,63 @@
 //! nothing, and proves that the commit does not depend on an object that was
 //! only in memory.
 
-use git2::{Delta, IndexEntry, Oid, Repository};
+use std::path::Path;
+
+use git2::{Delta, Index, IndexEntry, Oid, Repository};
 
 use super::{
-    checkout::{store_file, COMMIT_MODE},
+    checkout::{CheckoutStore, COMMIT_MODE},
+    index_entry,
     kept_comparisons::KeptComparison,
     memory_objects::has_object,
     open_repo, GitError, GitErrorKind,
 };
 
-/// Stores the content that was compared for [entry] in [repo], which has to be
-/// the repository itself and never the object layer of a comparison. A file
-/// that was not held is read again and has to be the same.
-pub(super) fn store_compared_file(
-    repo: &Repository,
-    compared: &KeptComparison,
-    entry: &IndexEntry,
-) -> Result<(), GitError> {
-    if entry.mode == COMMIT_MODE {
-        return Ok(());
+/// Stores compared files in a repository, which has to be the repository itself
+/// and never the object layer of a comparison.
+pub(in crate::source_control) struct ComparedFiles<'a> {
+    pub(super) repo: &'a Repository,
+    pub(super) index: &'a Index,
+    pub(super) kept: &'a KeptComparison,
+    /// Made for the first file that was not held.
+    pub(super) checkout: Option<CheckoutStore<'a>>,
+}
+
+impl ComparedFiles<'_> {
+    /// Writes the compared version of [file] and returns what a tree says about
+    /// it, or `None` when the checkout does not have it. A file that was not held
+    /// is read again and has to be the same.
+    pub(in crate::source_control) fn store(
+        &mut self,
+        file: &Path,
+    ) -> Result<Option<IndexEntry>, GitError> {
+        let Some(entry) = self.index.get_path(file, 0) else {
+            return Ok(None);
+        };
+        let content = self.kept.contents.get(&entry.id);
+        let is_stored =
+            entry.mode == COMMIT_MODE || (content.is_none() && has_object(self.repo, entry.id)?);
+        if !is_stored {
+            let id = match content {
+                Some(content) => self.repo.blob(content).map_err(GitError::from_git2)?,
+                None => {
+                    let attributes = &self.kept.replaced_attributes;
+                    let checkout = match &mut self.checkout {
+                        Some(checkout) => checkout,
+                        none => none.insert(CheckoutStore::new(self.repo, attributes)?),
+                    };
+                    checkout.store(&entry.path)?
+                }
+            };
+            if id != entry.id {
+                return Err(GitError::new(
+                    GitErrorKind::Conflict,
+                    "files, staged changes or HEAD changed; review the commit again",
+                ));
+            }
+        }
+        Ok(Some(index_entry(&entry.path, entry.mode, entry.id)))
     }
-    let stored = match compared.contents.get(&entry.id) {
-        Some(content) => repo.blob(content).map_err(GitError::from_git2)?,
-        None if has_object(repo, entry.id)? => return Ok(()),
-        None => store_file(repo, &entry.path, &compared.replaced_attributes)?,
-    };
-    if stored == entry.id {
-        return Ok(());
-    }
-    Err(GitError::new(
-        GitErrorKind::Conflict,
-        "files, staged changes or HEAD changed; review the commit again",
-    ))
 }
 
 /// Fails unless a repository opened just now has [commit] and every object that
@@ -43,7 +68,7 @@ pub(in crate::source_control) fn require_stored_commit(
     commit: Oid,
 ) -> Result<(), GitError> {
     #[cfg(test)]
-    super::read_hook::run(std::path::Path::new(".git"));
+    super::read_hook::run(Path::new(".git"));
     let repo = open_repo(path)?;
     let commit = repo.find_commit(commit).map_err(GitError::from_git2)?;
     let tree = commit.tree().map_err(GitError::from_git2)?;

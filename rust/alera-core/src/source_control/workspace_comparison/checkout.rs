@@ -198,6 +198,8 @@ pub(super) fn read_checkout(
 }
 
 fn copy_index(original: &Index) -> Result<Index, GitError> {
+    #[cfg(test)]
+    super::read_hook::run(Path::new(".git/index"));
     let mut index = Index::new().map_err(GitError::from_git2)?;
     for entry in original.iter() {
         index.add(&entry).map_err(GitError::from_git2)?;
@@ -320,36 +322,58 @@ pub(super) fn patch_counts(patch: &Patch<'_>) -> Result<LineCounts, GitError> {
     Ok(Some((added as u32, removed as u32)))
 }
 
-/// Writes one file of the checkout to [repo] as `git add` would, and returns
-/// its id. The index of [repo] stays as it is.
+/// Writes files of the checkout to a repository as `git add` would, and leaves
+/// its index as it is. One copy of the index serves all files.
 ///
 /// libgit2 follows the attributes of the checkout and also those of the index.
-/// The comparison had put [replaced_attributes] into its index when it came to a
+/// The comparison had put the replaced ones into its index when it came to a
 /// later tracked file, and all of them when it came to the new files.
-pub(super) fn store_file(
-    repo: &Repository,
-    path: &[u8],
-    replaced_attributes: &[Vec<u8>],
-) -> Result<Oid, GitError> {
-    let name = path;
-    let path = git_path(path)?;
-    #[cfg(test)]
-    super::read_hook::run(path);
-    let mut original = repo.index().map_err(GitError::from_git2)?;
-    let mut index = copy_index(&original)?;
-    let is_new = index.get_path(path, 0).is_none();
-    for attributes in replaced_attributes {
-        if is_new || attributes.as_slice() < name {
-            // What the checkout has instead is read from there.
-            index
-                .remove_path(git_path(attributes)?)
-                .map_err(GitError::from_git2)?;
-        }
+pub(super) struct CheckoutStore<'a> {
+    repo: &'a Repository,
+    replaced_attributes: &'a [Vec<u8>],
+    original: Index,
+    index: Index,
+}
+
+impl<'a> CheckoutStore<'a> {
+    pub(super) fn new(
+        repo: &'a Repository,
+        replaced_attributes: &'a [Vec<u8>],
+    ) -> Result<Self, GitError> {
+        let original = repo.index().map_err(GitError::from_git2)?;
+        Ok(Self {
+            repo,
+            replaced_attributes,
+            index: copy_index(&original)?,
+            original,
+        })
     }
-    repo.set_index(&mut index).map_err(GitError::from_git2)?;
-    let stored = index.add_path(path);
-    repo.set_index(&mut original).map_err(GitError::from_git2)?;
-    stored.map_err(GitError::from_git2)?;
-    let entry = index.get_path(path, 0);
-    Ok(entry.map_or(Oid::ZERO_SHA1, |entry| entry.id))
+
+    /// Returns the id of the stored file. The order of the calls does not matter.
+    pub(super) fn store(&mut self, path: &[u8]) -> Result<Oid, GitError> {
+        let file = git_path(path)?;
+        #[cfg(test)]
+        super::read_hook::run(file);
+        let is_new = self.original.get_path(file, 0).is_none();
+        for name in self.replaced_attributes {
+            let attributes = git_path(name)?;
+            let changed = if is_new || name.as_slice() < path {
+                // What the checkout has instead is read from there.
+                self.index.remove_path(attributes)
+            } else {
+                let entry = self.original.get_path(attributes, 0);
+                entry.map_or(Ok(()), |entry| self.index.add(&entry))
+            };
+            changed.map_err(GitError::from_git2)?;
+        }
+        let repo = self.repo;
+        repo.set_index(&mut self.index)
+            .map_err(GitError::from_git2)?;
+        let stored = self.index.add_path(file);
+        repo.set_index(&mut self.original)
+            .map_err(GitError::from_git2)?;
+        stored.map_err(GitError::from_git2)?;
+        let entry = self.index.get_path(file, 0);
+        Ok(entry.map_or(Oid::ZERO_SHA1, |entry| entry.id))
+    }
 }

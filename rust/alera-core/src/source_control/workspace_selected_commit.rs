@@ -141,10 +141,11 @@ pub fn git_commit_selected(
             .read_tree(&head.tree().map_err(GitError::from_git2)?)
             .map_err(GitError::from_git2)?;
     }
+    let mut files = compared.files(&repo);
     for file in &selected {
         let file = git_path(file)?;
         // The comparison wrote nothing, so the repository gets the file here.
-        if let Some(entry) = compared.store_file(&repo, file)? {
+        if let Some(entry) = files.store(file)? {
             commit_index.add(&entry).map_err(GitError::from_git2)?;
         } else if commit_index.get_path(file, 0).is_some() {
             commit_index

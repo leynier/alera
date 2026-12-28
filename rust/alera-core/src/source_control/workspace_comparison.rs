@@ -11,7 +11,6 @@ mod tree_ids;
 
 use std::{
     collections::{BTreeMap, HashMap},
-    path::Path,
     sync::Arc,
 };
 
@@ -29,7 +28,7 @@ use self::checkout::{
 use self::file_patch::{files_changed, patch_text};
 use self::kept_comparisons::{kept_comparisons, ComparisonKey, KeptComparison};
 use self::memory_objects::{has_object, ComparisonObjects};
-use self::stored_objects::store_compared_file;
+use self::stored_objects::ComparedFiles;
 use super::git_diff_impl::git_diff_render::diff_lines_from_patch;
 use super::{
     current_head_commit, git_diff_paths::GitPathContext, git_path, open_repo, GitChangeArea,
@@ -130,18 +129,14 @@ impl ComparedWorkspace {
         compare_workspace(path, None, None, COMPARISON_LIMITS)
     }
 
-    /// Writes the compared version of [file] to [repo] and returns what a tree
-    /// says about it, or `None` when the checkout does not have it.
-    pub(super) fn store_file(
-        &self,
-        repo: &Repository,
-        file: &Path,
-    ) -> Result<Option<IndexEntry>, GitError> {
-        let Some(entry) = self.index.get_path(file, 0) else {
-            return Ok(None);
-        };
-        store_compared_file(repo, &self.kept, &entry)?;
-        Ok(Some(index_entry(&entry.path, entry.mode, entry.id)))
+    /// The files as they were compared, to be stored in [repo].
+    pub(super) fn files<'a>(&'a self, repo: &'a Repository) -> ComparedFiles<'a> {
+        ComparedFiles {
+            repo,
+            index: &self.index,
+            kept: &self.kept,
+            checkout: None,
+        }
     }
 }
 

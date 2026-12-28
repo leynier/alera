@@ -81,7 +81,9 @@ fn changed_checkout(state: &State) -> Checkout {
 #[test]
 fn a_file_is_stored_as_it_was_compared_after_its_attributes_changed() {
     for state in STATES {
-        for limits in [PRODUCTION, TINY, NOTHING_HELD] {
+        // The files are stored in the order of the walk and in the opposite one.
+        let ways = [PRODUCTION, TINY, NOTHING_HELD].map(|limits| [(limits, false), (limits, true)]);
+        for (limits, backwards) in ways.into_iter().flatten() {
             let checkout = changed_checkout(state);
             let path = checkout.path();
             let compared = compare(&path, None, limits).unwrap();
@@ -97,11 +99,17 @@ fn a_file_is_stored_as_it_was_compared_after_its_attributes_changed() {
                 assert!(patch.is_ok(), "{}: {}", state.0, change.shown_path());
             }
             let repo = checkout.repo();
-            for change in changes() {
-                let new = change.new.as_ref().unwrap();
-                let entry = index_entry(&new.path, new.mode, new.id);
-                let stored = store_compared_file(&repo, &compared.kept, &entry);
-                assert!(stored.is_ok(), "{}: {}", state.0, change.shown_path());
+            let mut stored = changes().collect::<Vec<_>>();
+            if backwards {
+                stored.reverse();
+            }
+            let mut files = compared.files(&repo);
+            for change in stored {
+                let file = change.shown_path();
+                let entry = files.store(Path::new(&file)).unwrap_or_else(|error| {
+                    panic!("{}, backwards {backwards}: {file}: {error:?}", state.0)
+                });
+                assert_eq!(entry.unwrap().id, change.new.as_ref().unwrap().id);
             }
             let expected = reference_comparison(&path, None, true, &mut |_| {}).unwrap();
             assert_eq!(

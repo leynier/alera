@@ -6,7 +6,7 @@
 use git2::{DiffFindOptions, ObjectType, Oid, Patch};
 
 use super::{
-    checkout::{store_file, COMMIT_MODE},
+    checkout::{CheckoutStore, COMMIT_MODE},
     kept_comparisons::KeptComparison,
     memory_objects::ComparisonObjects,
     tree_ids::tree_of,
@@ -30,7 +30,8 @@ pub(super) fn patch_text(
                 // A binary file has no lines to show, whatever its size.
                 return Ok((Vec::new(), false));
             }
-            let stored = store_file(objects.repo(), &new.path, &kept.replaced_attributes);
+            let stored = CheckoutStore::new(objects.repo(), &kept.replaced_attributes)
+                .and_then(|mut checkout| checkout.store(&new.path));
             if stored.ok() != Some(new.id) {
                 return Err(files_changed());
             }
