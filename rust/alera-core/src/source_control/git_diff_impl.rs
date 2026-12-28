@@ -770,13 +770,45 @@ fn diff_for_area<'repo>(
 }
 
 fn is_untracked_file(repo: &Repository, file_path: &str) -> Result<bool, GitError> {
-    match repo.status_file(Path::new(file_path)) {
-        Ok(status) => {
-            Ok(status.contains(Status::WT_NEW) && !staged_status_blocks_untracked(status))
+    let status = match repo.status_file(Path::new(file_path)) {
+        Ok(status) => status,
+        Err(error) if error.code() == git2::ErrorCode::NotFound => return Ok(false),
+        Err(error) if error.code() == git2::ErrorCode::Ambiguous => {
+            match exact_path_status(repo, file_path)? {
+                Some(status) => status,
+                None => return Err(GitError::from_git2(error)),
+            }
         }
-        Err(error) if error.code() == git2::ErrorCode::NotFound => Ok(false),
-        Err(error) => Err(GitError::from_git2(error)),
+        Err(error) => return Err(GitError::from_git2(error)),
+    };
+    Ok(status.contains(Status::WT_NEW) && !staged_status_blocks_untracked(status))
+}
+
+/// `status_file` refuses a name that is a file on one side and a folder on the
+/// other, because the files of the folder match it too, and the folder of an
+/// untracked repository, which has no diff here and is not entered.
+fn exact_path_status(repo: &Repository, file_path: &str) -> Result<Option<Status>, GitError> {
+    let mut options = StatusOptions::new();
+    options
+        .include_ignored(true)
+        .include_untracked(true)
+        .recurse_untracked_dirs(true)
+        .disable_pathspec_match(true)
+        .pathspec(file_path);
+    let statuses = repo
+        .statuses(Some(&mut options))
+        .map_err(GitError::from_git2)?;
+    for entry in statuses.iter() {
+        let path = entry.path().unwrap_or_default();
+        match path.strip_prefix(file_path) {
+            Some("") => return Ok(Some(entry.status())),
+            Some("/") if entry.status().contains(Status::WT_NEW) => {
+                return Ok(Some(Status::CURRENT))
+            }
+            _ => {}
+        }
     }
+    Ok(None)
 }
 
 fn staged_status_blocks_untracked(status: Status) -> bool {
