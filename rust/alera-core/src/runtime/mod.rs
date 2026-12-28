@@ -158,6 +158,8 @@ mod checkout_relocation_reservations;
 mod checkout_store;
 #[cfg(test)]
 mod checkout_store_tests;
+#[cfg(test)]
+mod checkout_write_lock_tests;
 mod configuration_native_settings;
 mod configuration_profiles;
 mod configuration_store;

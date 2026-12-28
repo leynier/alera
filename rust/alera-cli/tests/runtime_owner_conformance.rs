@@ -382,3 +382,6 @@ fn runtime_status_preserves_legacy_state_until_the_owner_restarts() {
         store.pool().close().await;
     });
 }
+
+#[path = "support/runtime_owner_wait_cases.rs"]
+mod wait_cases;

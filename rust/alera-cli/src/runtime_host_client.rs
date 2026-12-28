@@ -13,6 +13,7 @@ use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::net::TcpStream;
 use tokio::time::{sleep, timeout, Instant};
 
+mod owner_wait;
 mod persistence;
 
 use crate::terminal_host::protocol::{
@@ -135,7 +136,9 @@ impl RuntimeHostRpcClient {
         persistent: bool,
     ) -> Result<Self> {
         tokio::fs::create_dir_all(runtime_dir).await?;
-        crate::terminal_host::runtime_owner::ensure_no_live_owner(runtime_dir)?;
+        if let Some(client) = Self::connect_to_live_owner(runtime_dir, required_capability).await? {
+            return Ok(client);
+        }
         let control_file = runtime_dir.join(RUNTIME_CONTROL_FILE_NAME);
         let executable = std::env::current_exe().context("failed to resolve current alera CLI")?;
         let mut command = detached_windowless_async_command(executable);
@@ -167,8 +170,10 @@ impl RuntimeHostRpcClient {
 
         let deadline = Instant::now() + STARTUP_TIMEOUT;
         while Instant::now() < deadline {
+            // Another client's host may have won the directory meanwhile, and
+            // the desktop app names its control file differently.
             if let Some(client) =
-                Self::connect_control_file(&control_file, required_capability).await?
+                Self::connect_with_capability(runtime_dir, required_capability).await?
             {
                 return Ok(client);
             }

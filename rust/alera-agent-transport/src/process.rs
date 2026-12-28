@@ -20,9 +20,11 @@ use crate::framing::{DEFAULT_MAX_FRAME_BYTES, DEFAULT_SHUTDOWN_TIMEOUT};
 use crate::process_group::ProcessGroup;
 use crate::{JsonTransport, TransportError};
 
+mod failure;
 mod read;
 mod stderr;
 mod write;
+use failure::PendingFailure;
 use read::drain_stdout;
 use stderr::{drain_stderr, StderrTail};
 use write::{FrameWriteError, PendingFrame};
@@ -83,7 +85,7 @@ pub struct JsonLineProcess {
     tree: Option<ProcessTreeGuard>,
     stdin: Option<ChildStdin>,
     pending_frame: Option<PendingFrame>,
-    pending_error: Option<TransportError>,
+    pending_error: Option<PendingFailure>,
     messages: Receiver<FrameResult>,
     stdout_task: Option<JoinHandle<()>>,
     stderr_task: Option<JoinHandle<()>>,
@@ -276,6 +278,7 @@ impl JsonLineProcess {
     }
 
     async fn close_child(&mut self) -> Result<(), TransportError> {
+        self.settle_closed_stdin().await;
         let mut first_error = None;
         if let Some(stdin) = self.stdin.as_mut() {
             if let Err(source) = stdin.shutdown().await {
@@ -341,19 +344,6 @@ impl JsonLineProcess {
         first_error.map_or(Ok(()), Err)
     }
 
-    async fn fail<T>(&mut self, error: TransportError) -> Result<T, TransportError> {
-        // A cancelled cleanup must never expose the damaged pipe as open.
-        self.closed = true;
-        self.pending_frame.take();
-        self.stdin.take();
-        self.kill_child();
-        // Keep the original failure owned by the transport until it is
-        // returned, because a command can cancel receive during cleanup.
-        self.pending_error = Some(error);
-        let _ = self.close_child().await;
-        Err(self.pending_error.take().expect("failure is retained"))
-    }
-
     async fn finish_pending_frame(&mut self) -> Result<(), TransportError> {
         let Some(frame) = self.pending_frame.as_mut() else {
             return Ok(());
@@ -365,19 +355,15 @@ impl JsonLineProcess {
                 Ok(())
             }
             Err(FrameWriteError::Io(source)) => {
-                let status = self
+                let exited = self
                     .child
                     .as_mut()
-                    .and_then(|child| child.try_wait().ok().flatten());
-                let error = if let Some(status) = status {
-                    self.record_status(status);
-                    self.process_exit_error()
-                } else if source.kind() == std::io::ErrorKind::BrokenPipe {
-                    self.process_exit_error()
+                    .is_some_and(|child| matches!(child.try_wait(), Ok(Some(_))));
+                if exited || source.kind() == std::io::ErrorKind::BrokenPipe {
+                    self.fail_stdin_closed().await
                 } else {
-                    TransportError::io("write stdin", source)
-                };
-                self.fail(error).await
+                    self.fail(TransportError::io("write stdin", source)).await
+                }
             }
             Err(FrameWriteError::Timeout) => {
                 self.fail(TransportError::IoTimeout {
@@ -421,8 +407,7 @@ impl JsonTransport for JsonLineProcess {
 
     async fn recv(&mut self) -> Result<Option<serde_json::Value>, TransportError> {
         if self.pending_error.is_some() {
-            let _ = self.close_child().await;
-            return Err(self.pending_error.take().expect("failure is retained"));
+            return Err(self.finish_failure().await);
         }
         self.ensure_open()?;
         match self.messages.recv().await {

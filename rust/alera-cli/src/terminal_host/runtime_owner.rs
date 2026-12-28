@@ -220,14 +220,11 @@ fn wait_for_owner_exit(owner: ProcessIdentity, probe: &impl ProcessIdentityProbe
     }
 }
 
-pub(crate) fn ensure_no_live_owner(runtime_dir: &Path) -> Result<()> {
-    if let Some(owner) = live_owner_identity(runtime_dir)? {
-        bail!(
-            "A live Alera runtime host process {} owns this runtime directory, but its control metadata is unavailable or incompatible. Refusing to start a duplicate host.",
-            owner.pid
-        );
-    }
-    Ok(())
+pub(crate) fn refuse_duplicate_host(owner: RuntimeOwnerIdentity) -> anyhow::Error {
+    anyhow!(
+        "A live Alera runtime host process {} owns this runtime directory, but its control metadata is unavailable or incompatible. Refusing to start a duplicate host.",
+        owner.pid
+    )
 }
 
 pub(crate) fn live_owner_identity(runtime_dir: &Path) -> Result<Option<RuntimeOwnerIdentity>> {

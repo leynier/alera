@@ -196,7 +196,8 @@ impl RuntimeStore {
             intent,
         };
         let data = serde_json::to_string(&requested)?;
-        let mut tx = self.pool().begin().await?;
+        // Two intents for one checkout must wait for each other, not fail as locked.
+        let mut tx = self.pool().begin_with("BEGIN IMMEDIATE").await?;
         let current: Option<(String, String, String)> = sqlx::query_as("SELECT instanceId, path, kind FROM workspaces WHERE id = ? AND projectId = ? AND hostId = ? AND status = 'active'")
             .bind(&source.id).bind(&source.project_id).bind(&source.host_id).fetch_optional(&mut *tx).await?;
         if current

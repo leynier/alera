@@ -245,7 +245,9 @@ impl RuntimeStore {
             None
         };
         let path = canonical_path.as_deref().unwrap_or(path);
-        let mut tx = self.pool().begin().await?;
+        // Reads before it writes: SQLite would refuse at once to turn a read
+        // into a write while another connection is writing.
+        let mut tx = self.pool().begin_with("BEGIN IMMEDIATE").await?;
         let exists: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM projects WHERE id = ?")
             .bind(project_id)
             .fetch_one(&mut *tx)
@@ -286,7 +288,7 @@ impl RuntimeStore {
     /// this only forgets where the project lives there. Refused while
     /// workspaces remain on that host, because each of them is bound to it.
     pub async fn remove_project_checkout(&self, project_id: &str, host_id: &str) -> Result<bool> {
-        let mut tx = self.pool().begin().await?;
+        let mut tx = self.pool().begin_with("BEGIN IMMEDIATE").await?;
         let workspaces: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM workspaces WHERE projectId = ? AND hostId = ?",
         )
