@@ -7,12 +7,14 @@ use std::collections::{BTreeSet, HashSet};
 use git2::{Commit, IndexEntry, Tree};
 
 use super::git_diff_impl::git_exact_changes::exact_changes;
-use super::transfer_stash::{differences, entries_of, holds_nothing};
+use super::transfer_stash::{differences, holds_nothing};
 use super::working_tree_aside::keep_other_names;
 use super::working_tree_left::quoted;
 use super::working_tree_occupied::{folders_above, is_occupied_on_disk};
 use super::*;
 
+#[path = "stash_pop.rs"]
+pub(crate) mod stash_pop;
 #[cfg(all(test, target_os = "linux"))]
 #[path = "stash_random_tests.rs"]
 mod stash_random_tests;
@@ -110,52 +112,6 @@ pub(crate) fn repositories_inside(repo: &Repository) -> Result<Vec<String>, GitE
 /// replaced.
 pub(crate) fn prepare_unstash(repo: &Repository, stash: &Commit<'_>) -> Result<(), GitError> {
     prepare_places(repo, &written_places(repo, stash)?)
-}
-
-/// The same before libgit2 pops [stash]. It passes over a file that Git was told
-/// not to look at, and it can remove a new file again. Then it drops the stash
-/// that holds their content.
-pub(crate) fn prepare_pop(repo: &Repository, stash: &Commit<'_>) -> Result<(), GitError> {
-    let places = written_places(repo, stash)?;
-    let index = repo.index().map_err(GitError::from_git2)?;
-    let unseen = index
-        .iter()
-        .filter(|entry| is_unseen(entry) && places.contains(&entry.path))
-        .map(|entry| String::from_utf8_lossy(&entry.path).into_owned())
-        .collect::<Vec<_>>();
-    reject_unseen(&unseen, "the stash changes them")?;
-    reject_new_files_without_place(repo, stash)?;
-    prepare_places(repo, &places)
-}
-
-/// libgit2 writes the new files of a stash first. Then it removes each tracked
-/// file that the stash deletes, with everything that is at its name by now: the
-/// folder that a new file is in, or the new file in the place of its folder.
-fn reject_new_files_without_place(repo: &Repository, stash: &Commit<'_>) -> Result<(), GitError> {
-    let Ok(tree) = stash.parent(2).and_then(|commit| commit.tree()) else {
-        return Ok(());
-    };
-    let tracked = tracked_names(repo)?;
-    let folders = tracked.iter().flat_map(|name| folders_above(name));
-    let folders = folders.collect::<HashSet<_>>();
-    let has_no_place = |name: &&Vec<u8>| {
-        folders.contains(name.as_slice())
-            || folders_above(name).any(|folder| tracked.contains(folder))
-    };
-    let new_files = entries_of(&tree)?;
-    let names = new_files.keys().filter(has_no_place);
-    let names = names.map(|name| String::from_utf8_lossy(name));
-    let names = names.collect::<Vec<_>>();
-    if names.is_empty() {
-        return Ok(());
-    }
-    Err(GitError::new(
-        GitErrorKind::Conflict,
-        format!(
-            "Nothing was changed, because this checkout has files or folders in the place of these new files of the stash: {}. Pop the stash in a terminal with \"git stash pop\".",
-            quoted(&names)
-        ),
-    ))
 }
 
 /// What the stash changes on the disk.
