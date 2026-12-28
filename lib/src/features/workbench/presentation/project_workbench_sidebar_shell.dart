@@ -105,59 +105,54 @@ class _ProjectWorkbenchSidebarState
                 ),
                 const Divider(height: 1, color: AleraTokens.borderSubtle),
                 Expanded(
-                  // One ticker for every agent spinner in the list.
-                  child: AgentRunSpinnerScope(
-                    child: state.projects.isEmpty
-                        ? _EmptyProjectsView(onAddProject: _addProject)
-                        : Consumer(
-                            builder: (context, ref, _) {
-                              // The rows are memoized in a provider, so this only
-                              // rebuilds when the computed list actually changes.
-                              final rows = ref.watch(
-                                workbenchSidebarRowsProvider,
-                              );
-                              final sshTargets = sshTargetsById(
-                                ref.watch(sshTargetsProvider).value ??
-                                    const <SshTarget>[],
-                              );
-                              return _SidebarBody(
-                                state: state,
-                                controller: controller,
-                                rows: rows,
-                                sshTargets: sshTargets,
-                                onOpenWorkspace: _openWorkspace,
-                                onOpenWorkspaceFolder: openWorkspaceFolder,
-                                onCopyWorkspacePath: copyWorkspacePath,
-                                onOpenWorkspaceInBrowser:
-                                    openWorkspaceInBrowser,
-                                onSleepWorkspace: sleepWorkspace,
-                                onToggleWorkspaceArchived:
-                                    toggleWorkspaceArchived,
-                                onCreateWorkspace: _createWorkspace,
-                                onOpenProjectSettings: _openProjectSettings,
-                                onDeleteWorkspace: _deleteWorkspace,
-                                onHandOffWorkspace: _handOffWorkspace,
-                                onHandOnWorkspace: _handOnWorkspace,
-                                onRenameProject: _renameProject,
-                                onRemoveProject: _removeProject,
-                                onManageProjectHosts: supportsProjectHosts
-                                    ? _manageProjectHosts
-                                    : null,
-                                onRenameWorkspace: _renameWorkspace,
-                                onSetWorkspacePinned: _setWorkspacePinned,
-                                onSetWorkspaceTreePinned:
-                                    _setWorkspaceTreePinned,
-                                onManageWorkspaceTags: _manageWorkspaceTags,
-                                onSetWorkspaceParent: _setWorkspaceParent,
-                                onClearWorkspaceParent: _clearWorkspaceParent,
-                                fileManagerLabel:
-                                    workspaceFolderOpener.fileManagerLabel,
-                                onSelectTerminal: _selectTerminal,
-                                onCloseTerminal: _closeTerminal,
-                              );
-                            },
-                          ),
-                  ),
+                  child: state.projects.isEmpty
+                      ? _EmptyProjectsView(onAddProject: _addProject)
+                      : Consumer(
+                          builder: (context, ref, _) {
+                            // The rows are memoized in a provider, so this only
+                            // rebuilds when the computed list actually changes.
+                            final rows = ref.watch(
+                              workbenchSidebarRowsProvider,
+                            );
+                            final sshTargets = sshTargetsById(
+                              ref.watch(sshTargetsProvider).value ??
+                                  const <SshTarget>[],
+                            );
+                            return _SidebarBody(
+                              state: state,
+                              controller: controller,
+                              rows: rows,
+                              sshTargets: sshTargets,
+                              onOpenWorkspace: _openWorkspace,
+                              onOpenWorkspaceFolder: openWorkspaceFolder,
+                              onCopyWorkspacePath: copyWorkspacePath,
+                              onOpenWorkspaceInBrowser: openWorkspaceInBrowser,
+                              onSleepWorkspace: sleepWorkspace,
+                              onToggleWorkspaceArchived:
+                                  toggleWorkspaceArchived,
+                              onCreateWorkspace: _createWorkspace,
+                              onOpenProjectSettings: _openProjectSettings,
+                              onDeleteWorkspace: _deleteWorkspace,
+                              onHandOffWorkspace: _handOffWorkspace,
+                              onHandOnWorkspace: _handOnWorkspace,
+                              onRenameProject: _renameProject,
+                              onRemoveProject: _removeProject,
+                              onManageProjectHosts: supportsProjectHosts
+                                  ? _manageProjectHosts
+                                  : null,
+                              onRenameWorkspace: _renameWorkspace,
+                              onSetWorkspacePinned: _setWorkspacePinned,
+                              onSetWorkspaceTreePinned: _setWorkspaceTreePinned,
+                              onManageWorkspaceTags: _manageWorkspaceTags,
+                              onSetWorkspaceParent: _setWorkspaceParent,
+                              onClearWorkspaceParent: _clearWorkspaceParent,
+                              fileManagerLabel:
+                                  workspaceFolderOpener.fileManagerLabel,
+                              onSelectTerminal: _selectTerminal,
+                              onCloseTerminal: _closeTerminal,
+                            );
+                          },
+                        ),
                 ),
                 const Divider(height: 1, color: AleraTokens.borderSubtle),
                 _SidebarFooter(

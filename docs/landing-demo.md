@@ -36,7 +36,7 @@ Four chapters on one 89 second clock. The sample project is `storefront` on the 
 | What | Demo file | App source | Guard |
 |---|---|---|---|
 | Colors, sizes, radii, durations | `styles/demo/tokens.css` | `lib/src/app/theme/alera_tokens.dart` | `demo tokens` |
-| Agent spinner period | `--app-agent-spin` in `tokens.css` | `agent_run_spinner_scope.dart` | `demo tokens` |
+| Agent spinner period | `--app-agent-spin` in `tokens.css` | `agent_run_spinner.dart` | `demo tokens` |
 | Desktop terminal colors and metrics | `styles/demo/terminal.css` | `terminal_theme_catalog.dart`, `alera_settings.dart` | `demo terminal theme` |
 | Desktop icons | `components/demo/primitives/app-icons.ts` | `lib/src/design_system/icons/alera_icons.dart` | `demo icons` |
 | Phone icons | `components/demo/primitives/mobile-icons.ts` | `mobile/lib/src/design_system/icons/alera_icons.dart` | `demo icons` |

@@ -1,132 +1,19 @@
-import 'dart:async';
-
 import 'package:alera/src/app/theme/alera_tokens.dart';
+import 'package:alera/src/design_system/feedback/alera_paced_animation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
-// Pacing, not motion tokens: about 20 repaints per second over one sweep.
-const Duration _shimmerRepaintInterval = Duration(milliseconds: 50);
 const Duration _shimmerSweepPeriod = Duration(milliseconds: 1400);
 
-/// One paced animation for every [AleraShimmerText] under this scope.
-///
-/// A vsync-driven ticker requests a frame per refresh, and on Linux every
-/// frame is composited in software whether or not it changed anything. The
-/// scope instead advances a shared phase from a periodic timer, so a streaming
-/// timeline repaints its labels about 20 times per second and builds nothing.
-///
-/// The timer is reference counted by the shimmers that are mounted and
-/// animating, and it parks while the window is hidden, so an idle scope
-/// schedules no timers or frames at all.
-class const AleraShimmerScope({super.key, required final Widget child})
-    extends StatefulWidget {
-  static _AleraShimmerScopeState? _maybeStateOf(BuildContext context) {
-    return context
-        .dependOnInheritedWidgetOfExactType<_AleraShimmerPhase>()
-        ?.scope;
-  }
-
-  /// Whether the scope above [context] is pacing repaints right now.
-  @visibleForTesting
-  static bool isAnimating(BuildContext context) {
-    final scope = context
-        .getInheritedWidgetOfExactType<_AleraShimmerPhase>()
-        ?.scope;
-    return scope?._timer != null;
-  }
+/// Where every [AleraShimmerText] below may move.
+class const AleraShimmerScope({super.key, required super.child})
+    extends InheritedWidget {
+  static bool _includes(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AleraShimmerScope>() != null;
 
   @override
-  State<AleraShimmerScope> createState() => _AleraShimmerScopeState();
-}
-
-class _AleraShimmerScopeState extends State<AleraShimmerScope>
-    with WidgetsBindingObserver {
-  final ValueNotifier<double> _phase = ValueNotifier<double>(0);
-  Timer? _timer;
-  int _lastTick = 0;
-  int _shimmers = 0;
-  bool _windowVisible = true;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _windowVisible = _isVisible(WidgetsBinding.instance.lifecycleState);
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    _windowVisible = _isVisible(state);
-    _sync();
-  }
-
-  static bool _isVisible(AppLifecycleState? state) => switch (state) {
-    null || AppLifecycleState.resumed || AppLifecycleState.inactive => true,
-    _ => false,
-  };
-
-  void _acquire() {
-    _shimmers += 1;
-    _sync();
-  }
-
-  void _release() {
-    assert(_shimmers > 0);
-    _shimmers -= 1;
-    _sync();
-  }
-
-  void _sync() {
-    if (_shimmers == 0 || !_windowVisible) {
-      _timer?.cancel();
-      _timer = null;
-      return;
-    }
-    if (_timer != null) {
-      return;
-    }
-    _lastTick = 0;
-    _timer = Timer.periodic(_shimmerRepaintInterval, _advance);
-  }
-
-  // `Timer.tick` also counts intervals missed while the isolate was busy, so
-  // the sweep keeps wall-clock speed and resumes where it paused.
-  void _advance(Timer timer) {
-    final steps = timer.tick - _lastTick;
-    _lastTick = timer.tick;
-    final step =
-        _shimmerRepaintInterval.inMicroseconds /
-        _shimmerSweepPeriod.inMicroseconds;
-    _phase.value = (_phase.value + steps * step) % 1;
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _timer?.cancel();
-    _timer = null;
-    _phase.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return _AleraShimmerPhase(scope: this, child: widget.child);
-  }
-}
-
-/// A plain [InheritedWidget], deliberately not an `InheritedNotifier`: the
-/// latter rebuilds every dependent on each tick. The scope identity is stable,
-/// so dependents never rebuild and repaint off the shared phase instead.
-class const _AleraShimmerPhase({
-  required final _AleraShimmerScopeState scope,
-  required super.child,
-}) extends InheritedWidget {
-  @override
-  bool updateShouldNotify(_AleraShimmerPhase oldWidget) {
-    return !identical(scope, oldWidget.scope);
-  }
+  bool updateShouldNotify(AleraShimmerScope oldWidget) => false;
 }
 
 /// Muted [text] with a highlight sweeping across it, for transient states
@@ -134,7 +21,8 @@ class const _AleraShimmerPhase({
 ///
 /// The base color is [style]'s color, or `foregroundMuted` without one, and
 /// the highlight is `foreground`, so a base as bright as `foreground` hides
-/// the sweep: pass a muted or faint color. The sweep needs an
+/// the sweep: pass a muted or faint color. The sweep takes its steps from the
+/// shared animation clock, repaints without building anything, and needs an
 /// [AleraShimmerScope] ancestor; without one, with animations disabled, or
 /// under a disabled [TickerMode] the text renders statically in the base
 /// color.
@@ -144,55 +32,29 @@ class const AleraShimmerText({
   final TextStyle? style,
   final int? maxLines,
   final TextOverflow? overflow,
-}) extends StatefulWidget {
-  @override
-  State<AleraShimmerText> createState() => _AleraShimmerTextState();
-}
-
-class _AleraShimmerTextState extends State<AleraShimmerText> {
-  _AleraShimmerScopeState? _scope;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final animate =
-        TickerMode.valuesOf(context).enabled &&
-        !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
-    final scope = animate ? AleraShimmerScope._maybeStateOf(context) : null;
-    if (identical(scope, _scope)) {
-      return;
-    }
-    _scope?._release();
-    _scope = scope?.._acquire();
-  }
-
-  @override
-  void dispose() {
-    _scope?._release();
-    _scope = null;
-    super.dispose();
-  }
-
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final baseColor = widget.style?.color ?? AleraTokens.foregroundMuted;
-    final text = Text(
-      widget.text,
-      style: (widget.style ?? const TextStyle()).copyWith(color: baseColor),
-      maxLines: widget.maxLines,
-      overflow: widget.overflow,
+    final baseColor = style?.color ?? AleraTokens.foregroundMuted;
+    final label = Text(
+      text,
+      style: (style ?? const TextStyle()).copyWith(color: baseColor),
+      maxLines: maxLines,
+      overflow: overflow,
     );
-    final scope = _scope;
-    if (scope == null) {
-      return text;
+    if (!AleraShimmerScope._includes(context)) {
+      return label;
     }
-    return RepaintBoundary(
-      child: _AleraShimmerMask(
-        phase: scope._phase,
-        baseColor: baseColor,
-        highlightColor: AleraTokens.foreground,
-        child: text,
-      ),
+    return AleraPacedAnimation(
+      period: _shimmerSweepPeriod,
+      builder: (context, progress, moving) => moving
+          ? _AleraShimmerMask(
+              phase: progress,
+              baseColor: baseColor,
+              highlightColor: AleraTokens.foreground,
+              child: label,
+            )
+          : label,
     );
   }
 }
