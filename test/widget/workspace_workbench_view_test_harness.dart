@@ -42,92 +42,96 @@ Future<void> _pumpWorkbenchView(
             child: SizedBox(
               width: size.width,
               height: size.height,
-              child: WorkspaceWorkbenchView(
-                project: _project(),
-                workspace: _workspace(),
+              child: WorkspaceTabQuestions(
+                workspaceId: _workspaceId,
                 tabs: tabs,
-                layout: layout,
-                singleSurface: singleSurface,
-                singleTabId: singleTabId,
-                terminalRuntime: terminalRuntime,
-                agentStatuses: agentStatuses,
-                completionAcknowledgements:
-                    WorkbenchTabCompletionAcknowledgements(),
-                onCreateTab: ({String? targetGroupId}) async {
-                  createdTabs.add(targetGroupId);
-                },
-                newTabMenuProfiles: newTabMenuProfiles,
-                onLaunchAgentProfile: launchedProfiles == null
-                    ? null
-                    : ({required profileId, targetGroupId}) async {
-                        launchedProfiles.add((profileId, targetGroupId));
+                child: WorkspaceWorkbenchView(
+                  project: _project(),
+                  workspace: _workspace(),
+                  tabs: tabs,
+                  layout: layout,
+                  singleSurface: singleSurface,
+                  singleTabId: singleTabId,
+                  terminalRuntime: terminalRuntime,
+                  agentStatuses: agentStatuses,
+                  completionAcknowledgements:
+                      WorkbenchTabCompletionAcknowledgements(),
+                  onCreateTab: ({String? targetGroupId}) async {
+                    createdTabs.add(targetGroupId);
+                  },
+                  newTabMenuProfiles: newTabMenuProfiles,
+                  onLaunchAgentProfile: launchedProfiles == null
+                      ? null
+                      : ({required profileId, targetGroupId}) async {
+                          launchedProfiles.add((profileId, targetGroupId));
+                        },
+                  onOpenEditorTab:
+                      ({required relativePath, targetGroupId}) async {
+                        selectedTabs.add(
+                          _SelectedTabAction(
+                            targetGroupId ?? 'group-a',
+                            relativePath,
+                          ),
+                        );
                       },
-                onOpenEditorTab:
-                    ({required relativePath, targetGroupId}) async {
-                      selectedTabs.add(
-                        _SelectedTabAction(
-                          targetGroupId ?? 'group-a',
-                          relativePath,
-                        ),
-                      );
-                    },
-                onOpenMarkdownViewerTab:
-                    ({required relativePath, targetGroupId}) async {
-                      selectedTabs.add(
-                        _SelectedTabAction(
-                          targetGroupId ?? 'group-a',
-                          relativePath,
-                        ),
-                      );
-                    },
-                onSelectTab:
-                    ({required String groupId, required String tabId}) {
-                      selectedTabs.add(_SelectedTabAction(groupId, tabId));
-                    },
-                onCloseTab: closedTabs.add,
-                onCloseTabs: (tabIds) => closedTabGroups.add(tabIds),
-                onRenameTab:
-                    ({required String tabId, required String title}) async {
-                      renamedTabs.add(title);
-                    },
-                onOpenEditor: (_) async {},
-                onOpenMermanPreview: (_) async {},
-                onMoveTab:
-                    ({
-                      required String tabId,
-                      required String targetGroupId,
-                      required WorkbenchDropZone zone,
-                      int? index,
-                    }) async {
-                      movedTabs.add(
-                        _MovedTabAction(
-                          tabId,
-                          targetGroupId,
-                          zone,
-                          index: index,
-                        ),
-                      );
-                    },
-                onSplitGroup:
-                    ({
-                      required String groupId,
-                      required WorkbenchDropZone zone,
-                    }) async {
-                      splitGroups.add(_SplitGroupAction(groupId, zone));
-                    },
-                onMergeGroup: ({required String groupId}) async {
-                  mergedGroups.add(groupId);
-                },
-                onKeepPreviewTab: keptPreviewTabs?.add,
-                onActivateGroup: ({required String groupId}) {
-                  activatedGroups?.add(groupId);
-                },
-                onUpdateSplitRatio:
-                    ({required List<int> nodePath, required double ratio}) {
-                      updatedRatios.add(
-                        _UpdatedSplitRatioAction(nodePath, ratio),
-                      );
-                    },
+                  onOpenMarkdownViewerTab:
+                      ({required relativePath, targetGroupId}) async {
+                        selectedTabs.add(
+                          _SelectedTabAction(
+                            targetGroupId ?? 'group-a',
+                            relativePath,
+                          ),
+                        );
+                      },
+                  onSelectTab:
+                      ({required String groupId, required String tabId}) {
+                        selectedTabs.add(_SelectedTabAction(groupId, tabId));
+                      },
+                  onCloseTab: closedTabs.add,
+                  onCloseTabs: (tabIds) => closedTabGroups.add(tabIds),
+                  onRenameTab:
+                      ({required String tabId, required String title}) async {
+                        renamedTabs.add(title);
+                      },
+                  onOpenEditor: (_) async {},
+                  onOpenMermanPreview: (_) async {},
+                  onMoveTab:
+                      ({
+                        required String tabId,
+                        required String targetGroupId,
+                        required WorkbenchDropZone zone,
+                        int? index,
+                      }) async {
+                        movedTabs.add(
+                          _MovedTabAction(
+                            tabId,
+                            targetGroupId,
+                            zone,
+                            index: index,
+                          ),
+                        );
+                      },
+                  onSplitGroup:
+                      ({
+                        required String groupId,
+                        required WorkbenchDropZone zone,
+                      }) async {
+                        splitGroups.add(_SplitGroupAction(groupId, zone));
+                      },
+                  onMergeGroup: ({required String groupId}) async {
+                    mergedGroups.add(groupId);
+                  },
+                  onKeepPreviewTab: keptPreviewTabs?.add,
+                  onActivateGroup: ({required String groupId}) {
+                    activatedGroups?.add(groupId);
+                  },
+                  onUpdateSplitRatio:
+                      ({required List<int> nodePath, required double ratio}) {
+                        updatedRatios.add(
+                          _UpdatedSplitRatioAction(nodePath, ratio),
+                        );
+                      },
+                ),
               ),
             ),
           ),

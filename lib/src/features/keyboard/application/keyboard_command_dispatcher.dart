@@ -5,9 +5,7 @@ import 'package:alera/src/features/app_menu/presentation/app_menu_actions.dart';
 import 'package:alera/src/features/activity/application/activity_navigation.dart';
 import 'package:alera/src/app/providers.dart';
 import 'package:alera/src/design_system/feedback/alera_toast.dart';
-import 'package:alera/src/design_system/layout/alera_confirm_dialog.dart';
 import 'package:alera/src/features/agent_chat/application/agent_chat_providers.dart';
-import 'package:alera/src/features/agent_chat/presentation/agent_chat_close_confirmation.dart';
 import 'package:alera/src/features/agent_chat/application/agent_chat_composer_commands.dart';
 import 'package:alera/src/features/agent_chat/application/agent_chat_find_requests.dart';
 import 'package:alera/src/features/agent_chat/application/agent_chat_shortcut_targets.dart';
@@ -30,6 +28,7 @@ import 'package:alera/src/features/workbench/presentation/terminal_runtime.dart'
 import 'package:alera/src/features/workbench/presentation/workbench_dialog_launchers.dart';
 import 'package:alera/src/features/workbench/presentation/workbench_hand_off_launchers.dart';
 import 'package:alera/src/features/workbench/presentation/workbench_pane_focus_registry.dart';
+import 'package:alera/src/features/workbench/presentation/workspace_tab_questions.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -310,23 +309,7 @@ class const KeyboardCommandDispatcher({
       return;
     }
     unawaited(() async {
-      final registry = ref.read(editorSessionRegistryProvider);
-      if (registry.isDirty(tab.id)) {
-        final confirmed = await showDialog<bool>(
-          context: context,
-          builder: (context) => AleraConfirmDialog(
-            title: 'Close unsaved editor?',
-            message: '${tab.title} has unsaved changes.',
-            confirmLabel: 'Close',
-            destructive: true,
-          ),
-        );
-        if (confirmed != true) {
-          return;
-        }
-      }
-      if (!context.mounted) return;
-      if (!await confirmCloseAgentChatTabs(context, ref, <WorkspaceTabRecord>[
+      if (!await confirmCloseWorkspaceTabs(context, ref, <WorkspaceTabRecord>[
         tab,
       ])) {
         return;

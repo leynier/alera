@@ -4,6 +4,8 @@ import 'package:alera_agent_chat/alera_agent_chat.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/question_subject_host.dart';
+
 /// Claude Code reports each model's levels and names no default level.
 const List<AgentChatProviderInstance> _providers = <AgentChatProviderInstance>[
   AgentChatProviderInstance(
@@ -47,15 +49,17 @@ Future<List<AgentChatConfiguration>> _pump(
       home: Scaffold(
         body: Align(
           alignment: Alignment.bottomLeft,
-          child: AgentChatComposerControls(
-            settings: settings,
-            enabled: true,
-            busy: false,
-            compact: false,
-            onChoose: (_, _) {},
-            onConfigure: configured.add,
-            onRetryCatalog: () {},
-            onOpenProviderSettings: () {},
+          child: QuestionSubjectHost(
+            child: AgentChatComposerControls(
+              settings: settings,
+              enabled: true,
+              busy: false,
+              compact: false,
+              onChoose: (_, _) {},
+              onConfigure: configured.add,
+              onRetryCatalog: () {},
+              onOpenProviderSettings: () {},
+            ),
           ),
         ),
       ),

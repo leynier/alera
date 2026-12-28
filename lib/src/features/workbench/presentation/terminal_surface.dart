@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:alera/src/app/providers.dart';
 import 'package:alera/src/app/theme/alera_tokens.dart';
+import 'package:alera/src/design_system/layout/subject_bound_questions.dart';
 import 'package:alera/src/features/keyboard/application/keybinding_resolver.dart';
 import 'package:alera/src/features/keyboard/application/keyboard_command_dispatcher.dart';
 import 'package:alera/src/features/keyboard/domain/key_chord.dart';
@@ -34,7 +35,8 @@ class const TerminalSurface({
   ConsumerState<TerminalSurface> createState() => _TerminalSurfaceState();
 }
 
-class _TerminalSurfaceState extends ConsumerState<TerminalSurface> {
+class _TerminalSurfaceState extends ConsumerState<TerminalSurface>
+    with SubjectBoundQuestions<TerminalSurface> {
   TerminalVisibilityLease? _visibilityLease;
   late TerminalRetentionLease _retentionLease;
   bool _refreshing = false;
@@ -63,6 +65,9 @@ class _TerminalSurfaceState extends ConsumerState<TerminalSurface> {
       _visibilityLease = null;
     }
   }
+
+  @override
+  Object questionSubject(TerminalSurface widget) => widget.session;
 
   @override
   void didUpdateWidget(TerminalSurface oldWidget) {
@@ -421,29 +426,32 @@ class _TerminalSurfaceState extends ConsumerState<TerminalSurface> {
   }
 
   Future<void> _confirmRestart(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Restart Terminal?'),
-          content: const Text(
-            'This will stop the current process tree and start a new shell. Terminal history will be preserved.',
-          ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Cancel'),
+    final session = widget.session;
+    final confirmed = await askAboutSubject(
+      () => showDialog<bool>(
+        context: context,
+        builder: (dialogContext) {
+          return AlertDialog(
+            title: const Text('Restart Terminal?'),
+            content: Text(
+              'This will stop everything running in "${session.displayTitle}" and start a new shell. Terminal history will be preserved.',
             ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('Restart Terminal'),
-            ),
-          ],
-        );
-      },
+            actions: <Widget>[
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: const Text('Restart Terminal'),
+              ),
+            ],
+          );
+        },
+      ),
     );
     if (confirmed == true) {
-      await widget.session.restart();
+      await session.restart();
     }
   }
 }

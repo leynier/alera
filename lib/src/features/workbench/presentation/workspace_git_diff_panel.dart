@@ -441,6 +441,7 @@ class _WorkspaceGitDiffPanelState extends ConsumerState<WorkspaceGitDiffPanel>
     if (message.isEmpty) {
       return;
     }
+    final path = widget.sourceControlScope.path;
     final committed = await switch (action) {
       _SourceControlMenuAction.commit => _run(
         () => _notifier.commit(message),
@@ -456,7 +457,11 @@ class _WorkspaceGitDiffPanelState extends ConsumerState<WorkspaceGitDiffPanel>
       ),
       _ => Future<bool>.value(false),
     };
-    if (committed && mounted) {
+    // The panel may show another checkout by now, with its own message.
+    if (committed &&
+        mounted &&
+        widget.sourceControlScope.path == path &&
+        _messageController.text.trim() == message) {
       _messageController.clear();
       setState(() {});
     }

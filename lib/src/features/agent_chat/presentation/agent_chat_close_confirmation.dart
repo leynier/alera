@@ -3,6 +3,7 @@ import 'package:alera/src/features/agent_chat/application/agent_chat_controller.
 import 'package:alera/src/features/agent_chat/application/agent_chat_providers.dart';
 import 'package:alera/src/features/agent_chat/domain/agent_chat_tab.dart';
 import 'package:alera/src/features/workbench/domain/workspace_tab_record.dart';
+import 'package:alera/src/features/workbench/presentation/workspace_tab_questions.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,37 +17,42 @@ Future<bool> confirmCloseAgentChatTabs(
   WidgetRef ref,
   Iterable<WorkspaceTabRecord> tabs,
 ) async {
-  final work = await Future.wait(<Future<(String, bool?)>>[
+  final work = await Future.wait(<Future<(WorkspaceTabRecord, bool?)>>[
     for (final tab in tabs)
       if (tab.kind == WorkspaceTabKind.agentChat)
-        _hasOpenWork(ref, tab).then((busy) => (tab.title, busy)),
+        _hasOpenWork(ref, tab).then((busy) => (tab, busy)),
   ]);
   if (!context.mounted) return false;
-  final busy = <String>[
-    for (final (title, open) in work)
-      if (open != false) title,
+  final busyTabs = <WorkspaceTabRecord>[
+    for (final (tab, open) in work)
+      if (open != false) tab,
   ];
+  final busy = <String>[for (final tab in busyTabs) tab.title];
   if (busy.isEmpty) return true;
   final unknown = work.any((chat) => chat.$2 == null);
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (_) => AleraConfirmDialog(
-      title: busy.length == 1 ? 'Stop This Chat?' : 'Stop These Chats?',
-      message: unknown
-          ? busy.length == 1
-                ? 'This window could not check whether ${busy.single} is still '
-                      'working. Closing the tab stops the agent and archives '
-                      'the chat; its history is kept.'
-                : 'This window could not check whether these chats are still '
-                      'working. Closing their tabs stops the agents and archives '
-                      'the chats; their history is kept.'
-          : busy.length == 1
-          ? '${busy.single} is still working. Closing the tab stops the agent '
-                'and archives the chat; its history is kept.'
-          : '${busy.length} chats are still working. Closing the tabs stops '
-                'their agents and archives the chats; their history is kept.',
-      confirmLabel: 'Close',
-      destructive: true,
+  final confirmed = await askAboutWorkspaceTabs(
+    context,
+    busyTabs,
+    () => showDialog<bool>(
+      context: context,
+      builder: (_) => AleraConfirmDialog(
+        title: busy.length == 1 ? 'Stop This Chat?' : 'Stop These Chats?',
+        message: unknown
+            ? busy.length == 1
+                  ? 'This window could not check whether ${busy.single} is still '
+                        'working. Closing the tab stops the agent and archives '
+                        'the chat; its history is kept.'
+                  : 'This window could not check whether these chats are still '
+                        'working. Closing their tabs stops the agents and archives '
+                        'the chats; their history is kept.'
+            : busy.length == 1
+            ? '${busy.single} is still working. Closing the tab stops the agent '
+                  'and archives the chat; its history is kept.'
+            : '${busy.length} chats are still working. Closing the tabs stops '
+                  'their agents and archives the chats; their history is kept.',
+        confirmLabel: 'Close',
+        destructive: true,
+      ),
     ),
   );
   return confirmed == true;

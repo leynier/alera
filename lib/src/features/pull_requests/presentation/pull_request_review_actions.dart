@@ -447,7 +447,7 @@ class const _PullRequestActionButton({
           option.mergeMethod == null &&
           option != _PullRequestReviewAction.markReady,
     );
-    final selected = await showMenu<_PullRequestReviewAction>(
+    Future<_PullRequestReviewAction?> openMenu() => showMenu(
       context: context,
       position: .fromRect(
         .fromPoints(topLeft, bottomRight),
@@ -491,6 +491,7 @@ class const _PullRequestActionButton({
           ),
       ],
     );
+    final selected = await askAboutEnclosingSubject(context, openMenu);
     if (selected != null) {
       onSelected(selected);
     }

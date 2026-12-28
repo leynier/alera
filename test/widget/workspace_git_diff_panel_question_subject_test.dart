@@ -257,6 +257,81 @@ void main() {
 
     expect(find.text('Create Branch'), findsNothing);
   });
+
+  group('a slow commit', () {
+    final message = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField && widget.decoration?.hintText == 'Message',
+    );
+    String typed(WidgetTester tester) =>
+        tester.widget<TextField>(message).controller!.text;
+
+    Future<(_PanelHarness, _SlowCommitBackend)> commit(
+      WidgetTester tester,
+    ) async {
+      final backend = _SlowCommitBackend();
+      final panel = _PanelHarness(tester, discardFile, backend: backend);
+      await panel.show(_first);
+      await tester.enterText(message, 'fix: first');
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(InkWell, 'Commit'));
+      await tester.pump();
+      return (panel, backend);
+    }
+
+    Future<void> finish(WidgetTester tester, _SlowCommitBackend backend) async {
+      backend.finish.complete();
+      await tester.pump();
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('keeps the message typed in another workspace', (tester) async {
+      final (panel, backend) = await commit(tester);
+      await panel.show(_second, settle: false);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.enterText(message, 'feat: second');
+      expect(typed(tester), 'feat: second');
+      await finish(tester, backend);
+
+      expect(panel.changes, <(String, Object?)>[('commit', '/first')]);
+      expect(typed(tester), 'feat: second');
+      await panel.show(_first);
+      expect(typed(tester), isEmpty);
+    });
+
+    testWidgets('clears its message in a sibling on the same folder', (
+      tester,
+    ) async {
+      final (panel, backend) = await commit(tester);
+      await panel.show((
+        id: 'sibling',
+        path: _first.path,
+        root: null,
+      ), settle: false);
+      await finish(tester, backend);
+
+      expect(typed(tester), isEmpty);
+    });
+
+    testWidgets('clears its own message', (tester) async {
+      final (_, backend) = await commit(tester);
+      expect(typed(tester), 'fix: first');
+      await finish(tester, backend);
+
+      expect(typed(tester), isEmpty);
+    });
+  });
+}
+
+/// Commits only when the test says so.
+class _SlowCommitBackend() extends FakeGitBackend {
+  final Completer<void> finish = Completer<void>();
+
+  @override
+  Future<String> commit({required String path, required String message}) async {
+    await finish.future;
+    return super.commit(path: path, message: message);
+  }
 }
 
 class _SlowBranchesBackend(final Future<void> _loaded) extends FakeGitBackend {

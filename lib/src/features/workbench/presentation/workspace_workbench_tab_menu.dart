@@ -30,7 +30,7 @@ extension _WorkspaceTabMenu on _WorkspaceTabChip {
     final canRegenerate =
         chat != null && await agentChatTitleGenerationAvailable(ref);
     if (!context.mounted) return;
-    final selected = await showMenu<_TabMenuAction>(
+    Future<_TabMenuAction?> openMenu() => showMenu<_TabMenuAction>(
       context: context,
       position: .fromRect(
         .fromPoints(globalPosition, globalPosition),
@@ -122,6 +122,9 @@ extension _WorkspaceTabMenu on _WorkspaceTabChip {
           ),
       ],
     );
+    final selected = await askAboutWorkspaceTabs(context, <WorkspaceTabRecord>[
+      tab,
+    ], openMenu);
     if (selected == null || !context.mounted) {
       return;
     }
@@ -163,12 +166,16 @@ extension _WorkspaceTabMenu on _WorkspaceTabChip {
           );
         }
       case _TabMenuAction.changeTitle when chat != null:
-        final title = await showRenameDialog(
+        final title = await askAboutWorkspaceTabs(
           context,
-          title: 'Change Chat Title',
-          labelText: 'Chat Title',
-          initialValue: _workspaceTabTitle(tab),
-          confirmLabel: 'Change Title',
+          <WorkspaceTabRecord>[tab],
+          () => showRenameDialog(
+            context,
+            title: 'Change Chat Title',
+            labelText: 'Chat Title',
+            initialValue: _workspaceTabTitle(tab),
+            confirmLabel: 'Change Title',
+          ),
         );
         if (title == null) return;
         try {
@@ -181,13 +188,17 @@ extension _WorkspaceTabMenu on _WorkspaceTabChip {
           );
         }
       case _TabMenuAction.changeTitle:
-        final title = await showRenameDialog(
+        final title = await askAboutWorkspaceTabs(
           context,
-          title: 'Change Terminal Title',
-          labelText: 'Terminal Title',
-          initialValue:
-              terminalSession?.displayTitle ?? _workspaceTabTitle(tab),
-          confirmLabel: 'Change Title',
+          <WorkspaceTabRecord>[tab],
+          () => showRenameDialog(
+            context,
+            title: 'Change Terminal Title',
+            labelText: 'Terminal Title',
+            initialValue:
+                terminalSession?.displayTitle ?? _workspaceTabTitle(tab),
+            confirmLabel: 'Change Title',
+          ),
         );
         if (title != null) {
           onRename(title);

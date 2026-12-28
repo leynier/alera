@@ -43,6 +43,7 @@ import 'package:alera/src/features/workbench/presentation/workspace_pdf_viewer_s
 import 'package:alera/src/features/workbench/presentation/workbench_drop_zones.dart'
     as drop_zones;
 import 'package:alera/src/features/workbench/presentation/workbench_split_glyphs.dart';
+import 'package:alera/src/features/workbench/presentation/workspace_tab_questions.dart';
 import 'package:flutter/gestures.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
 import 'package:material_ui/material_ui.dart';

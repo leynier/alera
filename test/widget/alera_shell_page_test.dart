@@ -7,6 +7,7 @@ import 'package:alera/src/features/runs/application/run_providers.dart';
 import 'package:alera/src/features/activity/presentation/activity_page.dart';
 import 'package:alera/src/features/workbench/presentation/workspace_editor_surface.dart';
 
+import '../support/fake_agent_chat_repository.dart';
 import '../support/inbox_test_client.dart';
 import '../support/runs_fake_repository.dart';
 import '../support/runs_fixtures.dart';
@@ -22,6 +23,7 @@ import 'package:alera/src/design_system/feedback/alera_status_dot.dart';
 import 'package:alera/src/design_system/feedback/alera_toast.dart';
 import 'package:alera/src/features/error_reporting/application/user_facing_error_message.dart';
 import 'package:alera/src/features/ai_assist/application/agent_title_providers.dart';
+import 'package:alera/src/features/agent_chat/application/agent_chat_providers.dart';
 import 'package:alera/src/features/agent_profiles/application/agent_profile_providers.dart';
 import 'package:alera/src/features/agent_profiles/domain/agent_profile.dart';
 import 'package:alera/src/features/agent_status/application/agent_status_notification_activation_service.dart';
@@ -63,6 +65,8 @@ import 'package:alera/src/shared/infra/git/git_diff_models.dart';
 import 'package:alera/src/shared/infra/git/git_providers.dart';
 import 'package:alera/src/shared/infra/process/process_runner.dart';
 import 'package:alera/src/shared/infra/storage/drift_database.dart';
+import 'package:alera_agent_chat/alera_agent_chat.dart'
+    show AgentChatRepository;
 import 'package:drift/native.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
@@ -94,6 +98,7 @@ part 'alera_shell_page_project_removal_test_cases.dart';
 part 'alera_shell_page_sidebar_identity_test_cases.dart';
 part 'alera_shell_page_sidebar_status_badge_test_cases.dart';
 part 'alera_shell_page_workspace_focus_test_cases.dart';
+part 'alera_shell_page_tab_question_test_cases.dart';
 
 Future<AleraDatabase> _openMemoryDb() async {
   return AleraDatabase(executor: NativeDatabase.memory());
@@ -118,6 +123,7 @@ Future<_ShellPumpHarness> _pumpShell(
   Stream<String>? workspaceFocusRequests,
   AgentNotificationWindowActivator? windowActivator,
   InboxTestClient? inboxClient,
+  AgentChatRepository? chatRepository,
 }) async {
   final shellController = controller ?? _ShellTestWorkbenchController(state);
   final runtime = terminalRuntime ?? _FakeTerminalRuntime();
@@ -138,6 +144,8 @@ Future<_ShellPumpHarness> _pumpShell(
         ...inboxClientOverrides(
           inboxClient ?? (InboxTestClient()..supported = false),
         ),
+        if (chatRepository != null)
+          agentChatRepositoryProvider.overrideWithValue(chatRepository),
         aleraDatabaseProvider.overrideWith((ref) async => db),
         workbenchControllerProvider.overrideWith(() => shellController),
         agentProfilesProvider.overrideWith(() => _ShellAgentProfiles()),
@@ -220,4 +228,5 @@ void main() {
   _registerAleraShellSidebarIdentityTests();
   _registerAleraShellSidebarStatusBadgeTests();
   _registerAleraShellWorkspaceFocusTests();
+  _registerAleraShellTabQuestionTests();
 }
