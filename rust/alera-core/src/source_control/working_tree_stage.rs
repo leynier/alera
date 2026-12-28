@@ -82,7 +82,10 @@ impl ScopedAction {
             }
             let mut first = Vec::new();
             for name in self.repo_names(change) {
-                for entry in occupying_entries(&index, &name, &own).ok()? {
+                let Ok(entries) = occupying_entries(&index, &name, &own) else {
+                    return Some(LeftReason::OtherFile);
+                };
+                for entry in entries {
                     if entry.mode & 0o170000 == 0o160000 {
                         return Some(LeftReason::OtherFile);
                     }

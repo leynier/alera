@@ -25,6 +25,8 @@ mod git_diff_untracked;
 pub(super) mod git_exact_changes;
 #[path = "git_reading_diff_patch.rs"]
 pub(crate) mod git_reading_diff_patch;
+#[path = "git_submodule_move.rs"]
+mod git_submodule_move;
 
 use git_commit_diff_files::commit_diff_files;
 use git_diff_combined::{append_combined_diff_file, git_diff_all_for_file};
@@ -34,8 +36,6 @@ use git_exact_changes::changes_with_options;
 
 #[path = "git_submodule_impl.rs"]
 mod git_submodule_impl;
-#[path = "git_submodule_move.rs"]
-mod git_submodule_move;
 
 use super::git_diff_paths::GitPathContext;
 
