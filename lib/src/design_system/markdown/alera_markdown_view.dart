@@ -68,15 +68,21 @@ final class const AleraMarkdownInlineToken({
 });
 
 // The package compares its theme by identity and re-parses the whole document
-// whenever it changes, so every view shares one instance per app theme.
-final Expando<GptMarkdownThemeData> _markdownThemes =
-    Expando<GptMarkdownThemeData>();
+// whenever it changes. `Theme.of` returns an equal but new object once a few
+// other themes were in use, as the ones inside tables are, so the theme is
+// kept by the value of the only input it has.
+(TextTheme, GptMarkdownThemeData)? _markdownTheme;
 
-GptMarkdownThemeData _markdownThemeFor(ThemeData theme) =>
-    _markdownThemes[theme] ??= _buildMarkdownTheme(theme);
-
-GptMarkdownThemeData _buildMarkdownTheme(ThemeData theme) {
+GptMarkdownThemeData _markdownThemeFor(ThemeData theme) {
   final text = theme.textTheme;
+  final kept = _markdownTheme;
+  if (kept != null && kept.$1 == text) return kept.$2;
+  final built = _buildMarkdownTheme(text);
+  _markdownTheme = (text, built);
+  return built;
+}
+
+GptMarkdownThemeData _buildMarkdownTheme(TextTheme text) {
   return GptMarkdownThemeData(
     brightness: .dark,
     h1: text.titleLarge,

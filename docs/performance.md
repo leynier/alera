@@ -7,6 +7,7 @@ Alera treats performance as a product contract. Optimization work starts with a 
 - Shell and sidebar consumers select only the state they render; rapidly changing agent status is isolated below stable shell widgets.
 - Resize gestures keep transient dimensions locally and persist them once at drag end.
 - Markdown editor updates are indexed by workspace path and coalesced to one frame callback.
+- `AleraMarkdownView` keeps one `GptMarkdownThemeData` by the value of the text theme it is built from. The package parses a document again when that object changes, and `Theme.of` returns equal but new instances as soon as a few other themes are in use, so caching it per `ThemeData` instance parsed long mixed text at every rebuild.
 - Filesystem watchers prefer native events, use low-frequency polling only as a recovery watchdog, and discard generated/build-tree churn before it reaches Dart.
 - The explorer computes one Git status snapshot per workspace refresh and reuses it for expanded directories.
 - The full diff of a commit loads each changed file once and stops loading at the combined 512 KiB preview limit, so its cost grows with the files it shows rather than with their square. `render_diff_for_path` prints a whole diff to find one path and is only for a diff already limited to that path.
