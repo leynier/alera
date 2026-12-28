@@ -1,5 +1,3 @@
-use std::collections::HashSet;
-use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use crate::terminal_host::host_error::HostError;
@@ -8,41 +6,11 @@ use serde_json::json;
 
 use super::continuation::{chain_start, chain_turns, moved_head};
 use super::monitor_hold::{answered_by_message, pending_requests, HoldStep};
+use super::monitor_wakes::{MonitorGuard, TASK_POLL};
 use super::question_wakes::Questions;
 use super::service::ChatOrchestrationService;
 use super::tasks::{final_assistant_text, matching_turn, parse_turn_status, transition_status};
 use super::wakes::deliver_next_wake;
-
-const TASK_POLL: Duration = Duration::from_millis(100);
-
-type Monitored = Arc<Mutex<HashSet<String>>>;
-
-/// A task's claim on its one monitor, released when the monitor ends or
-/// never starts.
-struct MonitorGuard {
-    monitored: Monitored,
-    task_id: String,
-}
-
-impl MonitorGuard {
-    fn claim(monitored: &Monitored, task_id: &str) -> Option<Self> {
-        let mut tasks = monitored.lock().unwrap_or_else(|error| error.into_inner());
-        tasks.insert(task_id.to_owned()).then(|| Self {
-            monitored: monitored.clone(),
-            task_id: task_id.to_owned(),
-        })
-    }
-}
-
-impl Drop for MonitorGuard {
-    fn drop(&mut self) {
-        let mut tasks = self
-            .monitored
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
-        tasks.remove(&self.task_id);
-    }
-}
 
 impl ChatOrchestrationService {
     pub(crate) fn resume_task_monitors(
@@ -117,35 +85,48 @@ impl ChatOrchestrationService {
         child_chat_id: String,
         client_message_id: String,
     ) {
-        let Some(guard) = MonitorGuard::claim(&self.monitored, &task_id) else {
+        let Some(guard) = self.monitors.claim(&task_id, &child_chat_id) else {
             return;
         };
+        if let Some(events) = self.monitors.start_listener(|| self.runtime.subscribe()) {
+            let monitors = self.monitors.clone();
+            let _ = self
+                .jobs
+                .spawn(async move { monitors.listen(events).await });
+        }
         let service = self.clone();
         let _ = self.jobs.spawn(async move {
-            let _guard = guard;
             service
-                .monitor_task(task_id, child_chat_id, client_message_id)
+                .monitor_task(guard, task_id, child_chat_id, client_message_id)
                 .await;
         });
     }
 
     async fn monitor_task(
         &self,
+        guard: MonitorGuard,
         task_id: String,
         child_chat_id: String,
         client_message_id: String,
     ) {
-        self.follow_task(&task_id, child_chat_id, client_message_id)
+        self.follow_task(&guard, &task_id, child_chat_id, client_message_id)
             .await;
         if !self.jobs.is_closed() {
             self.withdraw_task_questions(&task_id).await;
         }
     }
 
-    async fn follow_task(&self, task_id: &str, child_chat_id: String, client_message_id: String) {
+    async fn follow_task(
+        &self,
+        monitor: &MonitorGuard,
+        task_id: &str,
+        child_chat_id: String,
+        client_message_id: String,
+    ) {
         let task_id = task_id.to_owned();
         let mut quiet = None;
         let mut questions = Questions::default();
+        let mut outdated = false;
         loop {
             let mut task = match self.store.chat_orchestration_task(&task_id).await {
                 Ok(Some(task)) => task,
@@ -181,10 +162,11 @@ impl ChatOrchestrationService {
                     }
                 }
             }
+            let remote = task.host_id.as_deref().is_some_and(|host| host != "local");
+            monitor.begin_read(remote);
             let snapshot = match self.runtime.snapshot(&child_chat_id).await {
                 Ok(snapshot) => snapshot,
                 Err(error) => {
-                    let remote = task.host_id.as_deref().is_some_and(|host| host != "local");
                     let missing = matches!(&error, HostError::Conflict {code, ..} if code == "chat_not_found" || code == "chatNotFound");
                     if remote && !missing {
                         tokio::time::sleep(Duration::from_secs(1)).await;
@@ -216,7 +198,7 @@ impl ChatOrchestrationService {
                     .or_else(|| task.child_turn_id.clone()),
             };
             let Some(turn_id) = turn_id else {
-                tokio::time::sleep(TASK_POLL).await;
+                monitor.wait(self.task_recheck, false).await;
                 continue;
             };
             if task.child_turn_id.as_deref() != Some(turn_id.as_str()) {
@@ -252,6 +234,13 @@ impl ChatOrchestrationService {
                 .as_ref()
                 .and_then(|turn| turn.turn_status.clone())
                 .or_else(|| parse_turn_status(&snapshot, &turn_id));
+            // The turn ended after the snapshot was read: its error is only
+            // in a newer one, read once more.
+            let ended_since = status.as_deref() != Some("running")
+                && parse_turn_status(&snapshot, &turn_id).as_deref() == Some("running");
+            if ended_since && !std::mem::replace(&mut outdated, true) {
+                continue;
+            }
             // A completed head may still be held for the child's leftover
             // work; requests without a turn then belong to the task too.
             let holdable = status.as_deref() == Some("completed")
@@ -279,22 +268,27 @@ impl ChatOrchestrationService {
                     ChatOrchestrationTaskStatus::NeedsInput,
                 )
                 .await;
-                tokio::time::sleep(TASK_POLL).await;
+                monitor.wait(TASK_POLL, false).await;
                 continue;
             }
+            let mut pause = questions.pause(self.task_recheck);
             if pending == 0 && open && task.status == ChatOrchestrationTaskStatus::NeedsInput {
-                self.move_task(
-                    &task_id,
-                    &child_chat_id,
-                    &turn_id,
-                    task.status,
-                    ChatOrchestrationTaskStatus::Running,
-                )
-                .await;
+                let moved = self
+                    .move_task(
+                        &task_id,
+                        &child_chat_id,
+                        &turn_id,
+                        task.status,
+                        ChatOrchestrationTaskStatus::Running,
+                    )
+                    .await;
+                if !moved {
+                    pause = TASK_POLL;
+                }
             }
             if holdable {
                 if pending > 0 {
-                    tokio::time::sleep(TASK_POLL).await;
+                    monitor.wait(pause, false).await;
                     continue;
                 }
                 match self
@@ -302,15 +296,16 @@ impl ChatOrchestrationService {
                     .await
                 {
                     HoldStep::Advanced => continue,
-                    HoldStep::Hold => {
-                        tokio::time::sleep(TASK_POLL).await;
+                    HoldStep::Hold(again) => {
+                        // A change of any kind restarts the quiet.
+                        monitor.wait(pause.min(again), quiet.is_some()).await;
                         continue;
                     }
                     HoldStep::Settle => {}
                 }
             }
             if awaits_answer {
-                tokio::time::sleep(TASK_POLL).await;
+                monitor.wait(pause, false).await;
                 continue;
             }
             if !holdable && status.as_deref().is_some_and(|status| status != "running") {
@@ -319,15 +314,15 @@ impl ChatOrchestrationService {
                     .await
                 {
                     HoldStep::Advanced => continue,
-                    HoldStep::Hold => {
-                        tokio::time::sleep(TASK_POLL).await;
+                    HoldStep::Hold(again) => {
+                        monitor.wait(pause.min(again), false).await;
                         continue;
                     }
                     HoldStep::Settle => {}
                 }
             }
             let Some(status) = status else {
-                tokio::time::sleep(TASK_POLL).await;
+                monitor.wait(pause, false).await;
                 continue;
             };
             let Some(mut next) = (match status.as_str() {
@@ -337,7 +332,7 @@ impl ChatOrchestrationService {
                 "cancelled" => Some(ChatOrchestrationTaskStatus::Cancelled),
                 _ => None,
             }) else {
-                tokio::time::sleep(TASK_POLL).await;
+                monitor.wait(pause, false).await;
                 continue;
             };
             if task.status == ChatOrchestrationTaskStatus::CancelRequested
@@ -392,10 +387,11 @@ impl ChatOrchestrationService {
                 }) if current.status.is_terminal() => return,
                 _ => {}
             }
-            tokio::time::sleep(TASK_POLL).await;
+            monitor.wait(TASK_POLL, false).await;
         }
     }
 
+    /// Whether the task moved from `from` to `to`.
     async fn move_task(
         &self,
         task_id: &str,
@@ -403,7 +399,7 @@ impl ChatOrchestrationService {
         turn_id: &str,
         from: ChatOrchestrationTaskStatus,
         to: ChatOrchestrationTaskStatus,
-    ) {
+    ) -> bool {
         let transition = transition_status(
             from,
             to,
@@ -421,7 +417,9 @@ impl ChatOrchestrationService {
             .await
         {
             self.emit_change(&task).await;
+            return true;
         }
+        false
     }
 
     pub(super) async fn deliver_task_wake(

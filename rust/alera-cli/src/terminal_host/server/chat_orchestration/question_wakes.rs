@@ -134,6 +134,22 @@ fn done_error(error: &HostError) -> bool {
         if matches!(code.as_str(), "chatArchived" | "chat_archived" | "request_conflict" | "request_resolved"))
 }
 
+impl Questions {
+    /// How long until a question whose send failed may be sent again, at
+    /// most `pause`.
+    pub(super) fn pause(&self, pause: Duration) -> Duration {
+        self.state
+            .values()
+            .filter_map(|state| match state {
+                QuestionState::Backoff(until) => {
+                    Some(until.saturating_duration_since(Instant::now()))
+                }
+                _ => None,
+            })
+            .fold(pause, Duration::min)
+    }
+}
+
 impl ChatOrchestrationService {
     /// Sends each open question the task's agent parent has not received,
     /// and withdraws the messages of questions that no longer wait.

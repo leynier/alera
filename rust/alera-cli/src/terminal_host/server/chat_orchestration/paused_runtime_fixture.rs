@@ -13,6 +13,9 @@ use crate::terminal_host::server::agent_chat_runtime::{
 
 use super::{BoundChat, ChatOrchestrationRuntime};
 
+/// The gate operation of a `child_turn` read.
+pub(super) const CHILD_TURN: &str = "ChildTurn";
+
 pub(super) struct CommandGate {
     pub arrived: Notify,
     pub release: Notify,
@@ -79,6 +82,9 @@ pub(super) struct PausedChatRuntime {
     inner: Arc<dyn ChatOrchestrationRuntime>,
     gate: Arc<CommandGate>,
     pending_operation: Option<(String, Value)>,
+    /// Replaces the runtime's events: a sender kept here says nothing, and
+    /// dropping it closes the stream.
+    pub feed: Mutex<Option<broadcast::Sender<ChatRuntimeEvent>>>,
     pub snapshot_calls: AtomicUsize,
     pub sent_messages: Mutex<Vec<(String, String)>>,
 }
@@ -89,6 +95,7 @@ impl PausedChatRuntime {
             inner,
             gate,
             pending_operation: None,
+            feed: Mutex::default(),
             snapshot_calls: AtomicUsize::new(0),
             sent_messages: Mutex::new(Vec::new()),
         })
@@ -106,6 +113,7 @@ impl PausedChatRuntime {
                 chat_id.into(),
                 serde_json::json!({"state": state, "kind": "rewind"}),
             )),
+            feed: Mutex::default(),
             snapshot_calls: AtomicUsize::new(0),
             sent_messages: Mutex::new(Vec::new()),
         })
@@ -198,9 +206,17 @@ impl ChatOrchestrationRuntime for PausedChatRuntime {
         turn_id: &str,
         start_turn_id: Option<&str>,
     ) -> HostResult<Option<ChatOrchestrationChildTurn>> {
+        if self.gate.operation == Some(CHILD_TURN) {
+            self.gate
+                .pause(chat_id, "runtime", serde_json::json!(CHILD_TURN))
+                .await;
+        }
         self.inner.child_turn(chat_id, turn_id, start_turn_id).await
     }
     fn subscribe(&self) -> broadcast::Receiver<ChatRuntimeEvent> {
-        self.inner.subscribe()
+        match &*self.feed.lock().unwrap() {
+            Some(feed) => feed.subscribe(),
+            None => self.inner.subscribe(),
+        }
     }
 }

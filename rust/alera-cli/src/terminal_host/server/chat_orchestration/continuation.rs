@@ -116,16 +116,23 @@ pub(super) fn child_leftover_work(snapshot: &Value) -> bool {
     {
         return false;
     }
+    recorded_leftover_work(snapshot) || snapshot["backgroundSubagentsRunning"] == Value::Bool(true)
+}
+
+/// The leftover work a chat commits, so that its end is a change of the
+/// chat. `backgroundSubagentsRunning` is live state and may end without one.
+pub(super) fn recorded_leftover_work(snapshot: &Value) -> bool {
     let non_empty = |key: &str| {
         snapshot
             .get(key)
             .and_then(Value::as_array)
             .is_some_and(|values| !values.is_empty())
     };
-    matches!(session["status"].as_str(), Some("running" | "waiting"))
-        || non_empty("pendingRequests")
+    matches!(
+        snapshot["session"]["status"].as_str(),
+        Some("running" | "waiting")
+    ) || non_empty("pendingRequests")
         || non_empty("queue")
-        || snapshot["backgroundSubagentsRunning"] == Value::Bool(true)
 }
 
 /// The turn the child started after `turn_id`, from the snapshot's recent

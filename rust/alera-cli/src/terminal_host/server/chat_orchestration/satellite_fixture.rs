@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -11,8 +12,10 @@ use serde_json::{json, Value};
 use tokio::sync::Mutex;
 
 use crate::terminal_host::host_error::{HostError, HostResult};
-use crate::terminal_host::server::agent_chat_remote::{RemoteChatTransport, INTERNAL_CHAT_REQUEST};
-use crate::terminal_host::server::agent_chat_runtime::events::NullSink;
+use crate::terminal_host::server::agent_chat_remote::{
+    RemoteChatDirectory, RemoteChatTransport, INTERNAL_CHAT_REQUEST,
+};
+use crate::terminal_host::server::agent_chat_runtime::events::{ChatRuntimeEvent, NullSink};
 use crate::terminal_host::server::agent_chat_runtime::{AgentChatRuntime, InstanceDirectory};
 use crate::terminal_host::server::chat_orchestration_remote::{
     handle_internal_runtime, handle_owner_orchestration, require_owner_orchestration_capability,
@@ -78,6 +81,9 @@ pub(super) struct SatelliteTransport {
     satellites: Mutex<HashMap<String, Satellite>>,
     /// What every satellite advertises; `None` advertises everything.
     capabilities: std::sync::Mutex<Option<Vec<String>>>,
+    /// Where the hub hears of changes to satellite chats.
+    directory_events: std::sync::Mutex<Option<RemoteChatDirectory>>,
+    linked: Arc<AtomicBool>,
 }
 
 impl SatelliteTransport {
@@ -92,7 +98,44 @@ impl SatelliteTransport {
             factory,
             satellites: Mutex::new(HashMap::new()),
             capabilities: std::sync::Mutex::new(None),
+            directory_events: std::sync::Mutex::new(None),
+            linked: Arc::new(AtomicBool::new(true)),
         })
+    }
+
+    /// Relays the events of every satellite to the hub, as a host link does.
+    pub fn relay_events_to(&self, directory: RemoteChatDirectory) {
+        *self.directory_events.lock().unwrap() = Some(directory);
+    }
+
+    /// Takes the link down: requests fail and events are lost.
+    pub fn unlink(&self) {
+        self.linked.store(false, Ordering::Release);
+    }
+
+    /// Brings the link back, which announces the chats of its workspaces.
+    pub fn relink(&self, workspace_id: &str) {
+        self.linked.store(true, Ordering::Release);
+        if let Some(directory) = &*self.directory_events.lock().unwrap() {
+            directory.publish(ChatRuntimeEvent::ChatsChanged {
+                workspace_id: Some(workspace_id.into()),
+            });
+        }
+    }
+
+    fn relay_events_of(&self, runtime: &AgentChatRuntime) {
+        let Some(directory) = self.directory_events.lock().unwrap().clone() else {
+            return;
+        };
+        let linked = self.linked.clone();
+        let mut events = runtime.subscribe();
+        tokio::spawn(async move {
+            while let Ok(event) = events.recv().await {
+                if linked.load(Ordering::Acquire) {
+                    directory.publish(event);
+                }
+            }
+        });
     }
 
     /// Makes every satellite advertise only `capabilities`, like an older one.
@@ -150,6 +193,7 @@ impl SatelliteTransport {
                 Arc::new(InstanceDirectory::default()),
             )
             .with_flush_delay(Duration::ZERO);
+            self.relay_events_of(&runtime);
             let credentials = ChatCredentialLaunchHook::new(store.clone(), path).unwrap();
             runtime.register_launch_hook(credentials.clone());
             let service = ChatOrchestrationService::new(
@@ -214,6 +258,13 @@ impl SatelliteTransport {
 #[async_trait]
 impl RemoteChatTransport for SatelliteTransport {
     async fn request(&self, workspace_id: &str, verb: &str, payload: Value) -> HostResult<Value> {
+        if !self.linked.load(Ordering::Acquire) {
+            return Err(HostError::conflict(
+                "host_unavailable",
+                "The remote chat host is unavailable.",
+                json!({}),
+            ));
+        }
         require_owner_orchestration_capability(&payload, &self.advertised())?;
         let satellite = self.satellite(workspace_id).await?;
         match verb {

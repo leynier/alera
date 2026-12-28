@@ -110,6 +110,24 @@ A task that fails with an error that reads like a refused model (`model` with `n
 
 A `completed` head turn does not settle a task while the child still works (`monitor_hold`): no active turn but a `running|waiting` session, an open request (requests with no `turnId` count while held, toward `needs_input`), a queued message, `backgroundSubagentsRunning`, unsettled tasks the child delegated with `notify` other than `never`, or wake cohorts awaiting delivery to the child (the pump is nudged). A later turn that continues the work (turn `origin` `backgroundContinuation`, `goalContinuation` or `monitorEvent`, or a first user message of origin `subagentWake` or `orchestrationWake`, read from the durable turn) moves the head with a compare-and-set that bumps no revision and records `launchOptions.chainStartTurnId` once; any other turn ends the chain. The task settles once the child shows no leftover work with an unchanged cursor for 500 ms; status and error come from the head turn, the result is the newest main answer from the chain start to the head, and restart recovery settles a held task from the same chain. A `cancel_requested` task, or a head that failed or was interrupted, is never held. Cancelling a task past its first turn, or a follow-up, interrupts its head turn when it runs instead of cancelling the brief's message.
 
+#### What wakes a task's monitor
+
+One monitor follows each open task and reads its child only when something it decides on may have changed (`monitor_wakes`). One listener on the chat runtime's events serves every monitor and runs only while a task is open. A wake that arrives during a read is kept for the next wait, two reads are at least 100 ms apart, and a monitor that nothing woke reads its child every 5 seconds (`TASK_RECHECK`), so a missed wake delays a task and never loses it.
+
+| What the monitor decides on | What wakes it |
+| --- | --- |
+| The child's session, turns, requests and queue, or its deletion | `ChatRuntimeEvent::Changed` or `Deleted` of the child. A change that carries only agent output or token usage wakes nothing, unless it holds a user message, which names the task's turn |
+| The settle quiet of 500 ms | Its own timer, and every change of the child, output included |
+| The task's row: a cancel, a moved head, a changed `notify` | Its published change |
+| Tasks the child delegated, and wakes the child is owed | The published change of a task or wake whose parent is the child, and a person's Stop of the child |
+| The end of a live `mode: wait` that held a question back | The end of that wait |
+| `backgroundSubagentsRunning` while nothing else shows the child working | Nothing: a read every second while it is all that holds the task |
+| A question whose send to the parent failed | A timer at the end of its backoff |
+| Lost events: a listener that fell behind, or a host link that returned | `ChatsChanged` without a workspace for every monitor, any `ChatsChanged` for those of remote children |
+| A child changed by another process, or removed with its workspace | Nothing: the 5 second read |
+
+A step that failed is tried again after 100 ms, and an unreachable remote child or a failed cancel after one second.
+
 A turn a child starts after its latest delegated or follow-up task settled `completed` or `failed` (or `cancelled` or `interrupted` by its parent's Stop, `parentStopped`), with a parent and `notify` other than `never`, opens a `followup` task (`followups`, from the wake pump's subscription) when no task owns that turn and the turn is a continuation, a wake, a person's message or the parent's own untracked `chatMessage`. A `monitorEvent` turn (a line of a Claude Monitor, progress of work the child already does) and a turn whose prompt is `/compact` or `/goal` open none. A follow-up of a stopped task drops `parentStopped` and records `reopenedAfterStop: true`, so work the child resumes after the parent's Stop wakes the parent again. `RuntimeStore::create_chat_orchestration_followup` dedupes on `(childChatId, childTurnId)`, refuses while the child has an unsettled task, hangs the follow-up under the chain's original task (`launchOptions.followupOfTaskId` names its predecessor, wire `followupOf`), copies notify, title and launch options without `waitNotify`, links the turn and moves it to `running` in one transaction. Its own settle joins a new wake cohort, so the parent is woken again. A bound agent's delegation during a continuation turn hangs under the task that owns that turn.
 
 ## Chat summary and read
