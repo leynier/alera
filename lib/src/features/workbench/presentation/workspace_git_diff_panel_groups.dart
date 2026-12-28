@@ -2,11 +2,10 @@ part of 'workspace_git_diff_panel.dart';
 
 class const _GitDiffGroups({
   required final String workspaceId,
-  required final List<GitChangeGroup> groups,
+  required final List<_GitChangeSection> sections,
   required final String workspacePath,
   required final GitDiffViewMode viewMode,
   required final bool busy,
-  required final Set<String> collapsedSections,
   required final Set<String> collapsedTreeNodes,
   required final Set<String> expandedSubmodules,
   required final ValueChanged<String> onToggleSection,
@@ -31,188 +30,152 @@ class const _GitDiffGroups({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.symmetric(vertical: AleraTokens.space6),
-      children: <Widget>[
-        for (final group in groups)
-          _GitDiffGroup(
+    return CustomScrollView(
+      slivers: <Widget>[
+        const SliverToBoxAdapter(child: SizedBox(height: AleraTokens.space6)),
+        for (final section in sections) ...<Widget>[
+          SliverToBoxAdapter(
+            key: ValueKey<String>(section.key),
+            child: _ChangeRowIdentity(
+              rowKey: section.key,
+              child: _buildHeader(section),
+            ),
+          ),
+          ..._buildRowSlivers(section),
+          const SliverToBoxAdapter(child: SizedBox(height: AleraTokens.space8)),
+        ],
+        const SliverToBoxAdapter(child: SizedBox(height: AleraTokens.space6)),
+      ],
+    );
+  }
+
+  Widget _buildHeader(_GitChangeSection section) {
+    final group = section.group;
+    return _GitDiffGroupHeader(
+      group: group,
+      collapsed: section.collapsed,
+      busy: busy,
+      onToggleCollapsed: () => onToggleSection(section.key),
+      onStage: () => _stagePath(group, null),
+      onUnstage: () => _unstagePath(group, null),
+      onDiscard: () => _discardPath(group, null),
+      canStage: group.entries.any((entry) => entry.canStageFromParent),
+      canUnstage: group.entries.any((entry) => entry.canUnstageFromParent),
+      canDiscard: group.entries.any((entry) => entry.canDiscardFromParent),
+    );
+  }
+
+  List<Widget> _buildRowSlivers(_GitChangeSection section) {
+    final group = section.group;
+    final slivers = <Widget>[];
+    for (final run in _changeRowRuns(
+      section.rows,
+      expandedSubmodules: expandedSubmodules,
+    )) {
+      slivers.add(
+        _GitChangeRowSliver(
+          // The position keeps the rows of a run mounted when a refresh changes
+          // which file comes first.
+          key: ValueKey<String>('${section.key}:rows:${slivers.length}'),
+          run: run,
+          itemBuilder: (row) => _buildRow(group, row),
+        ),
+      );
+      if (run.expandedSubmodule case final row?) {
+        slivers.add(
+          _SubmoduleChanges(
+            key: ValueKey<String>('${section.key}:submodule:${row.key}'),
             workspaceId: workspaceId,
-            group: group,
             workspacePath: workspacePath,
-            viewMode: viewMode,
+            entry: row.entry,
+            depth: row.depth + 1,
             busy: busy,
-            collapsed: collapsedSections.contains(_sectionKeyForGroup(group)),
-            collapsedTreeNodes: collapsedTreeNodes,
-            expandedSubmodules: expandedSubmodules,
-            onToggleSection: onToggleSection,
-            onToggleTreeNode: onToggleTreeNode,
-            onToggleSubmodule: onToggleSubmodule,
             onOpenGitDiff: onOpenGitDiff,
             onOpenFile: onOpenFile,
             onComment: onComment,
             onRevealInExplorer: onRevealInExplorer,
-            onStage: onStage,
-            onUnstage: onUnstage,
-            onDiscard: onDiscard,
-            onStageArea: onStageArea,
-            onUnstageArea: onUnstageArea,
-            onDiscardArea: onDiscardArea,
-            onStagePath: onStagePath,
-            onUnstagePath: onUnstagePath,
-            onDiscardPath: onDiscardPath,
           ),
-      ],
-    );
-  }
-}
-
-class const _GitDiffGroup({
-  required final String workspaceId,
-  required final GitChangeGroup group,
-  required final String workspacePath,
-  required final GitDiffViewMode viewMode,
-  required final bool busy,
-  required final bool collapsed,
-  required final Set<String> collapsedTreeNodes,
-  required final Set<String> expandedSubmodules,
-  required final ValueChanged<String> onToggleSection,
-  required final ValueChanged<String> onToggleTreeNode,
-  required final ValueChanged<GitChangeEntry> onToggleSubmodule,
-  required final OpenGitDiffTabCallback onOpenGitDiff,
-  final ValueChanged<String>? onOpenFile,
-  required final ValueChanged<GitChangeEntry> onComment,
-  required final ValueChanged<String> onRevealInExplorer,
-  required final ValueChanged<GitChangeEntry> onStage,
-  required final ValueChanged<GitChangeEntry> onUnstage,
-  required final ValueChanged<GitChangeEntry> onDiscard,
-  required final void Function(GitChangeArea area, String? filePath)
-  onStageArea,
-  required final void Function(GitChangeArea area, String? filePath)
-  onUnstageArea,
-  required final void Function(GitChangeArea area, String? filePath)
-  onDiscardArea,
-  required final ValueChanged<String?> onStagePath,
-  required final ValueChanged<String?> onUnstagePath,
-  required final ValueChanged<String?> onDiscardPath,
-}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    if (group.entries.isEmpty) {
-      return const SizedBox.shrink();
+        );
+      }
     }
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AleraTokens.space8),
-      child: Column(
-        crossAxisAlignment: .stretch,
-        children: <Widget>[
-          _GitDiffGroupHeader(
-            group: group,
-            collapsed: collapsed,
-            busy: busy,
-            onToggleCollapsed: () =>
-                onToggleSection(_sectionKeyForGroup(group)),
-            onStage: () => group.unified
-                ? onStagePath(null)
-                : onStageArea(group.area, null),
-            onUnstage: () => group.unified
-                ? onUnstagePath(null)
-                : onUnstageArea(group.area, null),
-            onDiscard: () => group.unified
-                ? onDiscardPath(null)
-                : onDiscardArea(group.area, null),
-            canStage: group.entries.any((entry) => entry.canStageFromParent),
-            canUnstage: group.entries.any(
-              (entry) => entry.canUnstageFromParent,
-            ),
-            canDiscard: group.entries.any(
-              (entry) => entry.canDiscardFromParent,
-            ),
-          ),
-          if (!collapsed) ...<Widget>[
-            if (viewMode == GitDiffViewMode.flat)
-              for (final entry in group.entries) ...<Widget>[
-                _GitDiffFileRow(
-                  workspaceId: workspaceId,
-                  entry: entry,
-                  absolutePath: _terminalPathForGitEntry(
-                    workspacePath,
-                    entry.path,
-                  ),
-                  depth: 0,
-                  showRelativePath: true,
-                  showAreaMarker: group.unified,
-                  busy: busy,
-                  onOpenFile: onOpenFile == null
-                      ? null
-                      : () => onOpenFile!(entry.path),
-                  onComment: () => onComment(entry),
-                  onRevealInExplorer: () => onRevealInExplorer(entry.path),
-                  onStage: onStage,
-                  onUnstage: onUnstage,
-                  onDiscard: onDiscard,
-                  submoduleExpanded: expandedSubmodules.contains(entry.id),
-                  onToggleSubmodule: () => onToggleSubmodule(entry),
-                  onTap: entry.isSubmoduleWorktreeOnly
-                      ? () => onToggleSubmodule(entry)
-                      : () => unawaited(
-                          onOpenGitDiff(
-                            relativePath: entry.path,
-                            area: entry.area,
-                            scope: .file,
-                            preview: true,
-                          ),
-                        ),
-                ),
-                if (entry.isExpandableSubmodule &&
-                    expandedSubmodules.contains(entry.id))
-                  _SubmoduleChanges(
-                    workspaceId: workspaceId,
-                    workspacePath: workspacePath,
-                    entry: entry,
-                    depth: 1,
-                    busy: busy,
-                    onOpenGitDiff: onOpenGitDiff,
-                    onOpenFile: onOpenFile,
-                    onComment: onComment,
-                    onRevealInExplorer: onRevealInExplorer,
-                  ),
-              ]
-            else
-              _GitDiffTree(
-                workspaceId: workspaceId,
-                workspacePath: workspacePath,
-                area: group.area,
-                rows: group.treeRows,
-                busy: busy,
-                collapsedTreeNodes: collapsedTreeNodes,
-                expandedSubmodules: expandedSubmodules,
-                onToggleTreeNode: onToggleTreeNode,
-                onToggleSubmodule: onToggleSubmodule,
-                onOpenGitDiff: onOpenGitDiff,
-                onOpenFile: onOpenFile,
-                onComment: onComment,
-                onRevealInExplorer: onRevealInExplorer,
-                onStage: onStage,
-                onUnstage: onUnstage,
-                onDiscard: onDiscard,
-                onStageArea: onStageArea,
-                onUnstageArea: onUnstageArea,
-                onDiscardArea: onDiscardArea,
-                showAreaMarker: group.unified,
-                unified: group.unified,
-                onStagePath: onStagePath,
-                onUnstagePath: onUnstagePath,
-                onDiscardPath: onDiscardPath,
+    return slivers;
+  }
+
+  Widget _buildRow(GitChangeGroup group, _GitChangeRow row) {
+    return switch (row) {
+      _GitFileChangeRow() => _buildFileRow(group, row),
+      _GitDirectoryChangeRow() => _buildDirectoryRow(group, row),
+    };
+  }
+
+  Widget _buildFileRow(GitChangeGroup group, _GitFileChangeRow row) {
+    final entry = row.entry;
+    return _GitDiffFileRow(
+      workspaceId: workspaceId,
+      entry: entry,
+      absolutePath: _terminalPathForGitEntry(workspacePath, entry.path),
+      depth: row.depth,
+      showRelativePath: viewMode == GitDiffViewMode.flat,
+      showAreaMarker: group.unified,
+      busy: busy,
+      onOpenFile: onOpenFile == null ? null : () => onOpenFile!(entry.path),
+      onComment: () => onComment(entry),
+      onRevealInExplorer: () => onRevealInExplorer(entry.path),
+      onStage: onStage,
+      onUnstage: onUnstage,
+      onDiscard: onDiscard,
+      submoduleExpanded: expandedSubmodules.contains(entry.id),
+      onToggleSubmodule: () => onToggleSubmodule(entry),
+      onTap: entry.isSubmoduleWorktreeOnly
+          ? () => onToggleSubmodule(entry)
+          : () => unawaited(
+              onOpenGitDiff(
+                relativePath: entry.path,
+                area: entry.area,
+                scope: .file,
+                preview: true,
               ),
-          ],
-        ],
-      ),
+            ),
     );
   }
+
+  Widget _buildDirectoryRow(GitChangeGroup group, _GitDirectoryChangeRow row) {
+    final path = row.row.path;
+    final nodeKey = _treeNodeKey(group, path);
+    return _GitDiffDirectoryRow(
+      workspaceId: workspaceId,
+      row: row.row,
+      absolutePath: _terminalPathForGitEntry(workspacePath, path),
+      busy: busy,
+      collapsed: collapsedTreeNodes.contains(nodeKey),
+      canStage: row.capabilities.canStage,
+      canUnstage: row.capabilities.canUnstage,
+      canDiscard: row.capabilities.canDiscard,
+      onTap: () => onToggleTreeNode(nodeKey),
+      onOpenFile: null,
+      onRevealInExplorer: () => onRevealInExplorer(path),
+      onStage: () => _stagePath(group, path),
+      onUnstage: () => _unstagePath(group, path),
+      onDiscard: () => _discardPath(group, path),
+    );
+  }
+
+  void _stagePath(GitChangeGroup group, String? path) =>
+      group.unified ? onStagePath(path) : onStageArea(group.area, path);
+
+  void _unstagePath(GitChangeGroup group, String? path) =>
+      group.unified ? onUnstagePath(path) : onUnstageArea(group.area, path);
+
+  void _discardPath(GitChangeGroup group, String? path) =>
+      group.unified ? onDiscardPath(path) : onDiscardArea(group.area, path);
 }
 
 String _sectionKeyForGroup(GitChangeGroup group) {
   return group.unified ? 'section:unified' : 'section:${group.area.key}';
+}
+
+String _treeNodeKey(GitChangeGroup group, String path) {
+  return 'folder:${group.unified ? 'unified' : group.area.key}:$path';
 }
 
 class const _GitDiffGroupHeader({

@@ -39,6 +39,7 @@ import 'package:alera/src/shared/infra/git/git_exception.dart';
 import 'package:alera/src/shared/infra/git/git_history_graph.dart';
 import 'package:alera/src/shared/infra/git/git_providers.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:alera/src/features/workbench/presentation/git_change_status_style.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -47,6 +48,8 @@ import 'package:flutter/services.dart';
 
 part 'workspace_git_diff_panel_types.dart';
 part 'workspace_git_diff_panel_groups.dart';
+part 'workspace_git_diff_panel_change_rows.dart';
+part 'workspace_git_diff_panel_row_focus.dart';
 part 'workspace_git_diff_panel_rows.dart';
 part 'workspace_git_diff_panel_amend_dialog.dart';
 part 'workspace_git_diff_panel_stash_dialog.dart';
@@ -105,6 +108,7 @@ class _WorkspaceGitDiffPanelState extends ConsumerState<WorkspaceGitDiffPanel> {
       <String, GitCommitCompareResult>{};
   int _commitMessageGenerationId = 0;
   final _GitDiffPreviewOpening _previewOpening = _GitDiffPreviewOpening();
+  final _VisibleGroupsCache _visibleGroups = _VisibleGroupsCache();
 
   @override
   void initState() {
@@ -594,13 +598,6 @@ class _WorkspaceGitDiffPanelState extends ConsumerState<WorkspaceGitDiffPanel> {
     );
   }
 
-  List<GitChangeGroup> _groupsFor(GitStatusResult status) {
-    if (widget.groupMode == GitDiffGroupMode.unified) {
-      return GitChangeGroup.unifiedFromEntries(status.entries);
-    }
-    return status.effectiveGroups;
-  }
-
   void _toggleSectionCollapsed(String key) {
     setState(() {
       if (!_collapsedSections.add(key)) {
@@ -669,17 +666,15 @@ class _WorkspaceGitDiffPanelState extends ConsumerState<WorkspaceGitDiffPanel> {
     if (state == null) {
       return const <String>{};
     }
-    final status = _filteredStatus(state.status);
     final keys = <String>{};
-    for (final group in _groupsFor(status)) {
+    for (final group in _groupsFor(state.status)) {
       if (group.entries.isEmpty) {
         continue;
       }
       keys.add(_sectionKeyForGroup(group));
-      final folderAreaKey = group.unified ? 'unified' : group.area.key;
       for (final row in group.treeRows) {
         if (row.kind == GitChangeTreeRowKind.directory) {
-          keys.add('folder:$folderAreaKey:${row.path}');
+          keys.add(_treeNodeKey(group, row.path));
         }
       }
     }

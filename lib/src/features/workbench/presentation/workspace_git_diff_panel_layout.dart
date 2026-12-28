@@ -24,7 +24,6 @@ extension on _WorkspaceGitDiffPanelState {
                 allCollapsed: _allVisibleNodesCollapsed(state.asData?.value),
                 filterVisible: _isFilterVisible,
                 sourceControlRootLabel: widget.sourceControlScope.relativeRoot,
-                onMessageChanged: _markDirty,
                 onGenerateCommitMessage: () =>
                     unawaited(_generateCommitMessage()),
                 onCancelGenerateCommitMessage: _cancelGenerateCommitMessage,
@@ -91,14 +90,39 @@ extension on _WorkspaceGitDiffPanelState {
     );
   }
 
+  /// The groups the filter shows. Sorting thousands of files into groups and
+  /// folders is done once per status, not once per rebuild.
+  List<GitChangeGroup> _groupsFor(GitStatusResult status) {
+    return _visibleGroups.read(
+      status,
+      query: _filterController.text.trim().toLowerCase(),
+      groupMode: widget.groupMode,
+      compute: () {
+        final visible = _filteredStatus(status);
+        return widget.groupMode == GitDiffGroupMode.unified
+            ? GitChangeGroup.unifiedFromEntries(visible.entries)
+            : visible.effectiveGroups;
+      },
+    );
+  }
+
   Widget _buildChangesList(AsyncValue<WorkspaceSourceControlState> state) {
-    return state.when(
+    var sections = const <_GitChangeSection>[];
+    final list = state.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (error, _) => _GitDiffMessage(message: _messageFor(error)),
       data: (data) {
-        final status = _filteredStatus(data.status);
-        final entries = status.entries;
-        if (entries.isEmpty) {
+        sections = <_GitChangeSection>[
+          for (final group in _groupsFor(data.status))
+            if (group.entries.isNotEmpty)
+              _GitChangeSection.of(
+                group,
+                viewMode: widget.viewMode,
+                collapsedSections: _collapsedSections,
+                collapsedTreeNodes: _collapsedTreeNodes,
+              ),
+        ];
+        if (sections.isEmpty) {
           return _GitDiffMessage(
             message: _filterController.text.trim().isEmpty
                 ? 'No changes'
@@ -108,11 +132,10 @@ extension on _WorkspaceGitDiffPanelState {
         final filtered = _filterController.text.trim().isNotEmpty;
         return _GitDiffGroups(
           workspaceId: widget.workspace.id,
-          groups: _groupsFor(status),
+          sections: sections,
           workspacePath: widget.sourceControlScope.path,
           viewMode: widget.viewMode,
           busy: data.isBusy,
-          collapsedSections: _collapsedSections,
           collapsedTreeNodes: _collapsedTreeNodes,
           expandedSubmodules: _expandedSubmodules,
           onToggleSection: _toggleSectionCollapsed,
@@ -140,5 +163,34 @@ extension on _WorkspaceGitDiffPanelState {
         );
       },
     );
+    return _ChangesListFocus(
+      workspacePath: widget.sourceControlScope.path,
+      sections: sections,
+      child: list,
+    );
+  }
+}
+
+class _VisibleGroupsCache {
+  GitStatusResult? _status;
+  String? _query;
+  GitDiffGroupMode? _groupMode;
+  List<GitChangeGroup> _groups = const <GitChangeGroup>[];
+
+  List<GitChangeGroup> read(
+    GitStatusResult status, {
+    required String query,
+    required GitDiffGroupMode groupMode,
+    required List<GitChangeGroup> Function() compute,
+  }) {
+    if (!identical(status, _status) ||
+        query != _query ||
+        groupMode != _groupMode) {
+      _groups = compute();
+      _status = status;
+      _query = query;
+      _groupMode = groupMode;
+    }
+    return _groups;
   }
 }

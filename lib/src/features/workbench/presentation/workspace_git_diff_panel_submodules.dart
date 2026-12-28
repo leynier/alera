@@ -1,6 +1,8 @@
 part of 'workspace_git_diff_panel.dart';
 
+/// The sliver with the changes inside an expanded submodule.
 class const _SubmoduleChanges({
+  super.key,
   required final String workspaceId,
   required final String workspacePath,
   required final GitChangeEntry entry,
@@ -21,56 +23,63 @@ class const _SubmoduleChanges({
       ),
     );
     return status.when(
-      loading: () => _SubmoduleFeedbackRow(
-        depth: depth,
-        message: 'Loading submodule changes…',
+      loading: () => SliverToBoxAdapter(
+        child: _SubmoduleFeedbackRow(
+          depth: depth,
+          message: 'Loading submodule changes…',
+        ),
       ),
-      error: (error, _) => _SubmoduleFeedbackRow(
-        depth: depth,
-        message: 'Could not load submodule changes',
-        tooltip: userFacingErrorMessage(error),
+      error: (error, _) => SliverToBoxAdapter(
+        child: _SubmoduleFeedbackRow(
+          depth: depth,
+          message: 'Could not load submodule changes',
+          tooltip: userFacingErrorMessage(error),
+        ),
       ),
       data: (result) {
         if (result.entries.isEmpty) {
-          return _SubmoduleFeedbackRow(
-            depth: depth,
-            message: 'No changes in submodule',
+          return SliverToBoxAdapter(
+            child: _SubmoduleFeedbackRow(
+              depth: depth,
+              message: 'No changes in submodule',
+            ),
           );
         }
-        return Column(
-          crossAxisAlignment: .stretch,
-          children: <Widget>[
-            for (final child in result.entries)
-              _GitDiffFileRow(
-                workspaceId: workspaceId,
-                entry: child,
-                absolutePath: _terminalPathForGitEntry(
-                  workspacePath,
-                  child.path,
-                ),
-                depth: depth,
-                showRelativePath: true,
-                busy: busy,
-                onOpenFile: onOpenFile == null
-                    ? null
-                    : () => onOpenFile!(child.path),
-                onComment: () => onComment(child),
-                onRevealInExplorer: () => onRevealInExplorer(child.path),
-                onStage: (_) {},
-                onUnstage: (_) {},
-                onDiscard: (_) {},
-                onTap: () => unawaited(
-                  onOpenGitDiff(
-                    relativePath: child.path,
-                    area: child.area,
-                    scope: .file,
-                    preview: true,
-                  ),
-                ),
-              ),
-          ],
+        final keys = _UniqueKeys();
+        return SliverList(
+          delegate: _lazyRowDelegate(
+            keys: <String>[
+              for (final child in result.entries) keys.of(child.id),
+            ],
+            itemBuilder: (index) => _buildRow(result.entries[index]),
+          ),
         );
       },
+    );
+  }
+
+  Widget _buildRow(GitChangeEntry child) {
+    return _GitDiffFileRow(
+      workspaceId: workspaceId,
+      entry: child,
+      absolutePath: _terminalPathForGitEntry(workspacePath, child.path),
+      depth: depth,
+      showRelativePath: true,
+      busy: busy,
+      onOpenFile: onOpenFile == null ? null : () => onOpenFile!(child.path),
+      onComment: () => onComment(child),
+      onRevealInExplorer: () => onRevealInExplorer(child.path),
+      onStage: (_) {},
+      onUnstage: (_) {},
+      onDiscard: (_) {},
+      onTap: () => unawaited(
+        onOpenGitDiff(
+          relativePath: child.path,
+          area: child.area,
+          scope: .file,
+          preview: true,
+        ),
+      ),
     );
   }
 }

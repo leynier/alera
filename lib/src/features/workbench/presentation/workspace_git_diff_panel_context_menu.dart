@@ -25,6 +25,9 @@ Future<void> _showGitChangeContextMenu(
   required VoidCallback onUnstage,
   required VoidCallback onDiscard,
 }) async {
+  // The list, not the row: a refresh can move the row out of the built range
+  // while its menu is open, and the chosen action must still run on its file.
+  final list = Scrollable.of(context).context;
   final selected = await showMenu<_GitChangeContextAction>(
     context: context,
     position: .fromLTRB(position.dx, position.dy, position.dx, position.dy),
@@ -71,7 +74,7 @@ Future<void> _showGitChangeContextMenu(
         ),
     ],
   );
-  if (selected == null || !context.mounted) {
+  if (selected == null || !list.mounted) {
     return;
   }
   switch (selected) {

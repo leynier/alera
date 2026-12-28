@@ -12,7 +12,6 @@ class const _SourceControlToolbar({
   required final bool allCollapsed,
   required final bool filterVisible,
   required final String? sourceControlRootLabel,
-  required final VoidCallback onMessageChanged,
   required final VoidCallback onGenerateCommitMessage,
   required final VoidCallback onCancelGenerateCommitMessage,
   required final VoidCallback onFilterChanged,
@@ -35,16 +34,11 @@ class const _SourceControlToolbar({
     final hasConflicts = data?.repositoryState.hasConflicts ?? false;
     final canGenerateCommitMessage =
         aiAssistSettings.enabled && !busy && !hasConflicts && hasStagedChanges;
-    final canCommit =
+    bool canCommit() =>
         !busy &&
         !hasConflicts &&
         hasStagedChanges &&
         messageController.text.trim().isNotEmpty;
-    final primaryAction = _primaryActionFor(
-      data,
-      busy: busy,
-      canCommit: canCommit,
-    );
     final branchDetails = data == null
         ? ''
         : _repoSummary(data, sourceControlRootLabel, includeBranch: false);
@@ -158,9 +152,8 @@ class const _SourceControlToolbar({
             focusNode: messageFocusNode,
             enabled: !busy,
             generating: generatingCommitMessage,
-            onChanged: (_) => onMessageChanged(),
             onSubmitted: (_) {
-              if (canCommit) {
+              if (canCommit()) {
                 onPrimaryAction(.commit);
               }
             },
@@ -169,14 +162,26 @@ class const _SourceControlToolbar({
           Row(
             children: <Widget>[
               Expanded(
-                child: _PrimaryActionButton(
-                  action: primaryAction,
-                  state: data,
-                  busy: busy,
-                  onPressed: primaryAction == null
-                      ? null
-                      : () => onPrimaryAction(primaryAction),
-                  onSelected: onSelectMenuAction,
+                // Only this button depends on the message: a key must not
+                // rebuild the changes list below the toolbar.
+                child: ListenableBuilder(
+                  listenable: messageController,
+                  builder: (context, _) {
+                    final primaryAction = _primaryActionFor(
+                      data,
+                      busy: busy,
+                      canCommit: canCommit(),
+                    );
+                    return _PrimaryActionButton(
+                      action: primaryAction,
+                      state: data,
+                      busy: busy,
+                      onPressed: primaryAction == null
+                          ? null
+                          : () => onPrimaryAction(primaryAction),
+                      onSelected: onSelectMenuAction,
+                    );
+                  },
                 ),
               ),
             ],
