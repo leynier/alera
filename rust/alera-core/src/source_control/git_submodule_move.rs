@@ -1,12 +1,12 @@
-use std::collections::HashSet;
 use std::path::Path;
 
 use git2::{build::CheckoutBuilder, Object, ObjectType, Oid, Repository};
 
+use super::super::unsaved_places::{tracked_names, unsaved_places};
 use super::super::working_tree_aside::{keep_other_names, reject_locked_index};
 use super::super::working_tree_case_names::reject_confused_checkout;
+use super::super::working_tree_left::quoted;
 use super::super::working_tree_named_path::git_path;
-use super::super::working_tree_occupied::is_occupied_on_disk;
 use super::{GitError, GitErrorKind};
 
 /// A submodule that can go back to a commit: everything that can refuse it is
@@ -72,22 +72,16 @@ fn written_names(child: &Repository, target: &Object<'_>) -> Result<Vec<Vec<u8>>
 /// Refuses when a file that comes back would replace one that Git does not
 /// track, which status leaves out when Git ignores it.
 fn reject_occupied_places(child: &Repository, target: &Object<'_>) -> Result<(), GitError> {
-    let index = child.index().map_err(GitError::from_git2)?;
-    let tracked = index.iter().map(|entry| entry.path).collect::<HashSet<_>>();
+    let tracked = tracked_names(child)?;
+    let mut names = written_names(child, target)?;
+    names.retain(|name| !tracked.contains(name));
     let workdir = child.workdir().unwrap_or_else(|| Path::new(""));
-    for name in written_names(child, target)? {
-        if tracked.contains(&name) {
-            continue;
-        }
-        let holds_a_file = std::fs::symlink_metadata(workdir.join(git_path(&name)?))
-            .is_ok_and(|metadata| !metadata.is_dir());
-        if holds_a_file || is_occupied_on_disk(workdir, &name, &tracked)? {
-            let name = String::from_utf8_lossy(&name);
-            return Err(GitError::new(
-                GitErrorKind::Conflict,
-                format!("A submodule has a file that Git does not track in the place of \"{name}\". Nothing was discarded. Move that file first."),
-            ));
-        }
+    let places = unsaved_places(workdir, &names, &tracked)?;
+    if !places.is_empty() {
+        return Err(GitError::new(
+            GitErrorKind::Conflict,
+            format!("A submodule has files that Git does not track in these places: {}. Nothing was discarded. Move those files first.", quoted(&places)),
+        ));
     }
     Ok(())
 }

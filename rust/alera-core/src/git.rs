@@ -58,7 +58,8 @@ use repository::{
     unique_worktree_admin_name,
 };
 pub use repository_metadata::{
-    current_branch, is_worktree_clean, project_checkout_branch, repository_remote_url,
+    current_branch, has_no_changes_to_move, is_worktree_clean, project_checkout_branch,
+    repository_remote_url,
 };
 pub use workspace_relocation_checkout::{
     checkout_commit, checkouts_share_repository, create_workspace_relocation_worktree,
@@ -70,8 +71,8 @@ pub use workspace_relocation_snapshot::{
 };
 pub use worktree_handoff::{
     apply_handoff_stash, branch_checkout_path, default_branch, detach_head, set_head_to_branch,
-    stash_for_handoff, stash_include_untracked, stash_pop, validate_handoff_removal,
-    validate_handoff_state, validate_no_ignored_handoff_files,
+    stash_for_handoff, stash_include_untracked, stash_pop, validate_handoff_changes,
+    validate_handoff_removal, validate_handoff_state, validate_no_ignored_handoff_files,
 };
 pub use worktree_setup_protection::validate_relocated_setup_copy;
 

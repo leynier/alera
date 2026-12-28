@@ -164,6 +164,6 @@ pub(super) fn reject_locked_index(repo: &Repository) -> Result<(), GitError> {
     }
     Err(GitError::new(
         GitErrorKind::Conflict,
-        "Another Git process is using this repository. Nothing was discarded. Try again when it has finished. If none is running, remove the file index.lock from its Git folder.",
+        "Another Git process is using this repository. Nothing was changed. Try again when it has finished. If none is running, remove the file index.lock from its Git folder.",
     ))
 }

@@ -104,7 +104,7 @@ fn other_files_text(names: &[impl AsRef<str>]) -> String {
     )
 }
 
-pub(super) fn quoted(names: &[impl AsRef<str>]) -> String {
+pub(crate) fn quoted(names: &[impl AsRef<str>]) -> String {
     names
         .iter()
         .map(|name| format!("\"{}\"", name.as_ref()))
