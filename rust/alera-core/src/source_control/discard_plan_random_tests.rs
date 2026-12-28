@@ -4,7 +4,7 @@
 //! `DISCARD_FIRST` other ones.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::os::unix::fs::{symlink, MetadataExt};
+use std::os::unix::fs::{symlink, MetadataExt, PermissionsExt};
 
 use super::action_scope_tests::Checkout;
 use super::*;
@@ -37,7 +37,8 @@ impl Random {
 fn clear_place(checkout: &Checkout, name: &str) {
     let place = checkout.root.join(name);
     for blocker in place.ancestors().take_while(|it| *it != checkout.root) {
-        if blocker.is_file() || blocker == place {
+        let is_file = blocker.symlink_metadata().is_ok_and(|it| !it.is_dir());
+        if is_file || blocker == place {
             let _ = std::fs::remove_file(blocker);
             let _ = std::fs::remove_dir_all(blocker);
         }
@@ -68,6 +69,26 @@ fn change_files(checkout: &Checkout, random: &mut Random) {
                 clear_place(checkout, name);
                 checkout.write(name, &text);
             }
+        }
+    }
+}
+
+/// Files that become links or executable, and the reverse.
+fn change_kinds(checkout: &Checkout, random: &mut Random) {
+    for _ in 0..random.below(4) {
+        let place = checkout.root.join(NAMES[random.below(NAMES.len())]);
+        let Ok(metadata) = place.symlink_metadata() else {
+            continue;
+        };
+        if metadata.is_symlink() {
+            std::fs::remove_file(&place).unwrap();
+            std::fs::write(&place, random.text()).unwrap();
+        } else if metadata.is_file() && random.below(2) == 0 {
+            std::fs::remove_file(&place).unwrap();
+            symlink(["top", "nowhere"][random.below(2)], &place).unwrap();
+        } else if metadata.is_file() {
+            let mode = metadata.permissions().mode() ^ 0o111;
+            std::fs::set_permissions(&place, std::fs::Permissions::from_mode(mode)).unwrap();
         }
     }
 }
@@ -114,13 +135,16 @@ fn random_state(random: &mut Random) -> Checkout {
         checkout.write(name, &random.text());
     }
     change_files(&checkout, random);
+    change_kinds(&checkout, random);
     symlink("top", checkout.root.join("link")).unwrap();
     checkout.commit_all();
     if random.below(3) > 0 {
         change_files(&checkout, random);
+        change_kinds(&checkout, random);
         git_stage(checkout.path(), None).unwrap();
     }
     change_files(&checkout, random);
+    change_kinds(&checkout, random);
     for folder in ["p", "p/s", "q", "lib"] {
         if checkout.root.join(folder).is_dir() && random.below(3) == 0 {
             checkout.write(format!("{folder}/x.log"), "ignored work");
@@ -221,6 +245,43 @@ fn named_files(rows: &[GitChangeEntry], form: Form, text: Option<&str>) -> BTree
     named.iter().map(|row| row.path.clone()).collect()
 }
 
+/// One line for each part of a state, for the message of a failure.
+fn describe(
+    rows: &[GitChangeEntry],
+    before: &Contents,
+    index: &Contents,
+    after: &Contents,
+    root: &Path,
+) -> String {
+    let line = |contents: &Contents| {
+        let entries = contents.iter().map(|(name, content)| {
+            let content = String::from_utf8_lossy(content);
+            format!("{name}={}", content.lines().last().unwrap_or_default())
+        });
+        entries.collect::<Vec<_>>().join(", ")
+    };
+    let mode = |name: &String| {
+        let metadata = root.join(name).symlink_metadata().ok()?;
+        Some(format!("{name}:{:o}", metadata.permissions().mode()))
+    };
+    let rows = rows
+        .iter()
+        .map(|row| {
+            format!(
+                "{:?} {:?} {} from {:?}",
+                row.area, row.status, row.path, row.old_path
+            )
+        })
+        .collect::<Vec<_>>();
+    format!(
+        "\nrows {rows:#?}\nbefore {}\nindex {}\nafter {}\nmodes {:?}",
+        line(before),
+        line(index),
+        line(after),
+        after.keys().filter_map(mode).collect::<Vec<_>>()
+    )
+}
+
 fn check(checkout: &Checkout, rows: &[GitChangeEntry], form: Form, text: Option<&str>) {
     let checkout = copy(checkout);
     let repo = checkout.repo();
@@ -237,7 +298,8 @@ fn check(checkout: &Checkout, rows: &[GitChangeEntry], form: Form, text: Option<
     };
     let after = on_disk(&checkout);
     let named = named_files(rows, form, text);
-    let label = format!("{form:?} {text:?} {result:?} {rows:#?}");
+    let label = describe(rows, &before, &index, &after, checkout.root.as_path());
+    let label = format!("{form:?} {text:?} {result:?} {label}");
 
     assert!(checkout.index() == index_before, "index changed: {label}");
     for (name, content) in &before {
@@ -257,18 +319,32 @@ fn check(checkout: &Checkout, rows: &[GitChangeEntry], form: Form, text: Option<
             "wrote {name}: {label}"
         );
     }
-    // Git lists a link in the place of a file as both, a new file and a deleted
-    // one. The section of new files only removes it.
-    let is_done = |name: &String| {
-        let only_removes = form == Form::Area(GitChangeArea::Untracked);
-        after.get(name) == index.get(name) || (only_removes && !after.contains_key(name))
+    let entries = repo.index().unwrap();
+    let has_staged_mode = |name: &String| {
+        let staged = entries.get_path(Path::new(name), 0).map(|entry| entry.mode);
+        let metadata = checkout.root.join(name).symlink_metadata();
+        staged.zip(metadata.ok()).is_none_or(|(staged, metadata)| {
+            let is_executable = metadata.permissions().mode() & 0o111 != 0;
+            match staged {
+                0o120000 => metadata.is_symlink(),
+                _ => metadata.is_file() && is_executable == (staged == 0o100755),
+            }
+        })
     };
+    let is_done = |name: &String| after.get(name) == index.get(name) && has_staged_mode(name);
     match (&result, text) {
         (Err(_), Some(_)) => assert!(after == before, "changed after a refusal: {label}"),
         (Err(error), None) => {
             for name in &named {
                 let is_done = is_done(name);
-                let is_told = error.context.contains(&format!("\"{name}\""));
+                // A move that is kept is told by its new name.
+                let moves = rows
+                    .iter()
+                    .filter(|row| row.old_path.as_ref() == Some(name))
+                    .map(|row| &row.path);
+                let is_told = moves
+                    .chain([name])
+                    .any(|name| error.context.contains(&format!("\"{name}\"")));
                 assert!(is_done || is_told, "not told about {name}: {label}");
             }
         }

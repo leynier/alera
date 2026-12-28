@@ -5,11 +5,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::git_diff_impl::git_exact_changes::ExactChange;
 use super::git_diff_impl::git_submodule_move::SubmoduleMove;
 use super::working_tree_aside::{leads_to_another_file, reject_locked_index, FilesAside};
-use super::working_tree_left::{LeftChange, LeftReason};
+use super::working_tree_left::{quoted, LeftChange, LeftReason};
 use super::working_tree_named_path::ActionTarget;
-use super::working_tree_occupied::{
-    folders_above, is_folder_in, is_occupied_on_disk, shares_place,
-};
+use super::working_tree_occupied::{folders_above, is_occupied_on_disk, shares_place};
 use super::working_tree_removal::{check_file_name, remove_workspace_file};
 use super::working_tree_stage::{finish, ScopedAction};
 use super::*;
@@ -79,6 +77,17 @@ fn split_off_kept(
     let case_names = action.case_names(&changes)?;
     let workdir = repo.workdir().map(Path::to_path_buf).unwrap_or_default();
     let head = repo.head().ok().and_then(|head| head.peel_to_tree().ok());
+    let index = &repo.index().map_err(GitError::from_git2)?;
+    let holds_a_file =
+        |name: &[u8]| git_path(name).is_ok_and(|name| is_file_at(&workdir.join(name)));
+    // A link in the place of a folder leads elsewhere.
+    let is_in_its_folder = |name: &[u8]| !folders_above(name).any(holds_a_file);
+    let is_not_written = |name: &[u8]| {
+        let is_written_over = is_in_its_folder(name)
+            && holds_a_file(name)
+            && git_path(name).is_ok_and(|name| !leads_to_another_file(&workdir.join(name)));
+        has_other_kind(head.as_ref(), index, name, is_written_over)
+    };
     let reason_to_keep = |change: &ExactChange, removed: &HashSet<Vec<u8>>| {
         let name = action.repo_path(&change.path);
         let is_folder = || {
@@ -91,6 +100,10 @@ fn split_off_kept(
             // Git lists a folder only when it is another repository.
             return Some(LeftReason::Repository);
         }
+        let is_submodule = change.entry.submodule.is_some();
+        if !is_submodule && is_tracked(index, &name) && is_not_written(&name) {
+            return Some(LeftReason::CommittedKind);
+        }
         if change.entry.area == GitChangeArea::Untracked {
             // Removing uses the exact name, so only a tracked file is in danger.
             let is_exact = check_file_name(&name).is_ok()
@@ -101,30 +114,26 @@ fn split_off_kept(
         if !action.is_reachable(change, &case_names) {
             return Some(LeftReason::OtherFile);
         }
-        if change.entry.submodule.is_some() {
+        if is_submodule {
             // A submodule is opened by its text, so one that has another is left.
             let is_exact = action.paths.to_repo_path(&change.entry.path).as_bytes() == name;
             return (!is_exact).then_some(LeftReason::OtherFile);
         }
-        let restored = change.old_path.as_ref().unwrap_or(&change.path);
-        if is_folder_in(head.as_ref(), &action.repo_path(restored)) {
-            return Some(LeftReason::CommittedFolder);
+        let restored = action.repo_path(change.old_path.as_ref().unwrap_or(&change.path));
+        if is_not_written(&restored) {
+            return Some(LeftReason::CommittedKind);
         }
         let is_free = action.repo_names(change).iter().all(|name| {
             is_occupied_on_disk(&workdir, name, removed).is_ok_and(|occupied| !occupied)
         });
         // Git lists a replaced file as a deleted and a new one, and the request
         // may name only the first.
-        let restored = action.repo_path(restored);
         let is_missing =
             change.entry.status == GitChangeStatus::Deleted || is_removed_by_discard(change);
-        let holds_a_file =
-            |name: &[u8]| git_path(name).is_ok_and(|name| is_file_at(&workdir.join(name)));
         let is_taken = is_missing
             && !removed.contains(&restored)
-            && holds_a_file(&restored)
-            // A link in the place of a folder leads elsewhere.
-            && !folders_above(&restored).any(holds_a_file);
+            && is_in_its_folder(&restored)
+            && holds_a_file(&restored);
         (!is_free || is_taken).then_some(LeftReason::Occupied)
     };
     // A file that is kept also keeps its place, so nothing can come back there.
@@ -174,10 +183,16 @@ impl DiscardPlan {
         reject_dirty_submodules: bool,
     ) -> Result<Self, GitError> {
         reject_locked_index(&action.repo)?;
+        let index = action.repo.index().map_err(GitError::from_git2)?;
         let mut plan = Self::default();
         for change in changes {
             if is_removed_by_discard(change) {
-                plan.add(&change.path, Planned::Remove);
+                // What takes the place of a tracked file gives it back.
+                let planned = match is_tracked(&index, &action.repo_path(&change.path)) {
+                    true => Planned::Restore,
+                    false => Planned::Remove,
+                };
+                plan.add(&change.path, planned);
                 if let Some(old_path) = &change.old_path {
                     plan.add(old_path, Planned::BringBack);
                 }
@@ -301,7 +316,100 @@ fn restore(action: &ScopedAction, restored: &[(&Vec<u8>, &Planned)]) -> Result<(
     action
         .repo
         .checkout_index(None, Some(&mut checkout))
-        .map_err(GitError::from_git2)
+        .map_err(GitError::from_git2)?;
+    confirm_restored(action, restored)
+}
+
+/// Nothing that was set aside is given up before its replacement is there: a
+/// checkout can leave a path empty without an error.
+fn confirm_restored(
+    action: &ScopedAction,
+    restored: &[(&Vec<u8>, &Planned)],
+) -> Result<(), GitError> {
+    let index = action.repo.index().map_err(GitError::from_git2)?;
+    let mut missing = Vec::new();
+    for (name, _) in restored {
+        let entry = index.get_path(git_path(&action.repo_path(name))?, 0);
+        let Some(entry) = entry.filter(|entry| kind_of(entry.mode) != SUBMODULE) else {
+            continue;
+        };
+        let place = place_of(action, name)?;
+        if is_file_at(&place) {
+            restore_mode(&action.repo, &place, entry.mode)?;
+        } else {
+            missing.push(String::from_utf8_lossy(name));
+        }
+    }
+    if missing.is_empty() {
+        return Ok(());
+    }
+    Err(GitError::new(
+        GitErrorKind::Conflict,
+        format!(
+            "Git did not write the staged content of {}. What was there is back.",
+            quoted(&missing)
+        ),
+    ))
+}
+
+const SUBMODULE: u32 = 0o160000;
+
+/// A file, a link, a folder or a submodule. Executable or not is the same kind.
+fn kind_of(mode: u32) -> u32 {
+    mode & 0o170000
+}
+
+fn is_tracked(index: &Index, name: &[u8]) -> bool {
+    git_path(name).is_ok_and(|name| index.get_path(name, 0).is_some())
+}
+
+/// Whether the last commit has something else than the index at [name], so that
+/// a checkout does not write the staged content: never where it was a folder,
+/// and otherwise only over what stands there.
+fn has_other_kind(
+    head: Option<&git2::Tree<'_>>,
+    index: &Index,
+    name: &[u8],
+    is_written_over: bool,
+) -> bool {
+    let Ok(path) = git_path(name) else {
+        return false;
+    };
+    let committed = head.and_then(|head| head.get_path(path).ok());
+    let staged = index.get_path(path, 0);
+    let (Some(committed), Some(staged)) = (committed, staged) else {
+        return false;
+    };
+    let is_folder = committed.kind() == Some(ObjectType::Tree);
+    let committed = committed.filemode() as u32;
+    is_folder || (kind_of(committed) != kind_of(staged.mode) && !is_written_over)
+}
+
+/// A checkout that writes into a file leaves its mode.
+#[cfg(unix)]
+fn restore_mode(repo: &Repository, path: &Path, mode: u32) -> Result<(), GitError> {
+    use std::os::unix::fs::PermissionsExt;
+
+    let config = repo.config().map_err(GitError::from_git2)?;
+    let metadata = std::fs::symlink_metadata(path).map_err(GitError::from_io)?;
+    if !metadata.is_file() || !config.get_bool("core.filemode").unwrap_or(true) {
+        return Ok(());
+    }
+    let current = metadata.permissions().mode();
+    let wanted = match mode & 0o111 {
+        0 => current & !0o111,
+        _ => current | ((current & 0o444) >> 2),
+    };
+    if wanted == current {
+        return Ok(());
+    }
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(wanted))
+        .map_err(GitError::from_io)
+}
+
+#[cfg(not(unix))]
+fn restore_mode(_: &Repository, _: &Path, _: u32) -> Result<(), GitError> {
+    Ok(())
 }
 
 fn is_file_at(path: &Path) -> bool {
