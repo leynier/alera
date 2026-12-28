@@ -16,6 +16,8 @@ mod action_scope_recovery_tests;
 mod action_scope_repository_tests;
 #[cfg(all(test, target_os = "linux"))]
 mod action_scope_tests;
+#[cfg(all(test, target_os = "linux"))]
+mod any_file_names_tests;
 mod diff_blob;
 #[cfg(all(test, target_os = "linux"))]
 mod discard_links_tests;
