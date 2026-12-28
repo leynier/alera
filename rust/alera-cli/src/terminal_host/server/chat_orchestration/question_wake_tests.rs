@@ -1,3 +1,4 @@
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use alera_core::runtime::ChatOrchestrationTaskStatus as Status;
@@ -5,6 +6,7 @@ use serde_json::{json, Value};
 
 use super::authorization::OrchestrationCaller;
 use super::delegation_tests::delegate_payload;
+use super::monitor_fixture::{answer, observe, NO_RECHECK};
 use super::test_support::{human, TestHarness, TEST_DEADLINE};
 
 const PREFIX: &str = "chat-orchestration-question:";
@@ -241,5 +243,42 @@ async fn notify_never_and_person_owned_tasks_keep_flagging_and_send_nothing() {
             .unwrap()
             .child_needs_input
     );
+    harness.finish().await;
+}
+
+#[tokio::test]
+async fn an_answered_question_that_was_never_sent_ends_the_reads() {
+    let (harness, observed) = observe(TestHarness::new().await, NO_RECHECK);
+    let busy = busy_parent(&harness).await;
+    let (task, child) = delegate(&harness, &busy.agent, "always", None).await;
+    *observed.unreachable.lock().unwrap() = Some(busy.parent.clone());
+    harness
+        .control(&child)
+        .await
+        .request_input(1, "native-question");
+    harness.task_status(&task, Status::NeedsInput).await;
+    tokio::time::timeout(TEST_DEADLINE, async {
+        while !observed
+            .sent_messages
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|(chat, message)| *chat == busy.parent && message.starts_with(PREFIX))
+        {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the question was not sent");
+
+    answer(&harness, &child).await;
+    harness.task_status(&task, Status::Running).await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let reads = observed.snapshot_calls.load(Ordering::Acquire);
+    // Past the backoff of the failed send, with nothing left to read for.
+    tokio::time::sleep(Duration::from_millis(6500)).await;
+
+    let later = observed.snapshot_calls.load(Ordering::Acquire) - reads;
+    assert!(later <= 2, "{later} reads of an answered question");
     harness.finish().await;
 }

@@ -200,10 +200,15 @@ fn a_host_answer_reads_without_the_wire_format_exception_prefix() {
 const REFUSED: &str = "Refusing to start a duplicate host";
 
 fn write_control(runtime_dir: &Path, port: u16) {
+    write_control_of(runtime_dir, port, PROTOCOL_VERSION, std::process::id());
+}
+
+fn write_control_of(runtime_dir: &Path, port: u16, protocol_version: i64, pid: u32) {
     std::fs::write(
         runtime_dir.join(RUNTIME_CONTROL_FILE_NAME),
         serde_json::to_vec(&json!({
-            "protocolVersion": PROTOCOL_VERSION,
+            "protocolVersion": protocol_version,
+            "pid": pid,
             "port": port,
             "token": "token",
             "runtimeCapabilities": [
@@ -302,4 +307,59 @@ async fn a_recycled_process_id_is_not_waited_for() {
     .expect("a process that is not the owner was waited for");
 
     assert!(connected.unwrap().is_none());
+}
+
+#[tokio::test]
+async fn a_live_owner_of_another_protocol_version_is_refused_without_waiting() {
+    for version in [PROTOCOL_VERSION - 1, PROTOCOL_VERSION + 1] {
+        let (dir, _owner) = owned_directory();
+        write_control_of(dir.path(), 1, version, std::process::id());
+
+        let refused = timeout(
+            Duration::from_secs(10),
+            RuntimeHostRpcClient::connect_to_live_owner_within(
+                dir.path(),
+                None,
+                Duration::from_secs(60),
+            ),
+        )
+        .await
+        .expect("an incompatible owner was waited for");
+
+        let error = refused.err().unwrap();
+        assert!(error.to_string().contains(REFUSED), "{error}");
+    }
+}
+
+/// None of these says anything about the host that owns the directory now.
+#[tokio::test]
+async fn a_control_file_that_does_not_describe_the_owner_is_waited_out() {
+    let (stale, empty, partial) = (
+        |dir: &Path| write_control_of(dir, 1, PROTOCOL_VERSION - 1, u32::MAX),
+        |dir: &Path| std::fs::write(dir.join(RUNTIME_CONTROL_FILE_NAME), "").unwrap(),
+        |dir: &Path| {
+            std::fs::write(
+                dir.join(RUNTIME_CONTROL_FILE_NAME),
+                "{\"protocolVersion\": 1, \"pid\"",
+            )
+            .unwrap()
+        },
+    );
+    let leftovers: [&dyn Fn(&Path); 3] = [&stale, &empty, &partial];
+    for leave in leftovers {
+        let (dir, _owner) = owned_directory();
+        leave(dir.path());
+        let (port, server) = start_hello_server().await;
+
+        let (client, ()) = tokio::join!(
+            RuntimeHostRpcClient::connect_to_live_owner(dir.path(), None),
+            async {
+                sleep(Duration::from_millis(200)).await;
+                write_control(dir.path(), port);
+            }
+        );
+
+        assert!(client.unwrap().is_some());
+        server.await.unwrap();
+    }
 }

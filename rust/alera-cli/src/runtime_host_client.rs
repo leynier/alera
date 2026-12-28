@@ -104,6 +104,11 @@ impl RuntimeHostRpcClient {
         persistence::connect_or_start_persistent(runtime_dir).await
     }
 
+    /// Makes sure that a persistent host runs and returns its status.
+    pub(crate) async fn start_persistent(runtime_dir: &Path) -> Result<Value> {
+        persistence::start_persistent(runtime_dir).await
+    }
+
     pub(crate) async fn connect_or_start_mobile(runtime_dir: &Path) -> Result<Self> {
         Self::connect_or_start_with_required_capability(runtime_dir, RUNTIME_HOST_MOBILE_CAPABILITY)
             .await
@@ -297,7 +302,7 @@ impl RuntimeHostRpcClient {
 
         loop {
             let Some(line) = self.reader.next_line().await? else {
-                return Err(anyhow!("runtime host closed the connection"));
+                return Err(anyhow::Error::new(RuntimeHostClosed));
             };
             let frame: RuntimeHostFrame = serde_json::from_str(&line)?;
             if frame.event.is_some() {
@@ -338,6 +343,19 @@ impl std::fmt::Display for RuntimeHostAnswer {
 }
 
 impl std::error::Error for RuntimeHostAnswer {}
+
+/// The host went away before it answered. It may have carried out the request
+/// already, so only a request that changes nothing twice may be repeated.
+#[derive(Debug)]
+struct RuntimeHostClosed;
+
+impl std::fmt::Display for RuntimeHostClosed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("runtime host closed the connection")
+    }
+}
+
+impl std::error::Error for RuntimeHostClosed {}
 
 impl RuntimeHostControl {
     fn is_protocol_compatible(&self) -> bool {

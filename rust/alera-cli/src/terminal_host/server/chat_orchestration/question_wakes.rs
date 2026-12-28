@@ -168,10 +168,12 @@ impl ChatOrchestrationService {
             .filter(|request| is_question(request))
             .filter_map(|request| request["requestId"].as_str().map(ToOwned::to_owned))
             .collect();
+        // A send that failed may still have arrived, and its backoff would keep
+        // the monitor reading after the answer.
         let withdrawn = questions
             .state
             .iter()
-            .any(|(id, state)| matches!(state, QuestionState::Sent) && !open.contains(id));
+            .any(|(id, state)| !matches!(state, QuestionState::Done) && !open.contains(id));
         if !questions.swept || withdrawn {
             self.withdraw_questions(parent, child, &open).await;
             questions.swept = true;
