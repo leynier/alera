@@ -313,6 +313,9 @@ mod push_delivery_chat;
 mod push_delivery_chat_tests;
 pub(crate) mod remote_provider_setup;
 mod remote_relay;
+mod request_path;
+#[cfg(test)]
+mod request_path_tests;
 mod request_payloads;
 mod requests;
 mod resource_requests;

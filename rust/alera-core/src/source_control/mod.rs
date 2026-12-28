@@ -8,6 +8,12 @@ use git2::{
 };
 use serde::{Deserialize, Serialize};
 
+#[cfg(all(test, target_os = "linux"))]
+mod action_scope_random_tests;
+#[cfg(all(test, target_os = "linux"))]
+mod action_scope_repository_tests;
+#[cfg(all(test, target_os = "linux"))]
+mod action_scope_tests;
 mod diff_blob;
 #[cfg(test)]
 mod exact_file_names_tests;
@@ -27,10 +33,15 @@ mod git_range_impl;
 mod remotes;
 mod repository_state;
 mod source_control_actions;
+mod working_tree_case_names;
 mod working_tree_commit;
 mod working_tree_named_path;
+mod working_tree_occupied;
 mod working_tree_paths;
 mod working_tree_remote;
+mod working_tree_removal;
+#[cfg(all(test, target_os = "linux"))]
+mod working_tree_removal_tests;
 mod working_tree_stage;
 mod working_tree_stash;
 mod workspace_comparison;
@@ -56,9 +67,9 @@ pub use source_control_actions::{
     SourceControlActions, SourceControlPrimaryAction,
 };
 pub use working_tree_commit::{git_commit, git_commit_amend};
+use working_tree_named_path::{child_name, git_path};
 use working_tree_paths::{
-    path_is_in_scope, relative_path, repo_path_is_in_scope, scoped_pathspec,
-    workspace_repo_relative_path,
+    path_is_in_scope, relative_path, repo_path_is_in_scope, workspace_repo_relative_path,
 };
 pub use working_tree_remote::{
     git_fetch, git_pull, git_pull_with_progress, git_push, git_push_with_progress,

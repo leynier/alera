@@ -8,34 +8,25 @@ pub(super) fn repo_path_is_in_scope(path: &[u8], scope: &[u8]) -> bool {
     scope == b"." || path_is_in_scope(path, scope)
 }
 
+/// An empty scope holds nothing. The whole workspace is never spelled that way.
 pub(super) fn path_is_in_scope(path: &[u8], scope: &[u8]) -> bool {
-    path.strip_prefix(scope)
-        .is_some_and(|remainder| remainder.is_empty() || remainder.starts_with(b"/"))
+    !scope.is_empty()
+        && path
+            .strip_prefix(scope)
+            .is_some_and(|remainder| remainder.is_empty() || remainder.starts_with(b"/"))
 }
 
+/// The repository path of the whole workspace, `.` for the root.
 pub(super) fn workspace_repo_relative_path(
     repo: &Repository,
     workspace_path: &str,
-) -> Result<Vec<u8>, GitError> {
-    scoped_pathspec(repo, workspace_path, None)
-}
-
-/// The repository path of a file or of the whole workspace, `.` for the root.
-pub(super) fn scoped_pathspec(
-    repo: &Repository,
-    workspace_path: &str,
-    file_path: Option<&str>,
 ) -> Result<Vec<u8>, GitError> {
     let workdir = repo
         .workdir()
         .ok_or_else(|| GitError::new(GitErrorKind::NotARepository, workspace_path))?;
     let workdir = std::fs::canonicalize(workdir).map_err(GitError::from_io)?;
     let workspace = std::fs::canonicalize(workspace_path).map_err(GitError::from_io)?;
-    let target = match file_path {
-        Some(file_path) => workspace.join(relative_path(file_path)?),
-        None => workspace,
-    };
-    let relative = target.strip_prefix(&workdir).map_err(|_| {
+    let relative = workspace.strip_prefix(&workdir).map_err(|_| {
         GitError::new(
             GitErrorKind::Internal,
             "The path is outside the repository.",

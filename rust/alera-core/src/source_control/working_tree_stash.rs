@@ -1,6 +1,7 @@
 //! Stash save, pop and listing, scoped to the workspace.
 
 use super::git_diff_impl::git_exact_changes::exact_changes;
+use super::working_tree_case_names::{can_confuse_names, diff_names, reject_confused_names};
 use super::*;
 
 pub fn git_list_stashes(path: String) -> Result<Vec<GitStashEntry>, GitError> {
@@ -24,7 +25,7 @@ pub fn git_stash(path: String) -> Result<(), GitError> {
     let signature = Signature::now("Alera", "alera@example.com").map_err(GitError::from_git2)?;
     let mut options = StashSaveOptions::new(signature);
     options.flags(Some(git2::StashFlags::DEFAULT));
-    reject_out_of_scope_tracked_changes(&repo, &path)?;
+    reject_unsafe_tracked_changes(&repo, &path)?;
     repo.stash_save_ext(Some(&mut options))
         .map_err(|error| match error.code() {
             ErrorCode::NotFound => GitError::new(GitErrorKind::NothingToCommit, "nothing to stash"),
@@ -35,88 +36,80 @@ pub fn git_stash(path: String) -> Result<(), GitError> {
 
 pub fn git_stash_pop(path: String, stash_index: u32) -> Result<(), GitError> {
     let mut repo = open_repo(&path)?;
-    reject_out_of_scope_stash_pop(&mut repo, &path, stash_index)?;
+    reject_unsafe_stash_pop(&mut repo, &path, stash_index)?;
     let mut options = StashApplyOptions::new();
     repo.stash_pop(stash_index as usize, Some(&mut options))
         .map_err(GitError::from_git2)?;
     Ok(())
 }
 
-fn reject_out_of_scope_tracked_changes(
-    repo: &Repository,
-    workspace_path: &str,
-) -> Result<(), GitError> {
+/// A stash takes every tracked change of the repository, so each has to belong
+/// to the workspace and be a file Git cannot take for another one.
+fn reject_unsafe_tracked_changes(repo: &Repository, workspace_path: &str) -> Result<(), GitError> {
     let scope = workspace_repo_relative_path(repo, workspace_path)?;
-    if scope == b"." {
+    let can_confuse_names = can_confuse_names(repo)?;
+    if scope == b"." && !can_confuse_names {
         return Ok(());
     }
-    let changes = exact_changes(repo, &GitPathContext::repository_root(), None)?;
-    for change in changes
-        .iter()
+    let groups = exact_changes(repo, &GitPathContext::repository_root(), None)?
+        .into_iter()
         .filter(|change| change.entry.area != GitChangeArea::Untracked)
-    {
-        for path in change.old_path.iter().chain([&change.path]) {
-            if !repo_path_is_in_scope(path, &scope) {
-                let path = String::from_utf8_lossy(path);
-                return Err(GitError::new(
-                    GitErrorKind::WorkspaceScope,
-                    format!("tracked change outside workspace: {path}"),
-                ));
-            }
-        }
-    }
-    Ok(())
+        .map(|change| change.old_path.into_iter().chain([change.path]).collect())
+        .collect::<Vec<Vec<_>>>();
+    reject_names_out_of_scope(&groups, &scope, "tracked change outside workspace")?;
+    reject_confused_names(repo, &groups)
 }
 
-fn reject_out_of_scope_stash_pop(
+fn reject_unsafe_stash_pop(
     repo: &mut Repository,
     workspace_path: &str,
     stash_index: u32,
 ) -> Result<(), GitError> {
     let scope = workspace_repo_relative_path(repo, workspace_path)?;
-    if scope == b"." {
-        return Ok(());
-    }
-
     let stash_oid = stash_oid(repo, stash_index)?;
     let stash = repo.find_commit(stash_oid).map_err(GitError::from_git2)?;
-    let stash_tree = stash.tree().map_err(GitError::from_git2)?;
+    let tree = stash.tree().map_err(GitError::from_git2)?;
     let head = stash.parent(0).map_err(GitError::from_git2)?;
     let head_tree = head.tree().map_err(GitError::from_git2)?;
-
-    reject_tree_diff_out_of_scope(
-        repo,
-        Some(&head_tree),
-        Some(&stash_tree),
-        &scope,
-        "stash change outside workspace",
-    )?;
-
-    if stash.parent_count() > 1 {
-        let index_parent = stash.parent(1).map_err(GitError::from_git2)?;
-        let index_tree = index_parent.tree().map_err(GitError::from_git2)?;
-        reject_tree_diff_out_of_scope(
-            repo,
-            Some(&head_tree),
-            Some(&index_tree),
-            &scope,
-            "stash index change outside workspace",
-        )?;
+    let mut parts = vec![(Some(&head_tree), tree, "stash change outside workspace")];
+    // The second parent holds the index and the third the untracked files.
+    for (parent, base, context) in [
+        (1, Some(&head_tree), "stash index change outside workspace"),
+        (2, None, "stash untracked change outside workspace"),
+    ] {
+        if stash.parent_count() > parent {
+            let commit = stash.parent(parent).map_err(GitError::from_git2)?;
+            parts.push((base, commit.tree().map_err(GitError::from_git2)?, context));
+        }
     }
-
-    if stash.parent_count() > 2 {
-        let untracked_parent = stash.parent(2).map_err(GitError::from_git2)?;
-        let untracked_tree = untracked_parent.tree().map_err(GitError::from_git2)?;
-        reject_tree_diff_out_of_scope(
-            repo,
-            None,
-            Some(&untracked_tree),
-            &scope,
-            "stash untracked change outside workspace",
-        )?;
+    let mut groups = Vec::new();
+    for (base, tree, context) in &parts {
+        let diff = repo
+            .diff_tree_to_tree(*base, Some(tree), None)
+            .map_err(GitError::from_git2)?;
+        let names = diff_names(&diff);
+        reject_names_out_of_scope(&names, &scope, context)?;
+        groups.extend(names);
     }
+    reject_confused_names(repo, &groups)
+}
 
-    Ok(())
+fn reject_names_out_of_scope(
+    groups: &[Vec<Vec<u8>>],
+    scope: &[u8],
+    context: &str,
+) -> Result<(), GitError> {
+    match groups
+        .iter()
+        .flatten()
+        .find(|path| !repo_path_is_in_scope(path, scope))
+    {
+        Some(path) => Err(GitError::new(
+            GitErrorKind::WorkspaceScope,
+            format!("{context}: {}", String::from_utf8_lossy(path)),
+        )),
+        None => Ok(()),
+    }
 }
 
 fn stash_oid(repo: &mut Repository, stash_index: u32) -> Result<Oid, GitError> {
@@ -130,30 +123,4 @@ fn stash_oid(repo: &mut Repository, stash_index: u32) -> Result<Oid, GitError> {
     })
     .map_err(GitError::from_git2)?;
     oid.ok_or_else(|| GitError::new(GitErrorKind::Internal, "The stash was not found."))
-}
-
-fn reject_tree_diff_out_of_scope(
-    repo: &Repository,
-    old_tree: Option<&git2::Tree<'_>>,
-    new_tree: Option<&git2::Tree<'_>>,
-    scope: &[u8],
-    context: &str,
-) -> Result<(), GitError> {
-    let diff = repo
-        .diff_tree_to_tree(old_tree, new_tree, None)
-        .map_err(GitError::from_git2)?;
-    for delta in diff.deltas() {
-        let old_path = delta.old_file().path_bytes();
-        let new_path = delta.new_file().path_bytes();
-        for path in old_path.into_iter().chain(new_path) {
-            if !repo_path_is_in_scope(path, scope) {
-                let path = String::from_utf8_lossy(path);
-                return Err(GitError::new(
-                    GitErrorKind::WorkspaceScope,
-                    format!("{context}: {path}"),
-                ));
-            }
-        }
-    }
-    Ok(())
 }

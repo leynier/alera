@@ -4,6 +4,7 @@ import 'package:alera/src/features/workbench/application/source_control_watcher.
 import 'package:alera/src/features/workbench/application/workspace_source_control_controller.dart';
 import 'package:alera/src/features/workbench/application/workspace_submodule_status_provider.dart';
 import 'package:alera/src/shared/infra/git/git_diff_models.dart';
+import 'package:alera/src/shared/infra/git/git_exception.dart';
 import 'package:alera/src/shared/infra/git/git_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -289,6 +290,33 @@ void main() {
     expect(backend.calls.where((call) => call.method == 'discard'), isEmpty);
   });
 
+  test('a refused file does not stop the other files', () async {
+    final backend = _RefusingGitBackend(<String>{'', 'src/a.txt'});
+    final watcher = FakeSourceControlWatcher();
+    addTearDown(watcher.dispose);
+    final (_, controller) = await _boot(backend, watcher);
+    final entries = <GitChangeEntry>[
+      for (final path in <String>['', 'src/a.txt', 'b.txt'])
+        GitChangeEntry(path: path, area: .untracked, status: .untracked),
+    ];
+
+    await expectLater(
+      controller.discardEntries(entries),
+      throwsA(
+        isA<GitConflictException>().having(
+          (error) => error.context,
+          'context',
+          '\nsrc/a.txt',
+        ),
+      ),
+    );
+
+    expect(
+      backend.calls.map((call) => call.args['filePath']).whereType<String>(),
+      <String>['', 'src/a.txt', 'b.txt'],
+    );
+  });
+
   test('a rename with an inexact name is one request', () async {
     final backend = FakeGitBackend();
     final watcher = FakeSourceControlWatcher();
@@ -452,5 +480,19 @@ class _BlockingStatusGitBackend extends FakeGitBackend {
       await statusGates.removeAt(0).future;
     }
     return result;
+  }
+}
+
+class _RefusingGitBackend(final Set<String> refused) extends FakeGitBackend {
+  @override
+  Future<void> discardArea({
+    required String path,
+    required GitChangeArea area,
+    String? filePath,
+  }) async {
+    await super.discardArea(path: path, area: area, filePath: filePath);
+    if (refused.contains(filePath)) {
+      throw GitConflictException(filePath!);
+    }
   }
 }

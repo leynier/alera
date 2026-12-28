@@ -1,3 +1,4 @@
+use super::working_tree_case_names::reject_confused_names;
 use super::working_tree_named_path::{git_path, NamedPath};
 use super::workspace_comparison::{git_workspace_comparison, parse_oid};
 use super::{
@@ -48,6 +49,7 @@ pub fn git_commit_selected(
     }
     let paths = GitPathContext::new(&repo, &path)?;
     let mut selected = BTreeSet::new();
+    let mut groups = Vec::new();
     for file in &file_paths {
         if file.is_empty()
             || Path::new(file).is_absolute()
@@ -71,6 +73,7 @@ pub fn git_commit_selected(
                     "selected file is outside the snapshot",
                 )
             })?;
+        let mut names = Vec::new();
         for name in std::iter::once(file).chain(&entry.old_path) {
             let name = NamedPath::resolve(&repo, &paths, &path, name)?.ok_or_else(|| {
                 GitError::new(
@@ -78,9 +81,12 @@ pub fn git_commit_selected(
                     "files changed; review the commit again",
                 )
             })?;
-            selected.insert(name.repo_path);
+            names.push(name.repo_path);
         }
+        selected.extend(names.iter().cloned());
+        groups.push(names);
     }
+    reject_confused_names(&repo, &groups)?;
     let mut real_index = repo.index().map_err(GitError::from_git2)?;
     let index_path = real_index
         .path()

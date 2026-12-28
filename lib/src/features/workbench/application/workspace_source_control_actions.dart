@@ -158,16 +158,16 @@ mixin _WorkspaceSourceControlActions on _$WorkspaceSourceControlController {
           await operation(entry.area, filePath);
         }
       } on GitConflictException catch (error) {
-        // One file Git cannot name must not keep the others from being handled.
-        if (!paths.any(_mayBeInexact)) rethrow;
+        // One refused file must not keep the others from being handled.
         refusals.add(error.context);
       }
     }
     if (refusals.isNotEmpty) throw GitConflictException(refusals.join('\n'));
   }
 
-  /// The runtime shows a name that is not valid UTF-8 with U+FFFD in it.
-  bool _mayBeInexact(String path) => path.contains('\u{FFFD}');
+  /// The runtime shows a name that is not valid UTF-8 with U+FFFD in it. A text
+  /// that names nothing is sent as it is, for the runtime to refuse.
+  bool _mayBeInexact(String path) => path.isEmpty || path.contains('\u{FFFD}');
 
   /// The one path to send for a rename with such a name. A single request covers
   /// both names, so a refusal comes before either of them has changed.
