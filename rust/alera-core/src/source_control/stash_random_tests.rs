@@ -4,8 +4,8 @@
 
 use std::collections::BTreeSet;
 
-use super::action_scope_tests::Checkout;
-use super::discard_plan_random_tests::{
+use super::super::action_scope_tests::Checkout;
+use super::super::discard_plan_random_tests::{
     contents_of, copy, on_disk, random_state, Contents, Random,
 };
 use super::*;
@@ -152,6 +152,20 @@ fn assert_like_git(state: &Checkout, checkout: &Checkout, stash: Oid, label: &st
     true
 }
 
+/// Whether [name] is on the disk as in the index, or not at all.
+fn is_known(checkout: &Checkout, name: &str) -> bool {
+    let place = checkout.root.join(name);
+    let staged = contents_of(&checkout.repo(), &checkout.repo().index().unwrap());
+    let is_link = |path: &Path| path.is_symlink();
+    if place.ancestors().skip(1).any(is_link) || place.symlink_metadata().is_err() {
+        return !place
+            .ancestors()
+            .skip(1)
+            .any(|it| it.is_file() || it.is_symlink());
+    }
+    on_disk(checkout).get(name) == staged.get(name)
+}
+
 #[test]
 fn a_stash_keeps_what_it_takes_and_a_pop_replaces_nothing_else() {
     let setting =
@@ -170,6 +184,31 @@ fn a_stash_keeps_what_it_takes_and_a_pop_replaces_nothing_else() {
             let _ = index.remove_path(Path::new(name));
             index.write().unwrap();
         }
+        // And one that Git was told not to look at, edited or left out or neither.
+        let (mut is_edited, mut is_restored, mut is_flagged) = (false, false, false);
+        let tracked = state.index().into_keys().collect::<Vec<_>>();
+        if random.below(4) == 0 && !tracked.is_empty() {
+            let name = String::from_utf8(tracked[random.below(tracked.len())].clone()).unwrap();
+            let flag = ["--skip-worktree", "--assume-unchanged"][random.below(2)];
+            git_in_dir(&state.root, &["update-index", flag, &name]).unwrap();
+            let place = state.root.join(&name);
+            let is_file = place.is_file() && !place.ancestors().any(Path::is_symlink);
+            match random.below(3) {
+                0 if is_file => {
+                    // The other names of a file are not edited.
+                    std::fs::remove_file(&place).unwrap();
+                    std::fs::write(&place, "local settings").unwrap();
+                }
+                1 if is_file => std::fs::remove_file(&place).unwrap(),
+                _ => {}
+            }
+            is_edited = !is_known(&state, &name);
+            is_flagged = true;
+            // `git stash` writes a missing file of this kind again, a move does not.
+            // Without its `.gitignore` libgit2 takes ignored files for new ones.
+            is_restored = (flag == "--assume-unchanged" || name == ".gitignore")
+                && place.symlink_metadata().is_err();
+        }
         for with_untracked in [false, true] {
             let checkout = copy(&state);
             let (index, before) = (checkout.index(), on_disk(&checkout));
@@ -184,6 +223,7 @@ fn a_stash_keeps_what_it_takes_and_a_pop_replaces_nothing_else() {
             let label = format!("{case} {with_untracked} {result:?} {:?}", show(&before));
             let stash = stash_commits(&checkout).first().copied();
             let after = on_disk(&checkout);
+            assert!(result.is_err() || !is_edited, "{label}");
             match result {
                 Err(_) => {
                     refused += 1;
@@ -209,7 +249,7 @@ fn a_stash_keeps_what_it_takes_and_a_pop_replaces_nothing_else() {
                     // And a staged file with a folder in its place, which only a
                     // later pop would lose.
                     let has_folder = with_untracked && has_folder_in_place(&state);
-                    if has_link || only_committed || has_folder {
+                    if has_link || only_committed || has_folder || is_edited {
                         continue;
                     }
                     let flags = match with_untracked {
@@ -235,7 +275,7 @@ fn a_stash_keeps_what_it_takes_and_a_pop_replaces_nothing_else() {
             let lost = lost_files(&before, &after, &kept);
             assert!(lost.is_empty(), "lost {lost:?}: {label}");
 
-            if with_untracked {
+            if with_untracked && !is_restored {
                 compared += usize::from(assert_like_git(&state, &checkout, stash.unwrap(), &label));
             }
 
@@ -246,10 +286,17 @@ fn a_stash_keeps_what_it_takes_and_a_pop_replaces_nothing_else() {
             let result = git_stash_pop(checked.path(), 0);
             let back = on_disk(&checked);
             let label = format!("{label} {result:?} {expected:?} {:?}", show(&back));
-            // Only where a folder took the place of a staged file it refuses more.
-            let has_folder = has_folder_in_place(&state);
+            // Only where a folder took the place of a staged file, or the stash holds
+            // a file that Git was told not to look at, it refuses more.
+            // Also where that is a file of the last commit.
+            let has_folder = has_folder_in_place(&state)
+                || saved_contents(&state.repo(), None)[1].keys().any(|name| {
+                    let inside = format!("{name}/");
+                    before.keys().any(|other| other.starts_with(&inside))
+                });
             assert!(
-                result.is_ok() == expected.is_ok() || (has_folder && result.is_err()),
+                result.is_ok() == expected.is_ok()
+                    || ((has_folder || is_flagged) && result.is_err()),
                 "{label}"
             );
             if result.is_ok() {

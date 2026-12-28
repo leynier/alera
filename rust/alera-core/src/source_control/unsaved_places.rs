@@ -4,13 +4,21 @@
 
 use std::collections::{BTreeSet, HashSet};
 
-use git2::{Commit, Tree};
+use git2::{Commit, IndexEntry, Tree};
 
 use super::git_diff_impl::git_exact_changes::exact_changes;
+use super::transfer_stash::{differences, entries_of, holds_nothing};
 use super::working_tree_aside::keep_other_names;
 use super::working_tree_left::quoted;
 use super::working_tree_occupied::{folders_above, is_occupied_on_disk};
 use super::*;
+
+#[cfg(all(test, target_os = "linux"))]
+#[path = "stash_random_tests.rs"]
+mod stash_random_tests;
+#[cfg(all(test, target_os = "linux"))]
+#[path = "stash_unsaved_files_tests.rs"]
+mod stash_unsaved_files_tests;
 
 /// The [names] whose place holds a file that is not in [saved].
 pub(super) fn unsaved_places<'a>(
@@ -31,8 +39,8 @@ pub(super) fn unsaved_places<'a>(
 
 /// Checks a stash and prepares the disk for it: it refuses where a file would not
 /// be kept, and only then gives files with more names a copy of their own.
-pub(crate) fn prepare_stash(repo: &Repository, includes_untracked: bool) -> Result<(), GitError> {
-    let places = check_stash(repo, includes_untracked)?;
+pub(super) fn prepare_stash(repo: &Repository) -> Result<(), GitError> {
+    let places = check_stash(repo, false)?;
     keep_names_of(repo, &places)
 }
 
@@ -42,6 +50,7 @@ pub(crate) fn check_stash(
     repo: &Repository,
     includes_untracked: bool,
 ) -> Result<BTreeSet<Vec<u8>>, GitError> {
+    reject_unseen_edits(repo)?;
     let workdir = workdir(repo)?;
     let head = repo.head().and_then(|head| head.peel_to_tree()).ok();
     let mut saved = tracked_names(repo)?;
@@ -65,6 +74,14 @@ pub(crate) fn check_stash(
             && is_staged_file(&index, &change.path)
         {
             replaced.push(change.entry.path);
+        }
+        // Git no longer knows this folder as a submodule and would empty it.
+        if !is_new
+            && is_submodule_in(head.as_ref(), &change.path)
+            && index.get_path(git_path(&change.path)?, 0).is_none()
+            && is_occupied_on_disk(workdir, &change.path, &HashSet::new())?
+        {
+            replaced.push(String::from_utf8_lossy(&change.path).into_owned());
         }
         let names = change.old_path.into_iter().chain([change.path]);
         places.extend(names.filter(|name| is_file_in(head.as_ref(), name)));
@@ -92,6 +109,45 @@ pub(crate) fn repositories_inside(repo: &Repository) -> Result<Vec<String>, GitE
 /// The same before [stash] is applied: a file that Git does not track is never
 /// replaced.
 pub(crate) fn prepare_unstash(repo: &Repository, stash: &Commit<'_>) -> Result<(), GitError> {
+    prepare_places(repo, &written_places(repo, stash)?)
+}
+
+/// The same before libgit2 pops [stash]. It passes over a file that Git was told
+/// not to look at, and over a new one in a folder with the name of a tracked
+/// file, and then drops the stash that holds their content.
+pub(crate) fn prepare_pop(repo: &Repository, stash: &Commit<'_>) -> Result<(), GitError> {
+    let places = written_places(repo, stash)?;
+    let index = repo.index().map_err(GitError::from_git2)?;
+    let unseen = index
+        .iter()
+        .filter(|entry| is_unseen(entry) && places.contains(&entry.path))
+        .map(|entry| String::from_utf8_lossy(&entry.path).into_owned())
+        .collect::<Vec<_>>();
+    reject_unseen(&unseen, "the stash changes them")?;
+    let tracked = tracked_names(repo)?;
+    let new_files = match stash.parent(2).and_then(|commit| commit.tree()) {
+        Ok(tree) => entries_of(&tree)?,
+        Err(_) => BTreeMap::new(),
+    };
+    let below_a_file = new_files
+        .keys()
+        .filter(|name| folders_above(name).any(|folder| tracked.contains(folder)))
+        .map(|name| String::from_utf8_lossy(name))
+        .collect::<Vec<_>>();
+    if !below_a_file.is_empty() {
+        return Err(GitError::new(
+            GitErrorKind::Conflict,
+            format!(
+                "Nothing was changed, because this checkout has a file with the name of a folder in the stash, and these new files need the folder: {}. Pop the stash in a terminal with \"git stash pop\".",
+                quoted(&below_a_file)
+            ),
+        ));
+    }
+    prepare_places(repo, &places)
+}
+
+/// What the stash changes on the disk.
+fn written_places(repo: &Repository, stash: &Commit<'_>) -> Result<BTreeSet<Vec<u8>>, GitError> {
     let base = stash.parent(0).and_then(|commit| commit.tree());
     let base = base.map_err(GitError::from_git2)?;
     let mut places = BTreeSet::new();
@@ -111,12 +167,13 @@ pub(crate) fn prepare_unstash(repo: &Repository, stash: &Commit<'_>) -> Result<(
             .filter(|name| is_file_in(Some(&tree), name));
         places.extend(written);
     }
-    reject(unsaved_places(
-        workdir(repo)?,
-        &places,
-        &tracked_names(repo)?,
-    )?)?;
-    keep_names_of(repo, &places)
+    Ok(places)
+}
+
+fn prepare_places(repo: &Repository, places: &BTreeSet<Vec<u8>>) -> Result<(), GitError> {
+    let tracked = tracked_names(repo)?;
+    reject(unsaved_places(workdir(repo)?, places, &tracked)?)?;
+    keep_names_of(repo, places)
 }
 
 /// Refuses to move the changes of [source] to [destination] where one of them
@@ -134,6 +191,69 @@ pub(crate) fn reject_move_over_unsaved_files(
         .collect::<BTreeSet<_>>();
     let tracked = tracked_names(destination)?;
     reject(unsaved_places(workdir(destination)?, &places, &tracked)?)
+}
+
+pub(super) const ASSUME_UNCHANGED: u16 = 1 << 15;
+pub(super) const SKIP_WORKTREE: u16 = 1 << 14;
+
+/// The files that Git was told not to look at and that are not on the disk.
+pub(crate) fn left_out_files(repo: &Repository) -> Result<Vec<IndexEntry>, GitError> {
+    let workdir = workdir(repo)?;
+    let index = repo.index().map_err(GitError::from_git2)?;
+    let is_left_out = |entry: &IndexEntry| is_unseen(entry) && holds_nothing(workdir, &entry.path);
+    Ok(index.iter().filter(is_left_out).collect())
+}
+
+/// Whether [entry] only says that such a file is missing.
+pub(crate) fn is_left_out(left_out: &[IndexEntry], entry: &git2::StatusEntry<'_>) -> bool {
+    entry.status() == git2::Status::WT_DELETED
+        && left_out.iter().any(|it| it.path == entry.path_bytes())
+}
+
+/// Whether Git was told not to look at this file.
+pub(super) fn is_unseen(entry: &IndexEntry) -> bool {
+    entry.flags & ASSUME_UNCHANGED != 0 || entry.flags_extended & SKIP_WORKTREE != 0
+}
+
+/// Git can be told not to look at a file. Its edits are in no list of changes, so
+/// a step that writes to it would not keep them.
+fn reject_unseen_edits(repo: &Repository) -> Result<(), GitError> {
+    let index = repo.index().map_err(GitError::from_git2)?;
+    let unseen = index.iter().filter(is_unseen).map(|entry| IndexEntry {
+        // Without these it is compared with the disk like any other file.
+        flags: 0,
+        flags_extended: 0,
+        mtime: git2::IndexTime::new(0, 0),
+        ..entry
+    });
+    let unseen = unseen.collect::<Vec<_>>();
+    if unseen.is_empty() {
+        return Ok(());
+    }
+    let workdir = workdir(repo)?;
+    let mut edited = Vec::new();
+    for name in differences(repo, &unseen)? {
+        // A file that is left out, as in a sparse checkout, has no edits.
+        let is_file = std::fs::symlink_metadata(workdir.join(git_path(&name)?))
+            .is_ok_and(|metadata| !metadata.is_dir());
+        if is_file || is_occupied_on_disk(workdir, &name, &HashSet::new())? {
+            edited.push(String::from_utf8_lossy(&name).into_owned());
+        }
+    }
+    reject_unseen(&edited, "they were edited")
+}
+
+fn reject_unseen(names: &[String], reason: &str) -> Result<(), GitError> {
+    if names.is_empty() {
+        return Ok(());
+    }
+    Err(GitError::new(
+        GitErrorKind::Conflict,
+        format!(
+            "Nothing was changed, because Git was told not to look at these files and {reason}: {}. Let Git see them first with \"git update-index --no-skip-worktree --no-assume-unchanged\".",
+            quoted(names)
+        ),
+    ))
 }
 
 /// Git writes the committed content of a file into what stands at its name.
@@ -211,6 +331,11 @@ fn is_folder(workdir: &Path, name: &[u8]) -> bool {
 fn is_staged_file(index: &Index, name: &[u8]) -> bool {
     let entry = git_path(name).map(|name| index.get_path(name, 0));
     matches!(entry, Ok(Some(entry)) if entry.mode & 0o170000 != 0o160000)
+}
+
+fn is_submodule_in(tree: Option<&Tree<'_>>, name: &[u8]) -> bool {
+    let entry = git_path(name).map(|name| tree.and_then(|tree| tree.get_path(name).ok()));
+    matches!(entry, Ok(Some(entry)) if entry.kind() == Some(ObjectType::Commit))
 }
 
 /// Whether [tree] has a file called [name]. A submodule keeps its own files.

@@ -444,7 +444,7 @@ fn is_removed_by_discard(change: &ExactChange) -> bool {
 
 /// Limits a checkout to [paths]. Without any it would restore the whole work
 /// tree, so an empty list is an error.
-fn restrict_checkout(
+pub(super) fn restrict_checkout(
     checkout: &mut CheckoutBuilder<'_>,
     paths: Vec<Vec<u8>>,
 ) -> Result<(), GitError> {

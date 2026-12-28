@@ -1,7 +1,7 @@
 use git2::{DiffOptions, ErrorCode, Index, Oid, Repository};
 
 use super::{open_repo, GitError, GitErrorKind};
-use crate::source_control::transfer_stash::{clear_stashed_changes, save_transfer_stash};
+use crate::source_control::transfer_stash::{save_transfer_stash, take_stashed_changes, Take};
 
 /// The persisted relocation ID names both the stash entry and a protected Git
 /// ref. A crash after stash-save but before journal update can recover by name.
@@ -12,18 +12,22 @@ pub fn stash_for_workspace_relocation(
     let id = operation_id(relocation_id)?;
     super::validate_handoff_state(path)?;
     let mut repo = open_repo(path)?;
+    let reference = snapshot_reference(&id);
     if let Some(oid) = find_snapshot(&mut repo, &id)? {
+        retain_snapshot(&repo, &id, oid)?;
+        // A move that stopped while it took the files goes on, but only with files
+        // that are what the snapshot holds.
+        take_stashed_changes(&repo, oid, Some(&reference), Take::Resumed)?;
         if !super::has_no_changes_to_move(path)? {
             return Err(GitError::new(GitErrorKind::Conflict, format!("Relocation snapshot {oid} was retained, but its source has local changes. Resolve or restore that snapshot before retrying; no additional files were changed.")));
         }
-        retain_snapshot(&repo, &id, oid)?;
         return Ok(Some(oid.to_string()));
     }
     let Some(oid) = save_transfer_stash(&mut repo, &snapshot_label(&id))? else {
         return Ok(None);
     };
     retain_snapshot(&repo, &id, oid)?;
-    clear_stashed_changes(&repo, oid)?;
+    take_stashed_changes(&repo, oid, Some(&reference), Take::New)?;
     Ok(Some(oid.to_string()))
 }
 

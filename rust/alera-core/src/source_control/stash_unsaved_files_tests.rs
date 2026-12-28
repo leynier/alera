@@ -3,8 +3,8 @@
 
 use std::os::unix::fs::symlink;
 
-use super::action_scope_recovery_tests::{add_submodule, with_locked_folder};
-use super::action_scope_tests::Checkout;
+use super::super::action_scope_recovery_tests::add_submodule;
+use super::super::action_scope_tests::Checkout;
 use super::*;
 use crate::git::{apply_handoff_stash, stash_for_handoff, stash_pop};
 
@@ -144,17 +144,99 @@ fn a_link_in_the_place_of_a_folder_moves_with_its_target() {
 }
 
 #[test]
-fn a_failed_move_names_the_stash_that_holds_the_changes() {
-    let checkout = checkout(&["a.txt", "locked/b.txt"]);
+fn an_edited_file_that_git_was_told_not_to_look_at_is_refused() {
+    type Stash = fn(&Checkout) -> Result<(), GitError>;
+    let stashes: [Stash; 2] = [
+        |checkout| git_stash(checkout.path()),
+        |checkout| stash_for_handoff(&checkout.path()).map(drop),
+    ];
+    for flag in ["--skip-worktree", "--assume-unchanged"] {
+        for stash in stashes {
+            let checkout = checkout(&["a.txt", "config.txt", "left-out.txt"]);
+            let tell = |flag: &str, name: &str| {
+                git_in_dir(&checkout.root, &["update-index", flag, name]).unwrap();
+            };
+            tell(flag, "config.txt");
+            tell("--skip-worktree", "left-out.txt");
+            std::fs::remove_file(checkout.root.join("left-out.txt")).unwrap();
+            checkout.write("a.txt", "edited work");
+            checkout.write("config.txt", "local settings");
+            assert_refused(&checkout, &["config.txt"], || stash(&checkout));
+            let relocation = "4b2f0f6e-31f5-4b9c-9d7a-6a8f0f1c2d3e";
+            assert_refused(&checkout, &["config.txt"], || {
+                crate::git::stash_for_workspace_relocation(&checkout.path(), relocation).map(drop)
+            });
+            assert_refused(&checkout, &["config.txt"], || {
+                crate::git::validate_handoff_changes(&checkout.path(), None)
+            });
+
+            // Without an edit it is a file like any other.
+            checkout.write("config.txt", "old");
+            stash(&checkout).unwrap();
+            assert_eq!(checkout.content("a.txt").as_deref(), Some("old"));
+            assert_eq!(checkout.content("config.txt").as_deref(), Some("old"));
+        }
+        // A move leaves the file out as before, and keeps what Git was told.
+        let checkout = checkout(&["a.txt", "config.txt", "left-out.txt"]);
+        for (flag, name) in [(flag, "config.txt"), ("--skip-worktree", "left-out.txt")] {
+            git_in_dir(&checkout.root, &["update-index", flag, name]).unwrap();
+        }
+        std::fs::remove_file(checkout.root.join("left-out.txt")).unwrap();
+        checkout.write("a.txt", "edited work");
+        let flags = || git_in_dir(&checkout.root, &["ls-files", "-v"]).unwrap();
+        let before = flags();
+        stash_for_handoff(&checkout.path()).unwrap().unwrap();
+        assert_eq!(checkout.content("left-out.txt"), None);
+        assert_eq!(flags(), before);
+        assert!(crate::git::has_no_changes_to_move(&checkout.path()).unwrap());
+    }
+}
+
+#[test]
+fn a_pop_does_not_pass_over_a_file_that_git_was_told_not_to_look_at() {
+    for flag in ["--skip-worktree", "--assume-unchanged"] {
+        for local in [Some("local settings"), Some("old"), None] {
+            let checkout = checkout(&["a.txt", "config.txt"]);
+            checkout.write("a.txt", "stashed");
+            checkout.write("config.txt", "stashed");
+            git_stash(checkout.path()).unwrap();
+            let tell = |flag: &str| {
+                git_in_dir(&checkout.root, &["update-index", flag, "config.txt"]).unwrap();
+            };
+            tell(flag);
+            match local {
+                Some(content) => checkout.write("config.txt", content),
+                None => std::fs::remove_file(checkout.root.join("config.txt")).unwrap(),
+            }
+            assert_refused(&checkout, &["config.txt"], || {
+                git_stash_pop(checkout.path(), 0)
+            });
+            assert_refused(&checkout, &["config.txt"], || stash_pop(&checkout.path()));
+            tell("--no-skip-worktree");
+            tell("--no-assume-unchanged");
+            checkout.write("config.txt", "old");
+            git_stash_pop(checkout.path(), 0).unwrap();
+            assert_eq!(checkout.content("config.txt").as_deref(), Some("stashed"));
+        }
+    }
+}
+
+#[test]
+fn a_submodule_that_was_taken_out_of_the_index_is_refused() {
+    let checkout = checkout(&["a.txt"]);
+    let child = add_submodule(&checkout, "sub");
+    child.write("new.txt", "work in the submodule");
     checkout.write("a.txt", "edited work");
-    checkout.write("locked/new.txt", "new work");
-    with_locked_folder(&checkout, "locked", || {
-        let error = stash_for_handoff(&checkout.path()).unwrap_err();
-        let stash = &git_list_stashes(checkout.path()).unwrap()[0].oid;
-        assert!(error.context.contains(stash), "{}", error.context);
-        assert_eq!(checkout.content("a.txt").as_deref(), Some("edited work"));
-        assert!(checkout.content("locked/new.txt").is_some());
+    git_in_dir(&checkout.root, &["rm", "-q", "--cached", "sub"]).unwrap();
+    assert_refused(&checkout, &["sub"], || git_stash(checkout.path()));
+    assert_refused(&checkout, &["sub"], || {
+        stash_for_handoff(&checkout.path()).map(drop)
     });
+    // Without its folder there is nothing to keep.
+    let moved = checkout.outer.path().join("moved");
+    std::fs::rename(checkout.root.join("sub"), moved).unwrap();
+    stash_for_handoff(&checkout.path()).unwrap().unwrap();
+    assert!(crate::git::has_no_changes_to_move(&checkout.path()).unwrap());
 }
 
 #[test]
@@ -185,6 +267,22 @@ fn a_pop_refuses_where_it_would_replace_an_unsaved_file() {
         assert_eq!(checkout.content(stashed).as_deref(), Some("stashed"));
         assert!(git_list_stashes(checkout.path()).unwrap().is_empty());
     }
+}
+
+#[test]
+fn a_pop_keeps_new_files_of_a_folder_that_was_a_file() {
+    let checkout = checkout(&["place", "a.txt"]);
+    std::fs::remove_file(checkout.root.join("place")).unwrap();
+    checkout.write("place/staged.txt", "staged work");
+    git_stage(checkout.path(), None).unwrap();
+    checkout.write("place/new.txt", "new work");
+    let before = (checkout.index(), checkout.disk());
+    let stash = stash_for_handoff(&checkout.path()).unwrap().unwrap();
+    let places = ["place/new.txt"];
+    assert_refused(&checkout, &places, || git_stash_pop(checkout.path(), 0));
+    assert_refused(&checkout, &places, || stash_pop(&checkout.path()));
+    apply_handoff_stash(&checkout.path(), &stash).unwrap();
+    assert!((checkout.index(), checkout.disk()) == before);
 }
 
 #[test]

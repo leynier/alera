@@ -1,9 +1,10 @@
 use git2::{ErrorCode, RepositoryState};
 
 use super::{open_repo, GitError, GitErrorKind};
-use crate::source_control::transfer_stash::{clear_stashed_changes, save_transfer_stash};
+use crate::source_control::transfer_stash::{save_transfer_stash, take_stashed_changes, Take};
 use crate::source_control::unsaved_places::{
-    check_stash, prepare_unstash, reject_move_over_unsaved_files, repositories_inside,
+    check_stash, is_left_out, left_out_files, prepare_pop, prepare_unstash,
+    reject_move_over_unsaved_files, repositories_inside,
 };
 use crate::source_control::working_tree_left::quoted;
 
@@ -64,7 +65,7 @@ pub fn stash_for_handoff(path: &str) -> Result<Option<String>, GitError> {
     let message = "alera handoff recovery (includes index and untracked files)";
     let stash = save_transfer_stash(&mut repo, message)?;
     if let Some(stash) = stash {
-        clear_stashed_changes(&repo, stash)?;
+        take_stashed_changes(&repo, stash, None, Take::New)?;
     }
     Ok(stash.map(|stash| stash.to_string()))
 }
@@ -104,11 +105,11 @@ pub fn validate_handoff_removal(path: &str) -> Result<(), GitError> {
         .include_ignored(true)
         .include_untracked(true)
         .recurse_untracked_dirs(true);
-    if !repo
+    let statuses = repo
         .statuses(Some(&mut options))
-        .map_err(GitError::from_git2)?
-        .is_empty()
-    {
+        .map_err(GitError::from_git2)?;
+    let left_out = left_out_files(&repo)?;
+    if !statuses.iter().all(|entry| is_left_out(&left_out, &entry)) {
         return Err(GitError::new(GitErrorKind::Conflict,
             format!("Worktree {path} contains local or ignored files. Move them to a safe location before removing it; nothing was deleted")));
     }
@@ -138,7 +139,7 @@ pub fn stash_pop(path: &str) -> Result<(), GitError> {
     let latest = open_repo(path)?;
     let stash = latest.find_reference("refs/stash");
     if let Ok(stash) = stash.and_then(|stash| stash.peel_to_commit()) {
-        prepare_unstash(&latest, &stash)?;
+        prepare_pop(&latest, &stash)?;
     }
     repo.stash_pop(0, Some(&mut options))
         .map_err(GitError::from_git2)

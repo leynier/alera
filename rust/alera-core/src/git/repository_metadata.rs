@@ -1,4 +1,5 @@
 use super::{head_branch_name, open_repo, GitError};
+use crate::source_control::unsaved_places::{is_left_out, left_out_files};
 
 pub fn current_branch(path: &str) -> Result<String, GitError> {
     Ok(head_branch_name(&open_repo(path)?))
@@ -51,9 +52,13 @@ pub fn has_no_changes_to_move(path: &str) -> Result<bool, GitError> {
         .statuses(Some(&mut options))
         .map_err(GitError::from_git2)?;
     // Git lists a folder only when it is another repository.
+    let is_repository = |entry: &git2::StatusEntry<'_>| {
+        entry.status() == git2::Status::WT_NEW && entry.path_bytes().ends_with(b"/")
+    };
+    let left_out = left_out_files(&repo)?;
     let is_clean = statuses
         .iter()
-        .all(|entry| entry.status() == git2::Status::WT_NEW && entry.path_bytes().ends_with(b"/"));
+        .all(|entry| is_repository(&entry) || is_left_out(&left_out, &entry));
     Ok(is_clean)
 }
 

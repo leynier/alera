@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Component, Path, PathBuf};
 
 use crate::git_cli::git_in_dir;
@@ -45,10 +45,6 @@ mod git_range_impl;
 mod remotes;
 mod repository_state;
 mod source_control_actions;
-#[cfg(all(test, target_os = "linux"))]
-mod stash_random_tests;
-#[cfg(all(test, target_os = "linux"))]
-mod stash_unsaved_files_tests;
 pub(crate) mod transfer_stash;
 pub(crate) mod unsaved_places;
 mod working_tree_aside;
