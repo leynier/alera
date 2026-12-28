@@ -38,7 +38,7 @@ pub(super) fn is_shown_like_another(parent: &Path, name: &OsStr) -> bool {
 }
 
 fn relative_components(relative_path: &str) -> Result<PathBuf, WorkspaceFileError> {
-    if relative_path.trim().is_empty() {
+    if relative_path.is_empty() {
         return Ok(PathBuf::new());
     }
     let path = Path::new(relative_path);

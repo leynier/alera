@@ -27,7 +27,7 @@ use crate::terminal_host::host_error::{HostError, HostResult};
 use super::mobile_workspace_file_requests::{
     spawn_blocking_workspace, workspace_for_mobile_file_request,
 };
-use super::request_path::optional_action_path;
+use super::request_path::optional_path_key;
 use super::requests::{optional_string_key, require_string_key};
 
 pub(super) const GIT_ERROR_CODE: &str = "gitError";
@@ -85,8 +85,7 @@ pub(super) async fn handle_workspace_git_request(
 }
 
 fn run_git_verb(request_type: &str, path: String, payload: &Value) -> HostResult<Value> {
-    let file_path = optional_string_key(payload, "filePath");
-    let action_path = || optional_action_path(payload, "filePath");
+    let file_path = optional_path_key(payload, "filePath")?;
     match request_type {
         "git.workspaceDefaultBranch" => encode(sc::git_workspace_default_branch(path)),
         "git.workspaceComparison" => encode(sc::git_workspace_comparison(
@@ -140,7 +139,7 @@ fn run_git_verb(request_type: &str, path: String, payload: &Value) -> HostResult
         "git.readingDiffPatch" => sc::git_reading_diff_patch(
             path,
             file_path,
-            optional_string_key(payload, "oldPath"),
+            optional_path_key(payload, "oldPath")?,
             optional_area(payload)?,
             optional_string_key(payload, "commitOid"),
             optional_string_key(payload, "parentOid"),
@@ -151,7 +150,7 @@ fn run_git_verb(request_type: &str, path: String, payload: &Value) -> HostResult
         "git.diffBlobBytes" => sc::git_diff_blob_bytes(
             path,
             require_string_key(payload, "filePath")?,
-            optional_string_key(payload, "oldPath"),
+            optional_path_key(payload, "oldPath")?,
             optional_area(payload)?,
             optional_string_key(payload, "commitOid"),
             optional_string_key(payload, "parentOid"),
@@ -176,7 +175,7 @@ fn run_git_verb(request_type: &str, path: String, payload: &Value) -> HostResult
             require_string_key(payload, "commitOid")?,
             optional_string_key(payload, "parentOid"),
             file_path,
-            optional_string_key(payload, "oldPath"),
+            optional_path_key(payload, "oldPath")?,
         )),
         "git.rangeContext" => encode(sc::git_range_context(
             path,
@@ -185,23 +184,19 @@ fn run_git_verb(request_type: &str, path: String, payload: &Value) -> HostResult
             optional_string_key(payload, "headRef"),
         )),
         "git.repositoryState" => encode(sc::git_repository_state(path)),
-        "git.stage" => unit(sc::git_stage(path, action_path()?)),
-        "git.stageArea" => unit(sc::git_stage_area(
-            path,
-            require_area(payload)?,
-            action_path()?,
-        )),
-        "git.unstage" => unit(sc::git_unstage(path, action_path()?)),
+        "git.stage" => unit(sc::git_stage(path, file_path)),
+        "git.stageArea" => unit(sc::git_stage_area(path, require_area(payload)?, file_path)),
+        "git.unstage" => unit(sc::git_unstage(path, file_path)),
         "git.unstageArea" => unit(sc::git_unstage_area(
             path,
             require_area(payload)?,
-            action_path()?,
+            file_path,
         )),
-        "git.discard" => unit(sc::git_discard(path, action_path()?)),
+        "git.discard" => unit(sc::git_discard(path, file_path)),
         "git.discardArea" => unit(sc::git_discard_area(
             path,
             require_area(payload)?,
-            action_path()?,
+            file_path,
         )),
         "git.commit" => sc::git_commit(path, require_string_key(payload, "message")?)
             .map(|oid| json!({ "oid": oid }))
