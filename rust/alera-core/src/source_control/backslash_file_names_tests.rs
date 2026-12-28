@@ -32,6 +32,37 @@ fn status_and_explorer_show_the_real_name() {
 }
 
 #[test]
+fn all_changes_shows_a_diff_for_every_row() {
+    let names = [NAME, NESTED, "dir/x\\y.txt", "\\", "end\\"];
+    let show = |fixture: &Fixture| {
+        let rows = git_status(fixture.workspace()).unwrap().entries;
+        let diff = git_diff_all(fixture.workspace(), None).unwrap();
+        let mut rows = rows.into_iter().map(|row| row.path).collect::<Vec<_>>();
+        let mut files = diff
+            .files
+            .into_iter()
+            .map(|file| file.path)
+            .collect::<Vec<_>>();
+        rows.sort();
+        files.sort();
+        assert_eq!(files, rows);
+        assert_eq!(files.len(), names.len());
+    };
+    let fixture = Fixture::new();
+    for name in names {
+        fixture.write(name, "one\n");
+    }
+    show(&fixture);
+    git_stage(fixture.workspace(), None).unwrap();
+    show(&fixture);
+    fixture.commit();
+    for name in names {
+        fixture.write(name, "two\n");
+    }
+    show(&fixture);
+}
+
+#[test]
 fn every_row_action_reaches_only_its_own_file() {
     for (name, other) in [(NAME, NESTED), (NESTED, NAME)] {
         let fixture = both("one\n");
