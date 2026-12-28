@@ -13,7 +13,6 @@ use crate::frb_generated::StreamSink;
 use editor_text::{editor_text_file_from_raw, encode_workspace_editor_text_for_save};
 
 const MAX_TEXT_FILE_BYTES: u64 = 10 * 1024 * 1024;
-const PROTECTED_NAMES: [&str; 3] = [".git", ".hg", ".svn"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WorkspaceFileKind {
@@ -406,7 +405,7 @@ pub fn write_workspace_text_file(
     expected_content_token: Option<String>,
     overwrite_if_changed: bool,
 ) -> Result<WorkspaceTextFile, WorkspaceFileError> {
-    let written = alera_core::workspace_files::write_workspace_file(
+    alera_core::workspace_files::write_workspace_file(
         &workspace_path,
         &relative_path,
         content.as_bytes(),
@@ -414,7 +413,7 @@ pub fn write_workspace_text_file(
         overwrite_if_changed,
     )
     .map_err(shared_workspace_file_error)?;
-    read_workspace_text_file(workspace_path, written.relative_path)
+    read_workspace_text_file(workspace_path, relative_path)
 }
 
 // FRB exposes this as named arguments on the Dart side, so keep the boundary flat.
@@ -539,7 +538,7 @@ fn mutated_entry(
 ) -> Result<WorkspaceFileEntry, WorkspaceFileError> {
     let entry = result.map_err(shared_workspace_file_error)?;
     let root = workspace_root(workspace_path)?;
-    entry_for_path(&root, &root.join(&entry.relative_path), false)?.ok_or_else(|| {
+    entry_for_path(&root, &root.join(&entry.exact_relative_path), false)?.ok_or_else(|| {
         WorkspaceFileError::new(WorkspaceFileErrorKind::NotFound, entry.relative_path)
     })
 }
@@ -550,7 +549,9 @@ fn workspace_root(workspace_path: &str) -> Result<PathBuf, WorkspaceFileError> {
 }
 
 fn resolve_existing(root: &Path, relative_path: &str) -> Result<PathBuf, WorkspaceFileError> {
-    let path = root.join(relative_components(relative_path)?);
+    let relative = alera_core::workspace_files::exact_entry_path(root, relative_path)
+        .map_err(shared_workspace_file_error)?;
+    let path = root.join(relative);
     let canonical = fs::canonicalize(&path)
         .map_err(|error| WorkspaceFileError::from_io(error, relative_path))?;
     if !canonical.starts_with(root) {
@@ -562,43 +563,13 @@ fn resolve_existing(root: &Path, relative_path: &str) -> Result<PathBuf, Workspa
     Ok(canonical)
 }
 
-fn relative_components(relative_path: &str) -> Result<PathBuf, WorkspaceFileError> {
-    if relative_path.trim().is_empty() {
-        return Ok(PathBuf::new());
-    }
-    let path = Path::new(relative_path);
-    if path.is_absolute() {
-        return Err(WorkspaceFileError::new(
-            WorkspaceFileErrorKind::InvalidPath,
-            relative_path,
-        ));
-    }
-    let mut out = PathBuf::new();
-    for component in path.components() {
-        match component {
-            Component::Normal(part) => out.push(part),
-            Component::CurDir => {}
-            _ => {
-                return Err(WorkspaceFileError::new(
-                    WorkspaceFileErrorKind::InvalidPath,
-                    relative_path,
-                ));
-            }
-        }
-    }
-    Ok(out)
-}
-
 fn is_protected_relative_path(relative_path: &str) -> bool {
-    relative_path
-        .split('/')
-        .any(|component| PROTECTED_NAMES.contains(&component))
+    alera_core::workspace_files::is_protected_workspace_path(Path::new(relative_path))
 }
 
 fn is_protected_child_path(path: &Path) -> bool {
     path.file_name()
-        .and_then(|name| name.to_str())
-        .is_some_and(|name| PROTECTED_NAMES.contains(&name))
+        .is_some_and(|name| is_protected_relative_path(&name.to_string_lossy()))
 }
 
 fn entry_for_path(
@@ -688,6 +659,9 @@ fn modified_millis(metadata: &fs::Metadata) -> i64 {
 fn content_token(metadata: &fs::Metadata) -> String {
     alera_core::workspace_files::content_token(metadata)
 }
+
+#[cfg(all(test, target_os = "linux"))]
+mod exact_entry_names_tests;
 
 #[cfg(test)]
 mod tests {

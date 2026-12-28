@@ -6,7 +6,9 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use super::{git_status, GitChangeStatus, GitError, GitErrorKind};
+use super::{
+    git_diff_paths::normalize_repo_path, git_status, GitChangeStatus, GitError, GitErrorKind,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -57,7 +59,7 @@ pub fn git_explorer_status_snapshot(path: String) -> Result<GitExplorerStatusSna
             }
             merge_explorer_status(
                 &mut statuses,
-                path.to_string_lossy().replace('\\', "/"),
+                normalize_repo_path(&path.to_string_lossy()),
                 status,
             );
             parent = path.parent();

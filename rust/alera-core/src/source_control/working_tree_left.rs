@@ -10,6 +10,8 @@ pub(super) enum LeftReason {
     /// Another repository or a linked worktree. Its files, changes and commits
     /// are not changes of this one.
     Repository,
+    /// Its old name is outside the workspace, so it cannot go back.
+    MovedIn,
     /// Files that the request does not name stand where it has to come back.
     Occupied,
     /// The last commit has a folder, a link or a file in the place of something
@@ -29,6 +31,7 @@ pub(super) struct LeftChange {
 pub(super) fn left_error(left: &[LeftChange], first_step: &str, rest_is_done: bool) -> GitError {
     let mut other_files = Vec::new();
     let mut repositories = Vec::new();
+    let mut moved_in = Vec::new();
     let mut occupied = Vec::new();
     let mut committed_kinds = Vec::new();
     let mut after = BTreeMap::<&[String], Vec<&str>>::new();
@@ -36,6 +39,7 @@ pub(super) fn left_error(left: &[LeftChange], first_step: &str, rest_is_done: bo
         match &change.reason {
             LeftReason::OtherFile => other_files.push(change.name.as_str()),
             LeftReason::Repository => repositories.push(change.name.as_str()),
+            LeftReason::MovedIn => moved_in.push(change.name.as_str()),
             LeftReason::Occupied => occupied.push(change.name.as_str()),
             LeftReason::CommittedKind => committed_kinds.push(change.name.as_str()),
             LeftReason::After(first) => after.entry(first).or_default().push(&change.name),
@@ -49,6 +53,12 @@ pub(super) fn left_error(left: &[LeftChange], first_step: &str, rest_is_done: bo
         sentences.push(format!(
             "Kept, because it is a repository of its own with its own files and history: {}.",
             quoted(&repositories)
+        ));
+    }
+    if !moved_in.is_empty() {
+        sentences.push(format!(
+            "Kept, because its old name is outside this workspace: {}. Discard it from the folder that holds both names.",
+            quoted(&moved_in)
         ));
     }
     if !occupied.is_empty() {

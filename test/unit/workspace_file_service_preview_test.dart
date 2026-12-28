@@ -51,6 +51,34 @@ void main() {
       );
     });
 
+    test('refuses a name that two entries are shown as', () async {
+      const name = 'bad\u{FFFD}.png';
+      final workspace = await Directory.systemTemp.createTemp(
+        'alera_preview_workspace_',
+      );
+      addTearDown(() => workspace.delete(recursive: true));
+      await File(p.join(workspace.path, name)).writeAsBytes(<int>[1, 2, 3]);
+      Future<ResolvedWorkspaceFile> resolve(int shown) =>
+          _ListedFileService(name: name, shown: shown).resolveWorkspaceFilePath(
+            workspacePath: workspace.path,
+            relativePath: name,
+          );
+
+      expect((await resolve(1)).length, 3);
+      await expectLater(
+        resolve(2),
+        throwsA(
+          isA<native.WorkspaceFileError>()
+              .having(
+                (error) => error.kind,
+                'kind',
+                native.WorkspaceFileErrorKind.invalidPath,
+              )
+              .having((error) => error.context, 'context', contains(name)),
+        ),
+      );
+    });
+
     test('rejects traversal paths before touching the filesystem', () async {
       final workspace = await Directory.systemTemp.createTemp(
         'alera_preview_workspace_',
@@ -107,4 +135,29 @@ void main() {
       );
     });
   });
+}
+
+class _ListedFileService({required final String name, required final int shown})
+    extends WorkspaceFileService {
+  @override
+  Future<List<native.WorkspaceFileEntry>> listChildren({
+    required String workspacePath,
+    required String relativePath,
+    required bool hideIgnored,
+  }) async => <native.WorkspaceFileEntry>[
+    for (var index = 0; index < shown; index++)
+      native.WorkspaceFileEntry(
+        relativePath: name,
+        name: name,
+        kind: native.WorkspaceFileKind.file,
+        size: BigInt.zero,
+        modifiedMillis: 0,
+        contentToken: '',
+        isIgnored: false,
+        isHidden: false,
+        isSymlink: false,
+        isProtected: false,
+        hasChildrenHint: false,
+      ),
+  ];
 }

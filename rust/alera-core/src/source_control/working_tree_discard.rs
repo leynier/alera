@@ -104,6 +104,12 @@ fn split_off_kept(
         if !is_submodule && is_tracked(index, &name) && is_not_written(&name) {
             return Some(LeftReason::CommittedKind);
         }
+        if change.entry.area == GitChangeArea::Unstaged
+            && change.entry.status == GitChangeStatus::Renamed
+            && change.old_path.is_none()
+        {
+            return Some(LeftReason::MovedIn);
+        }
         if change.entry.area == GitChangeArea::Untracked {
             // Removing uses the exact name, so only a tracked file is in danger.
             let is_exact = check_file_name(&name).is_ok()

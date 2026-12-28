@@ -15,8 +15,14 @@ mod paths;
 mod preview;
 mod replace;
 
+#[cfg(all(test, unix))]
+mod backslash_file_names_tests;
 #[cfg(test)]
 mod cancellation_tests;
+#[cfg(all(test, target_os = "linux"))]
+mod entry_guard_tests;
+#[cfg(all(test, target_os = "linux"))]
+mod exact_file_names_tests;
 #[cfg(test)]
 mod ignore_tests;
 #[cfg(test)]
@@ -33,7 +39,6 @@ pub(super) const MAX_RESULTS_CAP: u32 = 2000;
 pub(super) const MAX_MATCHES_PER_FILE: u32 = 100;
 pub(super) const MAX_TEXT_FILE_BYTES: u64 = 5 * 1024 * 1024;
 pub(super) const MAX_LINE_CONTENT_LENGTH: usize = 500;
-pub(super) const PROTECTED_NAMES: [&str; 3] = [".git", ".hg", ".svn"];
 const CANCEL_TOMBSTONE_TTL: Duration = Duration::from_secs(30);
 
 #[derive(Debug, Clone)]

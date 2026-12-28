@@ -288,6 +288,14 @@ fn exact_submodule<'repo>(
     repo: &'repo Repository,
     repo_path: &str,
 ) -> Result<Option<Submodule<'repo>>, GitError> {
+    if repo_path.contains('\n') {
+        // Git looks a submodule up as a part of a configuration key, which has
+        // no line breaks.
+        let submodules = repo.submodules().map_err(GitError::from_git2)?;
+        return Ok(submodules
+            .into_iter()
+            .find(|submodule| text_path(submodule).as_deref() == Some(repo_path)));
+    }
     match repo.find_submodule(repo_path) {
         Ok(submodule) if text_path(&submodule).as_deref() == Some(repo_path) => Ok(Some(submodule)),
         Ok(_) => Ok(None),

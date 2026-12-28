@@ -4,8 +4,8 @@ use std::path::{Component, Path, PathBuf};
 use ignore::WalkBuilder;
 
 use super::{
-    is_protected_workspace_path, relative_string, workspace_root, WorkspaceFileError,
-    WorkspaceFileErrorKind,
+    exact_entry_path, is_protected_workspace_path, relative_string, workspace_root,
+    WorkspaceFileError, WorkspaceFileErrorKind,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -30,6 +30,8 @@ impl WorkspaceExplorerEntryKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorkspaceExplorerEntry {
     pub relative_path: String,
+    /// The same path as it is on disk, for names that are not valid UTF-8.
+    pub exact_relative_path: PathBuf,
     pub name: String,
     pub kind: WorkspaceExplorerEntryKind,
     pub size: u64,
@@ -83,7 +85,7 @@ fn resolve_directory(root: &Path, relative_path: &str) -> Result<PathBuf, Worksp
             relative_path,
         ));
     }
-    let joined = root.join(relative);
+    let joined = root.join(exact_entry_path(root, relative_path)?);
     let canonical = fs::canonicalize(&joined)
         .map_err(|error| WorkspaceFileError::from_io(error, relative_path))?;
     if !canonical.starts_with(root) {
@@ -193,6 +195,7 @@ pub(super) fn entry_for_path(
         } else {
             0
         },
+        exact_relative_path: path.strip_prefix(root).unwrap_or(path).to_path_buf(),
         relative_path,
         name,
         kind,

@@ -171,60 +171,51 @@ pub(super) fn some(text: &str) -> Option<String> {
     Some(text.to_string())
 }
 
+/// A backslash is shown as it is, so each of these has a text of its own.
 #[test]
-fn a_text_that_two_names_are_shown_as_is_refused() {
+fn names_that_differ_only_in_a_separator_are_reached_one_by_one() {
     for (name, other) in [
         ("src/a.txt", "src\\a.txt"),
         ("a/b/c.txt", "a\\b/c.txt"),
         ("x.txt", "\\x.txt"),
         ("x.txt", "\\/x.txt"),
-        ("src", "src\\a.txt"),
         ("src/a.txt", "src/\\/a.txt"),
+        ("src/a.txt", "src/\\"),
+        ("src/a.txt", "src/.\\."),
+        ("a.txt", "\\"),
+        ("a.txt", "\\\\"),
     ] {
-        let checkout = Checkout::new(false, &[name]);
-        checkout.write(name, "edited work");
-        checkout.write(other, "new work");
-        checkout.assert_nothing_changes(name, true);
+        for (target, spared) in [(name, other), (other, name)] {
+            let checkout = Checkout::new(false, &[target]);
+            checkout.write(target, "edited");
+            checkout.write(spared, "new work");
+            let index = checkout.index();
+            let before = checkout.disk();
+            git_stage(checkout.path(), some(target)).unwrap();
+            let staged = checkout.index();
+            assert!(staged != index && !staged.contains_key(spared.as_bytes()));
+            git_unstage(checkout.path(), some(target)).unwrap();
+            assert!(checkout.index() == index && checkout.disk() == before);
+            git_discard(checkout.path(), some(target)).unwrap();
+            checkout.assert_only_changed(&before, target);
+            assert_eq!(checkout.content(target).as_deref(), Some("old"));
+        }
     }
 }
 
 #[test]
-fn a_file_is_never_taken_for_the_folder_it_is_in() {
-    for name in ["src/\\", "src/\\/\\", "src/.\\."] {
-        let checkout = Checkout::new(false, &["src/a.txt"]);
-        checkout.write("src/a.txt", "edited work");
-        checkout.write("src/new.txt", "new work");
-        checkout.write(name, "new work");
-        checkout.assert_nothing_changes("src", true);
+fn a_text_with_a_separator_of_windows_never_reaches_another_file() {
+    let checkout = Checkout::new(false, &["src/a.txt"]);
+    checkout.write("src/a.txt", "edited work");
+    checkout.write("src/new.txt", "new work");
+    let before = (checkout.index(), checkout.disk());
+    for text in ["src\\a.txt", "src\\new.txt", "src\\", "\\", ".\\."] {
+        for (action, _) in every_action(&checkout.path(), text) {
+            let after = (checkout.index(), checkout.disk());
+            assert!(after == before, "{action} {text:?}");
+        }
+        git_stage(checkout.path(), some(text)).unwrap_err();
     }
-}
-
-#[test]
-fn one_name_with_a_separator_in_it_is_reached_exactly() {
-    let (name, text) = ("src\\a.txt", "src/a.txt");
-    let checkout = Checkout::new(false, &["src/b.txt", "tracked\\c.txt", "trackedc.txt"]);
-    checkout.write("src/b.txt", "edited work");
-    checkout.write("trackedc.txt", "edited work");
-    checkout.write(name, "new");
-    let before = checkout.disk();
-    git_stage(checkout.path(), some(text)).unwrap();
-    assert!(checkout.index().contains_key(name.as_bytes()));
-    git_unstage(checkout.path(), some(text)).unwrap();
-    assert!(checkout.disk() == before);
-    git_discard(checkout.path(), some(text)).unwrap();
-    checkout.assert_only_changed(&before, name);
-
-    // The folder is only a part of that name.
-    checkout.write("only\\new.txt", "new");
-    let before = checkout.disk();
-    git_discard(checkout.path(), some("only")).unwrap();
-    checkout.assert_only_changed(&before, "only\\new.txt");
-
-    checkout.write("tracked\\c.txt", "edited");
-    let before = checkout.disk();
-    git_discard(checkout.path(), some("tracked/c.txt")).unwrap();
-    checkout.assert_only_changed(&before, "tracked\\c.txt");
-    assert_eq!(checkout.content("tracked\\c.txt").as_deref(), Some("old"));
 }
 
 #[test]
@@ -243,9 +234,6 @@ fn a_request_without_a_file_name_changes_nothing() {
         "././.",
         "/",
         "//",
-        "\\",
-        "\\\\",
-        ".\\.",
         "..",
         "../two",
         ".git",

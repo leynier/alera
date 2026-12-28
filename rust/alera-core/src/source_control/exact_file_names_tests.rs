@@ -254,3 +254,7 @@ fn a_looked_up_name_cannot_leave_the_workspace() {
 #[cfg(target_os = "linux")]
 #[path = "exact_file_names_linux_tests.rs"]
 mod linux;
+
+#[cfg(unix)]
+#[path = "backslash_file_names_tests.rs"]
+mod backslash;
