@@ -1,6 +1,7 @@
 import 'package:alera/src/app/theme/alera_tokens.dart';
 import 'package:alera/src/design_system/icons/alera_icons.dart';
 import 'package:alera/src/design_system/markdown/alera_code_block.dart';
+import 'package:alera/src/design_system/markdown/alera_markdown_streaming_body.dart';
 import 'package:alera/src/design_system/markdown/alera_markdown_table.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
@@ -50,6 +51,10 @@ class const AleraMarkdownView({
   /// Draws each block quote as an inset card, as a sent message shows the
   /// response it quotes.
   final bool quoteCards = false,
+
+  /// Whether [data] is still growing. The look is the same; only the part of
+  /// the text that can still change is parsed again at each update.
+  final bool streaming = false,
 }) extends StatefulWidget {
   @override
   State<AleraMarkdownView> createState() => _AleraMarkdownViewState();
@@ -68,15 +73,21 @@ final class const AleraMarkdownInlineToken({
 });
 
 // The package compares its theme by identity and re-parses the whole document
-// whenever it changes, so every view shares one instance per app theme.
-final Expando<GptMarkdownThemeData> _markdownThemes =
-    Expando<GptMarkdownThemeData>();
+// whenever it changes. `Theme.of` returns an equal but new object once a few
+// other themes were in use, as the ones inside tables are, so the theme is
+// kept by the value of the only input it has.
+(TextTheme, GptMarkdownThemeData)? _markdownTheme;
 
-GptMarkdownThemeData _markdownThemeFor(ThemeData theme) =>
-    _markdownThemes[theme] ??= _buildMarkdownTheme(theme);
-
-GptMarkdownThemeData _buildMarkdownTheme(ThemeData theme) {
+GptMarkdownThemeData _markdownThemeFor(ThemeData theme) {
   final text = theme.textTheme;
+  final kept = _markdownTheme;
+  if (kept != null && kept.$1 == text) return kept.$2;
+  final built = _buildMarkdownTheme(text);
+  _markdownTheme = (text, built);
+  return built;
+}
+
+GptMarkdownThemeData _buildMarkdownTheme(TextTheme text) {
   return GptMarkdownThemeData(
     brightness: .dark,
     h1: text.titleLarge,
@@ -108,36 +119,62 @@ GptMarkdownThemeData _buildMarkdownTheme(ThemeData theme) {
 }
 
 class _AleraMarkdownViewState extends State<AleraMarkdownView> {
+  // Stays true once the text is complete, so finishing does not replace the
+  // widgets inside it.
+  late bool _streamed = widget.streaming;
+
+  @override
+  void didUpdateWidget(covariant AleraMarkdownView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _streamed = _streamed || widget.streaming;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final bodyStyle = (theme.textTheme.bodyMedium ?? const TextStyle())
         .copyWith(color: AleraTokens.foreground, height: 1.45)
         .merge(widget.style);
+    final quoteBuilder = widget.quoteCards ? _buildQuoteCard : null;
+    final inlinePatterns = widget.inlineTokens.isEmpty
+        ? null
+        : <InlinePattern>[
+            for (final token in widget.inlineTokens)
+              InlinePattern(
+                pattern: token.pattern,
+                builder: (context, match, style) =>
+                    token.build(context, match, style),
+              ),
+          ];
     return GptMarkdownTheme(
       gptThemeData: _markdownThemeFor(theme),
       child: DefaultTextStyle(
         style: bodyStyle,
         child: LegacyMaterialScope(
-          child: GptMarkdown(
-            widget.data,
-            style: bodyStyle,
-            onLinkTap: _handleLinkTap,
-            imageBuilder: _buildImage,
-            codeBuilder: _buildCode,
-            tableBuilder: _buildTable,
-            blockQuoteBuilder: widget.quoteCards ? _buildQuoteCard : null,
-            inlinePatterns: widget.inlineTokens.isEmpty
-                ? null
-                : <InlinePattern>[
-                    for (final token in widget.inlineTokens)
-                      InlinePattern(
-                        pattern: token.pattern,
-                        builder: (context, match, style) =>
-                            token.build(context, match, style),
-                      ),
-                  ],
-          ),
+          child: _streamed
+              ? AleraMarkdownStreamingBody(
+                  data: widget.data,
+                  streaming: widget.streaming,
+                  config: GptMarkdownConfig(
+                    style: bodyStyle,
+                    onLinkTap: _handleLinkTap,
+                    imageBuilder: _buildImage,
+                    codeBuilder: _buildCode,
+                    tableBuilder: _buildTable,
+                    blockQuoteBuilder: quoteBuilder,
+                    inlinePatterns: inlinePatterns,
+                  ),
+                )
+              : GptMarkdown(
+                  widget.data,
+                  style: bodyStyle,
+                  onLinkTap: _handleLinkTap,
+                  imageBuilder: _buildImage,
+                  codeBuilder: _buildCode,
+                  tableBuilder: _buildTable,
+                  blockQuoteBuilder: quoteBuilder,
+                  inlinePatterns: inlinePatterns,
+                ),
         ),
       ),
     );

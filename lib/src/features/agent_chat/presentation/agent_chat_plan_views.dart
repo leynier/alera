@@ -36,6 +36,7 @@ class _AgentChatProposedPlanViewState extends State<AgentChatProposedPlanView> {
     final markdown = AgentChatMarkdown(
       data: item.text,
       onOpenLink: widget.onOpenLink,
+      streaming: item.isInProgress,
     );
     return Container(
       key: ValueKey<String>('agent-chat-plan-${item.id}'),

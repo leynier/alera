@@ -67,6 +67,45 @@ void main() {
     expect(find.byType(AleraCodeBlock), findsNothing);
   });
 
+  testWidgets('does not re-parse a long mixed text when rebuilt', (
+    tester,
+  ) async {
+    var parsed = 0;
+    late StateSetter rebuild;
+    final data = <String>[
+      for (var block = 0; block < 60; block += 1)
+        switch (block % 3) {
+          0 => '![i](b$block) with a [link](https://a.example)',
+          1 => '- one\n- `two`',
+          _ => '| a | b |\n| - | - |\n| c | d |',
+        },
+    ].join('\n\n');
+    await tester.pumpWidget(
+      _app(
+        StatefulBuilder(
+          builder: (context, setState) {
+            rebuild = setState;
+            return AleraMarkdownView(
+              data: data,
+              imageBuilder: (context, source, width, height) {
+                parsed += 1;
+                return const SizedBox.square(dimension: 8);
+              },
+            );
+          },
+        ),
+      ),
+    );
+    expect(parsed, 20);
+
+    // Tables and links look themes up too; Flutter only remembers a few.
+    for (var update = 0; update < 3; update += 1) {
+      rebuild(() {});
+      await tester.pump();
+    }
+    expect(parsed, 20);
+  });
+
   testWidgets('does not re-parse when rebuilt with the same text', (
     tester,
   ) async {

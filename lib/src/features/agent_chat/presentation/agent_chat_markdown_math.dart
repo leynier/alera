@@ -1,4 +1,5 @@
 final RegExp _fenceOpen = RegExp(r'^ {0,3}(`{3,}|~{3,})');
+final RegExp _mathMark = RegExp(r'[\\`$]');
 
 /// Rewrites `$$…$$` and `$…$` math into the `\[…\]` and `\(…\)` forms the
 /// Markdown renderer typesets offline, leaving fenced and inline code alone.
@@ -42,6 +43,14 @@ String _proseMath(String text) {
   final out = StringBuffer();
   var index = 0;
   while (index < text.length) {
+    // A streaming answer passes here whole at each update, so the text between
+    // the marks is copied in one go.
+    final mark = text.indexOf(_mathMark, index);
+    if (mark != index) {
+      out.write(text.substring(index, mark < 0 ? text.length : mark));
+      if (mark < 0) break;
+      index = mark;
+    }
     final char = text[index];
     if (char == r'\' && index + 1 < text.length) {
       out.write(text.substring(index, index + 2));

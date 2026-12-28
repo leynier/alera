@@ -35,6 +35,9 @@ class const AgentChatMarkdown({
   /// The person's own message: block quotes draw as inset cards and the
   /// spaces typed at the start of a line stay.
   final bool userMessage = false,
+
+  /// The agent is still writing this text.
+  final bool streaming = false,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -50,6 +53,7 @@ class const AgentChatMarkdown({
       style: style,
       inlineTokens: <AleraMarkdownInlineToken>[?skillToken],
       quoteCards: userMessage,
+      streaming: streaming,
       onLinkTap: onOpenLink,
       imageBuilder: (context, source, width, height) => Tooltip(
         message: source,
