@@ -14,6 +14,7 @@ import 'package:alera/src/design_system/icons/alera_icons.dart';
 import 'package:alera/src/design_system/layout/alera_confirm_dialog.dart';
 import 'package:alera/src/design_system/layout/alera_dialog.dart';
 import 'package:alera/src/design_system/layout/alera_horizontal_scroll_view.dart';
+import 'package:alera/src/design_system/layout/subject_bound_questions.dart';
 import 'package:alera/src/design_system/menus/alera_dropdown_entry.dart';
 import 'package:alera/src/design_system/surfaces/hover_container.dart';
 import 'package:alera/src/features/ai_dictation/presentation/ai_dictation_field_overlay.dart';
@@ -88,7 +89,8 @@ class const WorkspaceGitDiffPanel({
       _WorkspaceGitDiffPanelState();
 }
 
-class _WorkspaceGitDiffPanelState extends ConsumerState<WorkspaceGitDiffPanel> {
+class _WorkspaceGitDiffPanelState extends ConsumerState<WorkspaceGitDiffPanel>
+    with SubjectBoundQuestions<WorkspaceGitDiffPanel> {
   final TextEditingController _messageController = TextEditingController();
   final FocusNode _messageFocusNode = FocusNode();
   final TextEditingController _filterController = TextEditingController();
@@ -115,6 +117,13 @@ class _WorkspaceGitDiffPanelState extends ConsumerState<WorkspaceGitDiffPanel> {
     super.initState();
     _aiAssistService = ref.read(aiAssistServiceProvider);
   }
+
+  @override
+  Object questionSubject(WorkspaceGitDiffPanel widget) => (
+    widget.workspace.id,
+    widget.workspace.hostId,
+    widget.sourceControlScope.path,
+  );
 
   @override
   void didUpdateWidget(covariant WorkspaceGitDiffPanel oldWidget) {
@@ -269,6 +278,7 @@ class _WorkspaceGitDiffPanelState extends ConsumerState<WorkspaceGitDiffPanel> {
       return;
     }
     final backend = ref.read(gitBackendProvider);
+    final subject = questionSubject(widget);
     List<String> branches;
     try {
       branches = await backend.listBranches(widget.sourceControlScope.path);
@@ -278,15 +288,17 @@ class _WorkspaceGitDiffPanelState extends ConsumerState<WorkspaceGitDiffPanel> {
       }
       return;
     }
-    if (!mounted) {
+    if (!mounted || questionSubject(widget) != subject) {
       return;
     }
     final currentBranch = current.repositoryState.branch;
-    final selection = await showDialog<WorkspaceBranchChoice>(
-      context: context,
-      builder: (_) => WorkspaceBranchDialog(
-        branches: branches,
-        currentBranch: currentBranch,
+    final selection = await askAboutSubject(
+      () => showDialog<WorkspaceBranchChoice>(
+        context: context,
+        builder: (_) => WorkspaceBranchDialog(
+          branches: branches,
+          currentBranch: currentBranch,
+        ),
       ),
     );
     if (selection == null || !mounted) {
@@ -360,18 +372,13 @@ class _WorkspaceGitDiffPanelState extends ConsumerState<WorkspaceGitDiffPanel> {
   }
 
   Future<void> _discard(String? filePath) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (_) => AleraConfirmDialog(
-        title: filePath == null ? 'Discard All Changes?' : 'Discard Changes?',
-        message: filePath == null
-            ? 'This permanently discards unstaged and untracked changes in this workspace.'
-            : 'This permanently discards unstaged and untracked changes in "$filePath".',
-        confirmLabel: 'Discard',
-        destructive: true,
-      ),
+    final confirmed = await _confirmDiscard(
+      title: filePath == null ? 'Discard All Changes?' : 'Discard Changes?',
+      message: filePath == null
+          ? 'This permanently discards unstaged and untracked changes in this workspace.'
+          : 'This permanently discards unstaged and untracked changes in "$filePath".',
     );
-    if (confirmed != true || !mounted) {
+    if (!confirmed) {
       return;
     }
     await _run(
@@ -387,16 +394,9 @@ class _WorkspaceGitDiffPanelState extends ConsumerState<WorkspaceGitDiffPanel> {
     String? filePath,
   ) async {
     final target = filePath ?? area.label.toLowerCase();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (_) => AleraConfirmDialog(
-        title: 'Discard Changes?',
-        message: 'This permanently discards changes in "$target".',
-        confirmLabel: 'Discard',
-        destructive: true,
-      ),
-    );
-    if (confirmed != true || !mounted) {
+    if (!await _confirmDiscard(
+      message: 'This permanently discards changes in "$target".',
+    )) {
       return;
     }
     await _run(
@@ -406,23 +406,34 @@ class _WorkspaceGitDiffPanelState extends ConsumerState<WorkspaceGitDiffPanel> {
   }
 
   Future<void> _discardEntry(GitChangeEntry entry) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (_) => AleraConfirmDialog(
-        title: 'Discard Changes?',
-        message:
-            'This permanently discards unstaged and untracked changes in "${entry.path}".',
-        confirmLabel: 'Discard',
-        destructive: true,
-      ),
-    );
-    if (confirmed != true || !mounted) {
+    if (!await _confirmDiscard(
+      message:
+          'This permanently discards unstaged and untracked changes in "${entry.path}".',
+    )) {
       return;
     }
     await _run(
       () => _notifier.discardEntry(entry),
       successMessage: 'Change discarded',
     );
+  }
+
+  Future<bool> _confirmDiscard({
+    String title = 'Discard Changes?',
+    required String message,
+  }) async {
+    final confirmed = await askAboutSubject(
+      () => showDialog<bool>(
+        context: context,
+        builder: (_) => AleraConfirmDialog(
+          title: title,
+          message: message,
+          confirmLabel: 'Discard',
+          destructive: true,
+        ),
+      ),
+    );
+    return confirmed == true && mounted;
   }
 
   Future<void> _commitAction(_SourceControlMenuAction action) async {
@@ -559,9 +570,11 @@ class _WorkspaceGitDiffPanelState extends ConsumerState<WorkspaceGitDiffPanel> {
     if (initialMessage == null || initialMessage.trim().isEmpty) {
       return;
     }
-    final message = await showDialog<String>(
-      context: context,
-      builder: (_) => _AmendCommitDialog(initialMessage: initialMessage),
+    final message = await askAboutSubject(
+      () => showDialog<String>(
+        context: context,
+        builder: (_) => _AmendCommitDialog(initialMessage: initialMessage),
+      ),
     );
     if (message == null || !mounted) {
       return;
@@ -714,9 +727,11 @@ class _WorkspaceGitDiffPanelState extends ConsumerState<WorkspaceGitDiffPanel> {
       AleraToast.show(context, message: 'No stashes to pop');
       return Future<GitStashEntry?>.value();
     }
-    return showDialog<GitStashEntry>(
-      context: context,
-      builder: (_) => _StashPickerDialog(stashes: stashes),
+    return askAboutSubject(
+      () => showDialog<GitStashEntry>(
+        context: context,
+        builder: (_) => _StashPickerDialog(stashes: stashes),
+      ),
     );
   }
 

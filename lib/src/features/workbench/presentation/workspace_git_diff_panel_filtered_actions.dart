@@ -26,18 +26,11 @@ extension on _WorkspaceGitDiffPanelState {
       return;
     }
     final fileCount = entries.map((entry) => entry.path).toSet().length;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (_) => AleraConfirmDialog(
-        title: 'Discard Changes?',
-        message: fileCount == 1
-            ? 'This permanently discards changes in "${entries.first.path}". Files hidden by the filter are kept.'
-            : 'This permanently discards changes in the $fileCount files shown by the filter. Files hidden by the filter are kept.',
-        confirmLabel: 'Discard',
-        destructive: true,
-      ),
-    );
-    if (confirmed != true || !mounted) {
+    if (!await _confirmDiscard(
+      message: fileCount == 1
+          ? 'This permanently discards changes in "${entries.first.path}". Files hidden by the filter are kept.'
+          : 'This permanently discards changes in the $fileCount files shown by the filter. Files hidden by the filter are kept.',
+    )) {
       return;
     }
     await _run(

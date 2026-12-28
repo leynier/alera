@@ -126,7 +126,9 @@ class const _WorkspacePanelAddButton({
       minSize: 28,
       hoverColor: AleraTokens.surfaceElevated,
       borderRadius: AleraTokens.radiusSm,
-      onPressed: () => unawaited(_openMenu(context)),
+      onPressed: () => unawaited(
+        askAboutEnclosingSubject(context, () => _openMenu(context)),
+      ),
     );
   }
 }
