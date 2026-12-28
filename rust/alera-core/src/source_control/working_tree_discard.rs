@@ -4,10 +4,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::git_diff_impl::git_exact_changes::ExactChange;
 use super::git_diff_impl::git_submodule_move::SubmoduleMove;
-use super::working_tree_aside::{reject_locked_index, FilesAside};
-use super::working_tree_left::{left_unchanged, LeftChange, LeftReason};
+use super::working_tree_aside::{leads_to_another_file, reject_locked_index, FilesAside};
+use super::working_tree_left::{LeftChange, LeftReason};
 use super::working_tree_named_path::ActionTarget;
-use super::working_tree_occupied::{is_folder_in, is_occupied_on_disk, shares_place};
+use super::working_tree_occupied::{
+    folders_above, is_folder_in, is_occupied_on_disk, shares_place,
+};
 use super::working_tree_removal::{check_file_name, remove_workspace_file};
 use super::working_tree_stage::{finish, ScopedAction};
 use super::*;
@@ -111,7 +113,19 @@ fn split_off_kept(
         let is_free = action.repo_names(change).iter().all(|name| {
             is_occupied_on_disk(&workdir, name, removed).is_ok_and(|occupied| !occupied)
         });
-        (!is_free).then_some(LeftReason::Occupied)
+        // Git lists a replaced file as a deleted and a new one, and the request
+        // may name only the first.
+        let restored = action.repo_path(restored);
+        let is_missing =
+            change.entry.status == GitChangeStatus::Deleted || is_removed_by_discard(change);
+        let holds_a_file =
+            |name: &[u8]| git_path(name).is_ok_and(|name| is_file_at(&workdir.join(name)));
+        let is_taken = is_missing
+            && !removed.contains(&restored)
+            && holds_a_file(&restored)
+            // A link in the place of a folder leads elsewhere.
+            && !folders_above(&restored).any(holds_a_file);
+        (!is_free || is_taken).then_some(LeftReason::Occupied)
     };
     // A file that is kept also keeps its place, so nothing can come back there.
     let mut removed = action.own_names(&changes);
@@ -163,9 +177,9 @@ impl DiscardPlan {
         let mut plan = Self::default();
         for change in changes {
             if is_removed_by_discard(change) {
-                plan.paths.insert(change.path.clone(), Planned::Remove);
+                plan.add(&change.path, Planned::Remove);
                 if let Some(old_path) = &change.old_path {
-                    plan.paths.insert(old_path.clone(), Planned::BringBack);
+                    plan.add(old_path, Planned::BringBack);
                 }
                 continue;
             }
@@ -188,9 +202,33 @@ impl DiscardPlan {
                 GitChangeStatus::Deleted => Planned::BringBack,
                 _ => Planned::Restore,
             };
-            plan.paths.insert(change.path.clone(), planned);
+            plan.add(&change.path, planned);
         }
         Ok(plan)
+    }
+
+    /// A file that is removed and comes back is one that gets its content back.
+    fn add(&mut self, name: &[u8], planned: Planned) {
+        let planned = match self.paths.get(name) {
+            Some(other) if *other != planned => Planned::Restore,
+            _ => planned,
+        };
+        self.paths.insert(name.to_vec(), planned);
+    }
+
+    /// A path that holds nothing by the plan holds nothing on the disk, once
+    /// everything in its way is aside.
+    fn reject_taken_places(&self, action: &ScopedAction) -> Result<(), GitError> {
+        for (name, planned) in &self.paths {
+            if *planned == Planned::BringBack && is_file_at(&place_of(action, name)?) {
+                let name = String::from_utf8_lossy(name);
+                return Err(GitError::new(
+                    GitErrorKind::Conflict,
+                    format!("Nothing was discarded, because a new file took the place of \"{name}\". Move that file first, then discard again."),
+                ));
+            }
+        }
+        Ok(())
     }
 
     /// The only place where a discard changes the disk.
@@ -210,11 +248,18 @@ impl DiscardPlan {
             .into_iter()
             .map(|(name, _)| name.as_slice())
             .partition::<Vec<_>, _>(|name| shares_place(&written, name));
-        let aside = FilesAside::move_from(repo, path, in_the_way)?;
+        // A checkout writes into what stands at a path, so an entry that leads to
+        // another file goes aside as well.
+        let mut leading_away = Vec::new();
+        for (name, planned) in &restored {
+            if **planned == Planned::Restore && leads_to_another_file(&place_of(action, name)?) {
+                leading_away.push(name.as_slice());
+            }
+        }
+        let aside = FilesAside::move_from(repo, path, in_the_way, leading_away)?;
         let result = self
-            .submodules
-            .iter()
-            .try_for_each(|item| item.run())
+            .reject_taken_places(action)
+            .and_then(|()| self.submodules.iter().try_for_each(|item| item.run()))
             .and_then(|()| restore(action, &restored));
         if let Err(error) = result {
             return Err(aside.put_back(error));
@@ -246,20 +291,10 @@ fn restore(action: &ScopedAction, restored: &[(&Vec<u8>, &Planned)]) -> Result<(
     if restored.is_empty() {
         return Ok(());
     }
-    let workdir = action.repo.workdir().map(Path::to_path_buf);
-    let workdir = workdir.unwrap_or_default();
-    let mut names = Vec::new();
-    for (name, planned) in restored {
-        let repo_path = action.repo_path(name);
-        let holds_a_file = std::fs::symlink_metadata(workdir.join(git_path(&repo_path)?))
-            .is_ok_and(|metadata| !metadata.is_dir());
-        if **planned == Planned::BringBack && holds_a_file {
-            return Err(left_unchanged(
-                &[String::from_utf8_lossy(name).into_owned()],
-            ));
-        }
-        names.push(repo_path);
-    }
+    let names = restored
+        .iter()
+        .map(|(name, _)| action.repo_path(name))
+        .collect();
     let mut checkout = CheckoutBuilder::new();
     checkout.force();
     restrict_checkout(&mut checkout, names)?;
@@ -267,6 +302,15 @@ fn restore(action: &ScopedAction, restored: &[(&Vec<u8>, &Planned)]) -> Result<(
         .repo
         .checkout_index(None, Some(&mut checkout))
         .map_err(GitError::from_git2)
+}
+
+fn is_file_at(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|metadata| !metadata.is_dir())
+}
+
+fn place_of(action: &ScopedAction, name: &[u8]) -> Result<PathBuf, GitError> {
+    let workdir = action.repo.workdir().unwrap_or_else(|| Path::new(""));
+    Ok(workdir.join(git_path(&action.repo_path(name))?))
 }
 
 /// Whether discarding [change] removes the file at its path. A renamed file goes

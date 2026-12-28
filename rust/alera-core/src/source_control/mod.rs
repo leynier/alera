@@ -18,6 +18,8 @@ mod action_scope_repository_tests;
 mod action_scope_tests;
 mod diff_blob;
 #[cfg(all(test, target_os = "linux"))]
+mod discard_links_tests;
+#[cfg(all(test, target_os = "linux"))]
 mod discard_plan_random_tests;
 #[cfg(all(test, target_os = "linux"))]
 mod discard_plan_tests;

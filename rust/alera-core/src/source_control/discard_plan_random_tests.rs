@@ -4,6 +4,7 @@
 //! `DISCARD_FIRST` other ones.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::os::unix::fs::{symlink, MetadataExt};
 
 use super::action_scope_tests::Checkout;
 use super::*;
@@ -71,6 +72,41 @@ fn change_files(checkout: &Checkout, random: &mut Random) {
     }
 }
 
+/// Links and hard links in the place of files, to every kind of file. Only the
+/// last step, because the steps before would write through them.
+fn add_links(checkout: &Checkout, random: &mut Random) {
+    for _ in 0..random.below(4) {
+        let name = NAMES[random.below(NAMES.len())];
+        let targets = [
+            "top",
+            "p/a",
+            "lib/x.log",
+            "lib",
+            "nowhere",
+            "../outside.txt",
+            "link",
+        ];
+        let target = targets[random.below(targets.len())];
+        clear_place(checkout, name);
+        let place = checkout.root.join(name);
+        if std::fs::create_dir_all(place.parent().unwrap()).is_err() {
+            continue;
+        }
+        let source = checkout.root.join(target);
+        if random.below(2) == 0 && source.is_file() && !source.is_symlink() {
+            std::fs::hard_link(source, place).unwrap();
+        } else {
+            let up = "../".repeat(name.matches('/').count());
+            symlink(format!("{up}{target}"), place).unwrap();
+        }
+    }
+    if random.below(3) == 0 {
+        let link = checkout.root.join("link");
+        let _ = std::fs::remove_file(&link);
+        symlink("lib/x", link).unwrap();
+    }
+}
+
 fn random_state(random: &mut Random) -> Checkout {
     let checkout = Checkout::new(false, &[]);
     checkout.write(".gitignore", "*.log\n");
@@ -78,6 +114,7 @@ fn random_state(random: &mut Random) -> Checkout {
         checkout.write(name, &random.text());
     }
     change_files(&checkout, random);
+    symlink("top", checkout.root.join("link")).unwrap();
     checkout.commit_all();
     if random.below(3) > 0 {
         change_files(&checkout, random);
@@ -101,24 +138,34 @@ fn random_state(random: &mut Random) -> Checkout {
             inner.write("new.txt", "work of another repository");
         }
     }
+    if random.below(2) == 0 {
+        add_links(&checkout, random);
+    }
     checkout
 }
 
+/// With links as links, and files with more names as such.
 fn copy(checkout: &Checkout) -> Checkout {
-    fn copy_folder(from: &Path, to: &Path) {
+    fn copy_folder(from: &Path, to: &Path, copied: &mut BTreeMap<u64, PathBuf>) {
         std::fs::create_dir_all(to).unwrap();
         for entry in std::fs::read_dir(from).unwrap() {
             let entry = entry.unwrap();
             let to = to.join(entry.file_name());
-            if entry.file_type().unwrap().is_dir() {
-                copy_folder(&entry.path(), &to);
+            let metadata = entry.metadata().unwrap();
+            if metadata.is_dir() {
+                copy_folder(&entry.path(), &to, copied);
+            } else if metadata.is_symlink() {
+                symlink(std::fs::read_link(entry.path()).unwrap(), to).unwrap();
+            } else if let Some(other) = copied.get(&metadata.ino()) {
+                std::fs::hard_link(other, to).unwrap();
             } else {
-                std::fs::copy(entry.path(), to).unwrap();
+                std::fs::copy(entry.path(), &to).unwrap();
+                copied.insert(metadata.ino(), to);
             }
         }
     }
     let outer = tempfile::tempdir().unwrap();
-    copy_folder(checkout.outer.path(), outer.path());
+    copy_folder(checkout.outer.path(), outer.path(), &mut BTreeMap::new());
     let root = outer.path().join("one/two");
     Checkout { outer, root }
 }
@@ -210,11 +257,17 @@ fn check(checkout: &Checkout, rows: &[GitChangeEntry], form: Form, text: Option<
             "wrote {name}: {label}"
         );
     }
+    // Git lists a link in the place of a file as both, a new file and a deleted
+    // one. The section of new files only removes it.
+    let is_done = |name: &String| {
+        let only_removes = form == Form::Area(GitChangeArea::Untracked);
+        after.get(name) == index.get(name) || (only_removes && !after.contains_key(name))
+    };
     match (&result, text) {
         (Err(_), Some(_)) => assert!(after == before, "changed after a refusal: {label}"),
         (Err(error), None) => {
             for name in &named {
-                let is_done = after.get(name) == index.get(name);
+                let is_done = is_done(name);
                 let is_told = error.context.contains(&format!("\"{name}\""));
                 assert!(is_done || is_told, "not told about {name}: {label}");
             }
@@ -226,7 +279,8 @@ fn check(checkout: &Checkout, rows: &[GitChangeEntry], form: Form, text: Option<
                 _ => true,
             };
             for name in named.iter().filter(|name| is_asked(name)) {
-                assert_eq!(after.get(name), index.get(name), "{name}: {label}");
+                let is_done = is_done(name);
+                assert!(is_done, "{name}: {label}");
             }
             if (form, text) == (Form::Whole, None) {
                 let tracked = index.iter().all(|(name, it)| after.get(name) == Some(it));
