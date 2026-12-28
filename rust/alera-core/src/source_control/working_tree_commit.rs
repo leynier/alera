@@ -111,7 +111,7 @@ fn reject_out_of_scope_staged_entries(
     index: &Index,
 ) -> Result<(), GitError> {
     let scope = workspace_repo_relative_path(repo, workspace_path)?;
-    if scope == "." {
+    if scope == b"." {
         return Ok(());
     }
 
@@ -125,10 +125,11 @@ fn reject_out_of_scope_staged_entries(
         .diff_tree_to_index(parent_tree.as_ref(), Some(index), Some(&mut options))
         .map_err(GitError::from_git2)?;
     for delta in diff.deltas() {
-        let old_path = delta.old_file().path().map(pathspec_string);
-        let new_path = delta.new_file().path().map(pathspec_string);
-        for path in old_path.iter().chain(new_path.iter()) {
+        let old_path = delta.old_file().path_bytes();
+        let new_path = delta.new_file().path_bytes();
+        for path in old_path.into_iter().chain(new_path) {
             if !repo_path_is_in_scope(path, &scope) {
+                let path = String::from_utf8_lossy(path);
                 return Err(GitError::new(
                     GitErrorKind::WorkspaceScope,
                     format!("staged change outside workspace: {path}"),

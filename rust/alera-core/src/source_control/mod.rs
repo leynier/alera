@@ -9,6 +9,8 @@ use git2::{
 use serde::{Deserialize, Serialize};
 
 mod diff_blob;
+#[cfg(test)]
+mod exact_file_names_tests;
 mod explorer_status;
 #[path = "git_ancestry_impl.rs"]
 mod git_ancestry_impl;
@@ -26,6 +28,7 @@ mod remotes;
 mod repository_state;
 mod source_control_actions;
 mod working_tree_commit;
+mod working_tree_named_path;
 mod working_tree_paths;
 mod working_tree_remote;
 mod working_tree_stage;
@@ -54,7 +57,7 @@ pub use source_control_actions::{
 };
 pub use working_tree_commit::{git_commit, git_commit_amend};
 use working_tree_paths::{
-    pathspec_string, relative_path, repo_path_is_in_scope, repo_relative_path, scoped_pathspecs,
+    path_is_in_scope, relative_path, repo_path_is_in_scope, scoped_pathspec,
     workspace_repo_relative_path,
 };
 pub use working_tree_remote::{

@@ -1,5 +1,6 @@
 //! Stash save, pop and listing, scoped to the workspace.
 
+use super::git_diff_impl::git_exact_changes::exact_changes;
 use super::*;
 
 pub fn git_list_stashes(path: String) -> Result<Vec<GitStashEntry>, GitError> {
@@ -46,31 +47,22 @@ fn reject_out_of_scope_tracked_changes(
     workspace_path: &str,
 ) -> Result<(), GitError> {
     let scope = workspace_repo_relative_path(repo, workspace_path)?;
-    if scope == "." {
+    if scope == b"." {
         return Ok(());
     }
-    let workdir = repo
-        .workdir()
-        .ok_or_else(|| GitError::new(GitErrorKind::NotARepository, workspace_path))?;
-    let status = git_status(workdir.to_string_lossy().to_string())?;
-    for entry in status
-        .entries
+    let changes = exact_changes(repo, &GitPathContext::repository_root(), None)?;
+    for change in changes
         .iter()
-        .filter(|entry| entry.area != GitChangeArea::Untracked)
+        .filter(|change| change.entry.area != GitChangeArea::Untracked)
     {
-        if let Some(old_path) = entry.old_path.as_deref() {
-            if !repo_path_is_in_scope(old_path, &scope) {
+        for path in change.old_path.iter().chain([&change.path]) {
+            if !repo_path_is_in_scope(path, &scope) {
+                let path = String::from_utf8_lossy(path);
                 return Err(GitError::new(
                     GitErrorKind::WorkspaceScope,
-                    format!("tracked change outside workspace: {old_path}"),
+                    format!("tracked change outside workspace: {path}"),
                 ));
             }
-        }
-        if !repo_path_is_in_scope(&entry.path, &scope) {
-            return Err(GitError::new(
-                GitErrorKind::WorkspaceScope,
-                format!("tracked change outside workspace: {}", entry.path),
-            ));
         }
     }
     Ok(())
@@ -82,7 +74,7 @@ fn reject_out_of_scope_stash_pop(
     stash_index: u32,
 ) -> Result<(), GitError> {
     let scope = workspace_repo_relative_path(repo, workspace_path)?;
-    if scope == "." {
+    if scope == b"." {
         return Ok(());
     }
 
@@ -144,17 +136,18 @@ fn reject_tree_diff_out_of_scope(
     repo: &Repository,
     old_tree: Option<&git2::Tree<'_>>,
     new_tree: Option<&git2::Tree<'_>>,
-    scope: &str,
+    scope: &[u8],
     context: &str,
 ) -> Result<(), GitError> {
     let diff = repo
         .diff_tree_to_tree(old_tree, new_tree, None)
         .map_err(GitError::from_git2)?;
     for delta in diff.deltas() {
-        let old_path = delta.old_file().path().map(pathspec_string);
-        let new_path = delta.new_file().path().map(pathspec_string);
-        for path in old_path.iter().chain(new_path.iter()) {
+        let old_path = delta.old_file().path_bytes();
+        let new_path = delta.new_file().path_bytes();
+        for path in old_path.into_iter().chain(new_path) {
             if !repo_path_is_in_scope(path, scope) {
+                let path = String::from_utf8_lossy(path);
                 return Err(GitError::new(
                     GitErrorKind::WorkspaceScope,
                     format!("{context}: {path}"),

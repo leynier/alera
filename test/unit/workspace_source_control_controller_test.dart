@@ -289,6 +289,35 @@ void main() {
     expect(backend.calls.where((call) => call.method == 'discard'), isEmpty);
   });
 
+  test('a rename with an inexact name is one request', () async {
+    final backend = FakeGitBackend();
+    final watcher = FakeSourceControlWatcher();
+    addTearDown(watcher.dispose);
+    final (_, controller) = await _boot(backend, watcher);
+    GitChangeEntry rename(GitChangeArea area, String from, String to) =>
+        GitChangeEntry(path: to, oldPath: from, area: area, status: .renamed);
+
+    await controller.stageEntry(rename(.unstaged, 'a.txt', 'b\u{FFFD}'));
+    await controller.unstageEntry(rename(.staged, 'a\u{FFFD}', 'b.txt'));
+    await controller.discardEntry(rename(.unstaged, 'a\u{FFFD}', 'b\u{FFFD}'));
+    await controller.stageEntry(rename(.unstaged, 'a.txt', 'b.txt'));
+
+    expect(
+      backend.calls
+          .where((call) => call.args.containsKey('filePath'))
+          .map(
+            (call) => (call.method, call.args['area'], call.args['filePath']),
+          ),
+      <(String, Object?, Object?)>[
+        ('stageArea', GitChangeArea.unstaged, 'b\u{FFFD}'),
+        ('unstageArea', GitChangeArea.staged, 'a\u{FFFD}'),
+        ('discardArea', GitChangeArea.unstaged, 'b\u{FFFD}'),
+        ('stage', null, 'a.txt'),
+        ('stage', null, 'b.txt'),
+      ],
+    );
+  });
+
   test('one-sided submodule ranges are not expandable', () {
     const entry = GitChangeEntry(
       path: 'modules/sample',
