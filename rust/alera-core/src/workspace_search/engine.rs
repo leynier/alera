@@ -1,184 +1,266 @@
-use std::fs;
+use std::iter::Fuse;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread;
 
-use grep_matcher::Matcher;
-use ignore::WalkBuilder;
+use ignore::{Walk, WalkBuilder};
 
 use super::compile::CompiledSearch;
+use super::file_matches::{Candidate, FileMatches, FileScan, FileSearcher};
 use super::globs::matches_globs;
-use super::paths::{
-    content_token, is_protected_relative_path, relative_string, safe_regular_file_metadata,
-    should_walk_entry,
+use super::helper_threads::{
+    spawn_helper, Claim, CollectedFile, EndOnDrop, HelperLimit, ReadAhead, MAX_CLAIMED_FILES,
 };
+use super::paths::{is_protected_relative_path, relative_string, should_walk_entry};
 use super::{
     WorkspaceSearchError, WorkspaceSearchErrorKind, WorkspaceSearchFileResult,
-    WorkspaceSearchMatch, WorkspaceSearchResult, MAX_LINE_CONTENT_LENGTH, MAX_MATCHES_PER_FILE,
-    MAX_TEXT_FILE_BYTES,
+    WorkspaceSearchResult,
 };
+
+/// Work one thread does before helpers may start, and that must be left for
+/// them. Starting them costs more than they save in a small folder, or when a
+/// common word has almost filled the result.
+pub(super) const FILES_BEFORE_HELPERS: usize = 32;
+const BYTES_BEFORE_HELPERS: u64 = 1024 * 1024;
+/// Entries walked before the files found among them are handed out.
+const ENTRIES_PER_STEP: usize = 64;
 
 pub(super) fn run_search(
     compiled: &CompiledSearch,
     omit_lines: bool,
     cancellation: Option<&AtomicBool>,
 ) -> Result<WorkspaceSearchResult, WorkspaceSearchError> {
-    let mut files = Vec::<WorkspaceSearchFileResult>::new();
-    let mut total_matches = 0_u32;
-    let mut truncated = false;
-    let mut walker = WalkBuilder::new(&compiled.root);
-    let root = compiled.root.clone();
-    walker
-        .hidden(false)
-        .git_ignore(true)
-        .git_exclude(true)
-        .parents(true)
-        .filter_entry(move |entry| should_walk_entry(&root, entry.path()));
-    if compiled.include_ignored {
-        walker
-            .ignore(false)
-            .git_global(false)
-            .git_ignore(false)
-            .git_exclude(false);
-    }
+    run_search_with(
+        compiled,
+        omit_lines,
+        cancellation,
+        HelperLimit::shared(),
+        |_| {},
+    )
+}
 
-    for entry in walker.build() {
+pub(super) fn run_search_with(
+    compiled: &CompiledSearch,
+    omit_lines: bool,
+    cancellation: Option<&AtomicBool>,
+    limit: &HelperLimit,
+    observe: impl Fn(&str) + Sync,
+) -> Result<WorkspaceSearchResult, WorkspaceSearchError> {
+    let ended = AtomicBool::new(false);
+    let scan = FileScan {
+        compiled,
+        omit_lines,
+        cancellation,
+        ended: &ended,
+        observe: &observe,
+    };
+    let mut walk = CandidateWalk::new(compiled);
+    let mut found = FoundMatches::new(compiled.max_results);
+    let mut searcher = FileSearcher::new(&scan);
+    let mut files = 0;
+    while let Some(entry) = walk.next() {
         ensure_not_cancelled(cancellation)?;
-        if total_matches >= compiled.max_results {
-            truncated = true;
+        if found.remaining() == 0 {
+            found.result.truncated = true;
             break;
         }
-        let entry = match entry {
-            Ok(entry) => entry,
-            Err(_) => continue,
-        };
-        let path = entry.path();
-        if path == compiled.root {
+        let Some(file) = entry else {
             continue;
-        }
-        let file_type = match entry.file_type() {
-            Some(file_type) => file_type,
-            None => continue,
         };
-        if !file_type.is_file() || file_type.is_symlink() {
-            continue;
+        if let Some(matches) = searcher.search(&file, found.remaining())? {
+            found.add(matches);
         }
-        let relative_path = match relative_string(&compiled.root, path) {
-            Some(path) => path,
-            None => continue,
-        };
-        if is_protected_relative_path(&relative_path) {
-            continue;
-        }
-        if !matches_globs(&relative_path, &compiled.include, true)
-            || matches_globs(&relative_path, &compiled.exclude, false)
+        files += 1;
+        if (found.leaves_work(files, FILES_BEFORE_HELPERS as u64)
+            || found.leaves_work(searcher.bytes_read, BYTES_BEFORE_HELPERS))
+            && limit.has_free()
         {
-            continue;
-        }
-        let metadata = match safe_regular_file_metadata(&compiled.root, path, &relative_path) {
-            Ok(metadata) => metadata,
-            Err(_) => continue,
-        };
-        if metadata.len() > MAX_TEXT_FILE_BYTES {
-            continue;
-        }
-        let bytes = match fs::read(path) {
-            Ok(bytes) => bytes,
-            Err(_) => continue,
-        };
-        ensure_not_cancelled(cancellation)?;
-        if bytes.contains(&0) {
-            continue;
-        }
-        let text = match String::from_utf8(bytes) {
-            Ok(text) => text,
-            Err(_) => continue,
-        };
-        let matches = matches_in_file(
-            &relative_path,
-            &text,
-            compiled,
-            omit_lines,
-            &mut total_matches,
-            &mut truncated,
-            cancellation,
-        )?;
-        if !matches.is_empty() {
-            files.push(WorkspaceSearchFileResult {
-                relative_path,
-                content_token: content_token(&text),
-                matches,
-            });
+            search_with_helpers(&scan, limit, &mut walk, &mut found, &mut searcher)?;
+            break;
         }
     }
+    Ok(found.result)
+}
 
-    Ok(WorkspaceSearchResult {
-        files,
-        total_matches,
-        truncated,
+/// Finishes the walk with helper threads. They are gone when this returns.
+fn search_with_helpers<F: Fn(&str) + Sync>(
+    scan: &FileScan<'_, F>,
+    limit: &HelperLimit,
+    walk: &mut CandidateWalk<'_>,
+    found: &mut FoundMatches,
+    searcher: &mut FileSearcher<'_, F>,
+) -> Result<(), WorkspaceSearchError> {
+    let read_ahead = ReadAhead::new(scan.compiled.max_results, found.result.total_matches, limit);
+    thread::scope(|scope| {
+        let _end = EndOnDrop {
+            read_ahead: &read_ahead,
+            ended: scan.ended,
+        };
+        let mut claim = Claim::default();
+        let mut walked = Vec::with_capacity(MAX_CLAIMED_FILES);
+        let mut collected = Vec::new();
+        let mut walking = true;
+        loop {
+            ensure_not_cancelled(scan.cancellation)?;
+            let failed = read_ahead.collect(&mut collected);
+            for file in collected.drain(..) {
+                found.add(file.file);
+                if found.remaining() == 0 {
+                    scan.ended.store(true, Ordering::Relaxed);
+                    found.result.truncated =
+                        found.result.truncated || walk.has_entry_after(file.entry);
+                    return Ok(());
+                }
+            }
+            if let Some(file) = failed {
+                if let Some(matches) = searcher.search(&file, found.remaining())? {
+                    collected.push(CollectedFile {
+                        entry: file.entry,
+                        file: matches,
+                    });
+                }
+                continue;
+            }
+            if walking && read_ahead.has_room(MAX_CLAIMED_FILES) {
+                walking = walk.step(&mut walked, scan.cancellation)?;
+                if read_ahead.push(&mut walked) {
+                    spawn_helper(scope, limit, &read_ahead, scan);
+                }
+            } else if read_ahead.claim(&mut claim) {
+                read_ahead.work(&mut claim, searcher);
+            } else if !read_ahead.wait_for_oldest() {
+                return Ok(());
+            }
+        }
     })
 }
 
-fn matches_in_file(
-    relative_path: &str,
-    text: &str,
-    compiled: &CompiledSearch,
-    omit_lines: bool,
-    total_matches: &mut u32,
-    truncated: &mut bool,
-    cancellation: Option<&AtomicBool>,
-) -> Result<Vec<WorkspaceSearchMatch>, WorkspaceSearchError> {
-    let mut out = Vec::new();
-    for (line_index, line) in text.lines().enumerate() {
-        ensure_not_cancelled(cancellation)?;
-        if *total_matches >= compiled.max_results {
-            *truncated = true;
-            break;
+/// The files a search may read, in the order of the directory entries.
+struct CandidateWalk<'a> {
+    compiled: &'a CompiledSearch,
+    entries: Fuse<Walk>,
+    walked: u64,
+}
+
+impl<'a> CandidateWalk<'a> {
+    fn new(compiled: &'a CompiledSearch) -> Self {
+        let mut walker = WalkBuilder::new(&compiled.root);
+        let root = compiled.root.clone();
+        walker
+            .hidden(false)
+            .git_ignore(true)
+            .git_exclude(true)
+            .parents(true)
+            .filter_entry(move |entry| should_walk_entry(&root, entry.path()));
+        if compiled.include_ignored {
+            walker
+                .ignore(false)
+                .git_global(false)
+                .git_ignore(false)
+                .git_exclude(false);
         }
-        let line_bytes = line.as_bytes();
-        let mut file_count = out.len() as u32;
-        compiled
-            .matcher
-            .find_iter(line_bytes, |m| {
-                if *total_matches >= compiled.max_results || file_count >= MAX_MATCHES_PER_FILE {
-                    *truncated = true;
-                    return false;
-                }
-                let start = m.start();
-                let end = m.end();
-                let column = line[..start].chars().count() as u32 + 1;
-                let match_length = line[start..end].chars().count() as u32;
-                let line_number = line_index as u32 + 1;
-                let clamped = if omit_lines {
-                    LinePreview {
-                        line_content: String::new(),
-                        display_column: None,
-                        display_match_length: None,
-                    }
-                } else {
-                    clamp_line_context(line, start, end)
-                };
-                let id = format!("{relative_path}:{line_number}:{column}:{}", out.len());
-                out.push(WorkspaceSearchMatch {
-                    id,
-                    line: line_number,
-                    column,
-                    match_length,
-                    line_content: clamped.line_content,
-                    display_column: clamped.display_column,
-                    display_match_length: clamped.display_match_length,
-                    replacement_preview: None,
-                });
-                *total_matches += 1;
-                file_count += 1;
-                true
-            })
-            .map_err(|error| {
-                WorkspaceSearchError::new(
-                    WorkspaceSearchErrorKind::InvalidPattern,
-                    error.to_string(),
-                )
-            })?;
+        Self {
+            compiled,
+            entries: walker.build().fuse(),
+            walked: 0,
+        }
     }
-    Ok(out)
+
+    /// The next entry, which is `Some(None)` when it is not a file to search.
+    fn next(&mut self) -> Option<Option<Candidate>> {
+        let entry = self.entries.next()?;
+        self.walked += 1;
+        Some(entry.ok().and_then(|entry| self.candidate(entry)))
+    }
+
+    fn candidate(&self, entry: ignore::DirEntry) -> Option<Candidate> {
+        // The type of a link is not a file, because links are not followed.
+        if !entry.file_type()?.is_file() {
+            return None;
+        }
+        let root = &self.compiled.root;
+        let relative_path = relative_string(root, entry.path())?;
+        if is_protected_relative_path(&relative_path)
+            || !matches_globs(&relative_path, &self.compiled.include, true)
+            || matches_globs(&relative_path, &self.compiled.exclude, false)
+        {
+            return None;
+        }
+        Some(Candidate {
+            path: entry.into_path(),
+            relative_path,
+            entry: self.walked,
+        })
+    }
+
+    /// Walks a few entries. False at the end of the workspace.
+    fn step(
+        &mut self,
+        files: &mut Vec<Candidate>,
+        cancellation: Option<&AtomicBool>,
+    ) -> Result<bool, WorkspaceSearchError> {
+        for _ in 0..ENTRIES_PER_STEP {
+            ensure_not_cancelled(cancellation)?;
+            match self.next() {
+                Some(Some(file)) => files.push(file),
+                Some(None) => {}
+                None => return Ok(false),
+            }
+            if files.len() == MAX_CLAIMED_FILES {
+                break;
+            }
+        }
+        Ok(true)
+    }
+
+    fn has_entry_after(&mut self, entry: u64) -> bool {
+        self.walked > entry || self.entries.next().is_some()
+    }
+}
+
+struct FoundMatches {
+    max_results: u32,
+    result: WorkspaceSearchResult,
+}
+
+impl FoundMatches {
+    fn new(max_results: u32) -> Self {
+        Self {
+            max_results,
+            result: WorkspaceSearchResult {
+                files: Vec::new(),
+                total_matches: 0,
+                truncated: false,
+            },
+        }
+    }
+
+    fn remaining(&self) -> u32 {
+        self.max_results - self.result.total_matches
+    }
+
+    /// Whether `done` reached `least` and, at the rate of matches so far, as
+    /// much is left before the result is full.
+    fn leaves_work(&self, done: u64, least: u64) -> bool {
+        done >= least
+            && u64::from(self.remaining()) * done >= least * u64::from(self.result.total_matches)
+            && self.remaining() > 0
+    }
+
+    /// Adds the next file in walk order. It was read without knowing how many
+    /// matches the files before it have, so it can hold too many.
+    fn add(&mut self, mut file: FileMatches) {
+        let remaining = self.remaining() as usize;
+        self.result.truncated |= file.has_more_matches
+            || file.matches.len() > remaining
+            || (file.matches.len() == remaining && file.has_later_line);
+        file.matches.truncate(remaining);
+        self.result.total_matches += file.matches.len() as u32;
+        self.result.files.push(WorkspaceSearchFileResult {
+            relative_path: file.relative_path,
+            content_token: file.content_token,
+            matches: file.matches,
+        });
+    }
 }
 
 pub(super) fn ensure_not_cancelled(
@@ -191,44 +273,4 @@ pub(super) fn ensure_not_cancelled(
         ));
     }
     Ok(())
-}
-
-struct LinePreview {
-    line_content: String,
-    display_column: Option<u32>,
-    display_match_length: Option<u32>,
-}
-
-fn clamp_line_context(line: &str, start_byte: usize, end_byte: usize) -> LinePreview {
-    let chars = line.chars().collect::<Vec<_>>();
-    let start = line[..start_byte].chars().count();
-    let end = line[..end_byte].chars().count();
-    let match_len = end.saturating_sub(start);
-    if chars.len() <= MAX_LINE_CONTENT_LENGTH {
-        return LinePreview {
-            line_content: line.to_string(),
-            display_column: None,
-            display_match_length: None,
-        };
-    }
-    let clamped_match_len = match_len.min(MAX_LINE_CONTENT_LENGTH);
-    let remaining = MAX_LINE_CONTENT_LENGTH.saturating_sub(clamped_match_len);
-    let left_budget = remaining / 2;
-    let mut window_start = start.saturating_sub(left_budget);
-    let window_end = (window_start + MAX_LINE_CONTENT_LENGTH).min(chars.len());
-    window_start = window_end.saturating_sub(MAX_LINE_CONTENT_LENGTH);
-    let mut snippet = chars[window_start..window_end].iter().collect::<String>();
-    let mut display_column = start.saturating_sub(window_start) as u32 + 1;
-    if window_start > 0 {
-        snippet.insert(0, '…');
-        display_column += 1;
-    }
-    if window_end < chars.len() {
-        snippet.push('…');
-    }
-    LinePreview {
-        line_content: snippet,
-        display_column: Some(display_column),
-        display_match_length: Some(clamped_match_len as u32),
-    }
 }

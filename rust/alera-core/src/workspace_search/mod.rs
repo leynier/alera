@@ -9,7 +9,9 @@ use std::time::{Duration, Instant};
 
 mod compile;
 mod engine;
+mod file_matches;
 mod globs;
+mod helper_threads;
 mod line_ranges;
 mod paths;
 mod preview;
@@ -23,6 +25,8 @@ mod cancellation_tests;
 mod entry_guard_tests;
 #[cfg(all(test, target_os = "linux"))]
 mod exact_file_names_tests;
+#[cfg(test)]
+mod helper_threads_tests;
 #[cfg(test)]
 mod ignore_tests;
 #[cfg(test)]

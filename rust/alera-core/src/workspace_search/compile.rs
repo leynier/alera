@@ -14,6 +14,8 @@ use super::{
 pub(super) struct CompiledSearch {
     pub(super) root: PathBuf,
     pub(super) matcher: RegexMatcher,
+    /// A match in a line is also a match in the text of the whole file.
+    pub(super) plain_text: bool,
     pub(super) replacement_regex: Regex,
     pub(super) include: Option<GlobSet>,
     pub(super) exclude: Option<GlobSet>,
@@ -64,6 +66,7 @@ pub(super) fn compile_search(
     Ok(CompiledSearch {
         root,
         matcher,
+        plain_text: !options.use_regex && !options.whole_word,
         replacement_regex,
         include: build_globs(options.include_pattern.as_deref(), false)?,
         exclude: build_globs(options.exclude_pattern.as_deref(), true)?,
