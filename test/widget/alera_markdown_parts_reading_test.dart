@@ -1,5 +1,6 @@
 import 'package:alera/src/app/theme/alera_dark_theme.dart';
 import 'package:alera/src/design_system/markdown/alera_markdown_settled_split.dart';
+import 'package:alera/src/design_system/markdown/alera_markdown_view.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_find.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_markdown.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_timeline_context.dart';
@@ -12,6 +13,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'markdown_part_length.dart';
 
 /// Where [word] starts on screen, in whichever paragraph draws it.
 Offset _start(WidgetTester tester, String word) {
@@ -51,7 +54,6 @@ void _ignore(String _) {}
 void _noop() {}
 
 void main() {
-  setUp(() => debugAleraMarkdownPartLength = 2);
   tearDown(() => debugAleraMarkdownPartLength = aleraMarkdownSettledPartLength);
 
   testWidgets('a selection across parts stays, and copies, at every update', (
@@ -73,12 +75,15 @@ void main() {
         null,
       ),
     );
-    Widget view(String data, {bool streaming = true}) => MaterialApp(
+    Widget view(String data) => MaterialApp(
       theme: buildAleraDarkTheme(),
       home: Scaffold(
         body: SelectionArea(
           child: SingleChildScrollView(
-            child: AgentChatMarkdown(data: data, streaming: streaming),
+            child: MarkdownPartLength(
+              length: 2,
+              child: AgentChatMarkdown(data: data),
+            ),
           ),
         ),
       ),
@@ -96,19 +101,14 @@ void main() {
     await gesture.up();
     await tester.pump();
 
-    int parts() => find
-        .byWidgetPredicate((part) => '${part.runtimeType}' == '_MarkdownPart')
-        .evaluate()
-        .length;
-    for (final (added, streaming) in <(String, bool)>[
-      ('', true),
-      (' more', true),
-      (' text.\n\nEps', true),
-      ('ilon\n\n```\nx', true),
-      ('\n```', false),
+    for (final added in <String>[
+      '',
+      ' more',
+      ' text.\n\nEps',
+      'ilon\n\n```\nx',
     ]) {
       text += added;
-      await tester.pumpWidget(view(text, streaming: streaming));
+      await tester.pumpWidget(view(text));
       await tester.pump();
       await tester.pump();
       copied = null;
@@ -124,18 +124,11 @@ void main() {
       );
     }
 
-    // The finished text is parsed whole as soon as nothing is selected.
-    expect(parts(), greaterThan(1));
     await tester.pump(const Duration(seconds: 1));
-    await tester.tapAt(_start(tester, 'Gamma'), kind: PointerDeviceKind.mouse);
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pump();
-    expect(parts(), 1);
   });
 
   testWidgets('a selection over links and tables in long text copies the same '
       'words as from the whole text', (tester) async {
-    debugAleraMarkdownPartLength = aleraMarkdownSettledPartLength;
     tester.view
       ..physicalSize = const Size(760, 20000)
       ..devicePixelRatio = 1;
@@ -176,16 +169,18 @@ void main() {
       ('Words 89.', 'Text 96.'),
     ]) {
       final copies = <bool, List<String?>>{};
-      for (final streaming in <bool>[false, true]) {
-        final seen = copies[streaming] = <String?>[];
-        Widget view(String data, {bool finished = false}) => MaterialApp(
+      for (final split in <bool>[false, true]) {
+        final seen = copies[split] = <String?>[];
+        Widget view(String data) => MaterialApp(
           theme: buildAleraDarkTheme(),
           home: Scaffold(
             body: SelectionArea(
               child: SingleChildScrollView(
-                child: AgentChatMarkdown(
-                  data: data,
-                  streaming: streaming && !finished,
+                child: MarkdownPartLength(
+                  length: split
+                      ? aleraMarkdownSettledPartLength
+                      : markdownInOnePart,
+                  child: AgentChatMarkdown(data: data),
                 ),
               ),
             ),
@@ -203,12 +198,9 @@ void main() {
         await gesture.up();
         await tester.pump();
         var text = blocks;
-        for (final (added, finished) in <(String, bool)>[
-          for (final update in updates) (update, false),
-          ('', true),
-        ]) {
+        for (final added in updates) {
           text += added;
-          await tester.pumpWidget(view(text, finished: finished));
+          await tester.pumpWidget(view(text));
           await tester.pump();
           await tester.pump();
           copied = null;
@@ -224,9 +216,8 @@ void main() {
       }
       // The whole text loses line breaks from the copy when it is parsed again,
       // so the words are compared; settled text keeps the breaks too.
-      List<String?> words(bool streaming) => <String?>[
-        for (final copy in copies[streaming]!)
-          copy?.replaceAll(RegExp(r'\s+'), ''),
+      List<String?> words(bool split) => <String?>[
+        for (final copy in copies[split]!) copy?.replaceAll(RegExp(r'\s+'), ''),
       ];
       expect(words(true), words(false), reason: '$from to $to');
       if (to == 'Words 34.') {
@@ -235,37 +226,57 @@ void main() {
     }
   });
 
-  testWidgets('a screen reader reads the parts in the order of the text', (
-    tester,
-  ) async {
-    const data =
-        'Alpha [first](https://a.example) end.\n\n# Beta\n\n- one\n- two\n\n'
-        'Gamma [second](https://b.example).\n\n| a | b |\n| - | - |\n| c | d |\n\n'
-        'Delta\n\n> quote\n\nEpsilon';
-    final read = <String>[];
-    for (final streaming in <bool>[false, true]) {
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: buildAleraDarkTheme(),
-          home: Scaffold(
-            body: AgentChatMarkdown(data: data, streaming: streaming),
-          ),
-        ),
-      );
-      read.add(
-        tester.semantics
-            .simulatedAccessibilityTraversal()
-            .map((node) => node.label)
-            .join(' ')
-            .replaceAll(RegExp(r'\s+'), ' ')
-            .trim(),
+  testWidgets('a screen reader reads a finished answer in one order, streamed '
+      'or opened again', (tester) async {
+    tester.view
+      ..physicalSize = const Size(760, 20000)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final text = <String>[
+      for (var block = 0; block < 60; block += 1)
+        switch (block % 4) {
+          0 => '## Title $block',
+          1 => 'Text $block with a [link $block](https://a.example) in it.',
+          2 => '| cell $block | b |\n| - | - |\n| c | d |',
+          _ => 'Words $block. ${'and more words ' * 12}',
+        },
+    ].join('\n\n');
+    String read() => tester.semantics
+        .simulatedAccessibilityTraversal()
+        .map((node) => node.label)
+        .join(' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    Widget view(String data, Object opened) => MaterialApp(
+      theme: buildAleraDarkTheme(),
+      home: Scaffold(
+        body: AgentChatMarkdown(key: ValueKey<Object>(opened), data: data),
+      ),
+    );
+
+    for (var end = 200; end < text.length; end += 400) {
+      await tester.pumpWidget(view(text.substring(0, end), 'streamed'));
+    }
+    await tester.pumpWidget(view(text, 'streamed'));
+    final streamed = read();
+    await tester.pumpWidget(view(text, 'opened'));
+    expect(read(), streamed);
+
+    // Every block once, and the parts from first to last.
+    for (var block = 0; block < 60; block += 1) {
+      final name = switch (block % 4) {
+        0 => 'Title $block',
+        1 => 'link $block',
+        2 => 'cell $block',
+        _ => 'Words $block.',
+      };
+      expect(
+        RegExp('${RegExp.escape(name)}(?![0-9])').allMatches(streamed),
+        hasLength(1),
+        reason: name,
       );
     }
-    debugPrint('whole: ${read.first}');
-    expect(
-      read.last,
-      'Alpha first end. Beta one two Gamma second . a b c d Delta quote Epsilon',
-    );
+    expect(streamed.indexOf('link 1 '), lessThan(streamed.indexOf('Title 56')));
   });
 
   testWidgets('the reader stays in place, and find works, while it streams', (
@@ -334,12 +345,7 @@ void main() {
     }
 
     await show(answer(60));
-    expect(
-      tester
-          .widget<AgentChatMarkdown>(find.byType(AgentChatMarkdown).last)
-          .streaming,
-      isTrue,
-    );
+    final view = tester.state(find.byType(AleraMarkdownView).last);
     await tester.drag(
       find.byKey(const ValueKey<String>('agent-chat-timeline')),
       const Offset(0, 700),
@@ -364,8 +370,12 @@ void main() {
     await show(answer(71));
     expect(controller.activeTarget.value, target);
 
+    // The end changes nothing the reader sees, and builds no new view.
+    final before = _start(tester, 'Block 65 ');
     await show(answer(71), status: 'completed');
     expect(controller.activeTarget.value, target);
+    expect(_start(tester, 'Block 65 '), before);
+    expect(tester.state(find.byType(AleraMarkdownView).last), same(view));
     await tester.pumpWidget(const SizedBox());
   });
 }

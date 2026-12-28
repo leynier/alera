@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 
-/// The fewest characters in a settled part: a short answer stays in one part,
-/// as it always was, and a long one has few.
+/// The fewest characters in a settled part: a short text stays in one part and
+/// a long one has few.
 const int aleraMarkdownSettledPartLength = 2048;
 
 /// Tests lower it to cut at every chance the rule gives.
@@ -29,8 +29,8 @@ String aleraMarkdownNormalized(String markdown) =>
             : markdown)
         .trim();
 
-/// The offsets in [text], after [start], where a streaming document can be
-/// cut into parts that parse on their own, whatever text arrives later.
+/// The offsets in [text], after [start], where a document can be cut into
+/// parts that parse on their own, whatever text arrives later.
 ///
 /// [text] is [aleraMarkdownNormalized] and [start] is 0 or an earlier cut.
 /// A cut sits right after a run of blank lines, and only when:

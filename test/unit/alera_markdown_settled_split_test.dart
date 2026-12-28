@@ -130,6 +130,12 @@ void main() {
             reason: 'cuts $cuts of ${Uri.encodeComponent(text)}',
           );
         }
+        // Read at once, the same text has the same parts.
+        expect(
+          aleraMarkdownSettledCuts(aleraMarkdownNormalized(markdown)),
+          cuts,
+          reason: Uri.encodeComponent(markdown),
+        );
       }
     });
   });
