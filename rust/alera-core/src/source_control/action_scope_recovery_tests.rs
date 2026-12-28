@@ -105,7 +105,7 @@ fn a_locked_submodule_refuses_before_any_change() {
 
 /// Runs [test] with a folder that takes no new files, or not at all for a user
 /// that no permission stops.
-fn with_locked_folder(checkout: &Checkout, folder: &str, test: impl FnOnce()) {
+pub(super) fn with_locked_folder(checkout: &Checkout, folder: &str, test: impl FnOnce()) {
     struct Locked(PathBuf);
     impl Locked {
         fn set_mode(&self, mode: u32) {
@@ -248,7 +248,7 @@ fn a_repository_inside_the_workspace_is_never_removed() {
     }
 }
 
-fn add_submodule(checkout: &Checkout, name: &str) -> Checkout {
+pub(super) fn add_submodule(checkout: &Checkout, name: &str) -> Checkout {
     let child = Checkout {
         outer: tempfile::tempdir().unwrap(),
         root: checkout.root.join(name),

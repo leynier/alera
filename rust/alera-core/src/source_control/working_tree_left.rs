@@ -10,6 +10,11 @@ pub(super) enum LeftReason {
     /// Another repository or a linked worktree. Its files, changes and commits
     /// are not changes of this one.
     Repository,
+    /// Files that the request does not name stand where it has to come back.
+    Occupied,
+    /// The last commit has a folder, a link or a file in the place of something
+    /// else that is staged. A checkout of libgit2 then does not write that.
+    CommittedKind,
     /// These have to be staged or unstaged before it.
     After(Vec<String>),
 }
@@ -24,11 +29,15 @@ pub(super) struct LeftChange {
 pub(super) fn left_error(left: &[LeftChange], first_step: &str, rest_is_done: bool) -> GitError {
     let mut other_files = Vec::new();
     let mut repositories = Vec::new();
+    let mut occupied = Vec::new();
+    let mut committed_kinds = Vec::new();
     let mut after = BTreeMap::<&[String], Vec<&str>>::new();
     for change in left {
         match &change.reason {
             LeftReason::OtherFile => other_files.push(change.name.as_str()),
             LeftReason::Repository => repositories.push(change.name.as_str()),
+            LeftReason::Occupied => occupied.push(change.name.as_str()),
+            LeftReason::CommittedKind => committed_kinds.push(change.name.as_str()),
             LeftReason::After(first) => after.entry(first).or_default().push(&change.name),
         }
     }
@@ -40,6 +49,18 @@ pub(super) fn left_error(left: &[LeftChange], first_step: &str, rest_is_done: bo
         sentences.push(format!(
             "Kept, because it is a repository of its own with its own files and history: {}.",
             quoted(&repositories)
+        ));
+    }
+    if !occupied.is_empty() {
+        sentences.push(format!(
+            "Not discarded, because other files take its place: {}. Move those files or discard them first.",
+            quoted(&occupied)
+        ));
+    }
+    if !committed_kinds.is_empty() {
+        sentences.push(format!(
+            "Kept, because the last commit has something else in its place, a folder, a link or a file: {}. Commit the staged content first, then discard the later changes.",
+            quoted(&committed_kinds)
         ));
     }
     for (first, names) in after {
