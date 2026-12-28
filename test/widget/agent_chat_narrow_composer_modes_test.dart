@@ -10,6 +10,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/question_subject_host.dart';
+
 /// The composer's width in the right panel of the Mac QA capture, with the
 /// Chat Actions button beside Add Files.
 const double _composerWidth = 254;
@@ -89,24 +91,26 @@ Future<List<AgentChatConfiguration>> _pump(
           alignment: Alignment.bottomCenter,
           child: SizedBox(
             width: _composerWidth,
-            child: AgentChatComposer(
-              controller: composer,
-              workspaceId: 'ws-1',
-              chatId: 'chat-1',
-              settings: settings,
-              usage: const AgentChatUsage(),
-              canSend: true,
-              busy: busy,
-              canInterrupt: false,
-              interrupting: false,
-              hintText: 'Ask Codex anything',
-              promptHistory: () => const <String>[],
-              onSend: (_, _, {steer = false}) => true,
-              onInterrupt: () {},
-              onConfigure: configured.add,
-              onChoose: (_, _) {},
-              onOpenFile: (_) {},
-              chatActions: const SizedBox(width: _chatActionsWidth),
+            child: QuestionSubjectHost(
+              child: AgentChatComposer(
+                controller: composer,
+                workspaceId: 'ws-1',
+                chatId: 'chat-1',
+                settings: settings,
+                usage: const AgentChatUsage(),
+                canSend: true,
+                busy: busy,
+                canInterrupt: false,
+                interrupting: false,
+                hintText: 'Ask Codex anything',
+                promptHistory: () => const <String>[],
+                onSend: (_, _, {steer = false}) => true,
+                onInterrupt: () {},
+                onConfigure: configured.add,
+                onChoose: (_, _) {},
+                onOpenFile: (_) {},
+                chatActions: const SizedBox(width: _chatActionsWidth),
+              ),
             ),
           ),
         ),
