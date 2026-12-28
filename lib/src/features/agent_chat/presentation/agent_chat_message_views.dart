@@ -322,7 +322,11 @@ class const AgentChatAssistantMessageView({
             if (item.isPartialContinuation)
               AgentChatPartialText(text: text)
             else
-              AgentChatMarkdown(data: text, onOpenLink: onOpenLink),
+              AgentChatMarkdown(
+                data: text,
+                onOpenLink: onOpenLink,
+                streaming: item.isInProgress,
+              ),
             if (item.isInProgress)
               const Padding(
                 padding: EdgeInsets.only(top: AleraTokens.space6),
