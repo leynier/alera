@@ -91,7 +91,7 @@ impl RuntimeStore {
             bail!("Complete relocation before running its setup");
         }
         let attempt_id = uuid::Uuid::new_v4().to_string();
-        let mut tx = self.pool().begin().await?;
+        let mut tx = self.begin_write().await?;
         let latest: Option<String> = sqlx::query_scalar(
             "SELECT id FROM workspaceRelocations WHERE workspaceId = ? ORDER BY rowid DESC LIMIT 1",
         )

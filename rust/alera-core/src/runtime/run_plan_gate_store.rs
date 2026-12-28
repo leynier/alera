@@ -108,7 +108,7 @@ impl RuntimeStore {
         if !matches!(kind, RunGateKind::Plan | RunGateKind::Stage) {
             bail!("gate_invalid_kind: only plan and stage gates belong to a run");
         }
-        let mut tx = self.pool().begin().await?;
+        let mut tx = self.begin_write().await?;
         let revision: Option<Option<i64>> = sqlx::query_scalar(
             "SELECT plan_revision FROM orchestrationCoordinatorRuns WHERE id = ?",
         )

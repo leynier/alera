@@ -24,7 +24,7 @@ impl RuntimeStore {
             })
             .transpose()?;
         let id = orchestration_id("task");
-        let mut tx = self.pool().begin().await?;
+        let mut tx = self.begin_write().await?;
         let status = status_for_deps(&mut tx, &task.deps).await?;
         let dependency_result = match status {
             OrchestrationTaskStatus::Failed => Some("dependency failed"),

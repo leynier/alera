@@ -157,7 +157,7 @@ impl RuntimeStore {
         {
             bail!("A pending terminal action requires exact task and session identities");
         }
-        let mut tx = self.pool().begin().await?;
+        let mut tx = self.begin_write().await?;
         let existing: Option<String> =
             sqlx::query_scalar("SELECT recordJson FROM terminalLifecycleOperations WHERE id = ?")
                 .bind(&operation.id)

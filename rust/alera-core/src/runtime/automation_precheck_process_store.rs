@@ -60,7 +60,7 @@ impl RuntimeStore {
         if operation_id.trim().is_empty() || platform.trim().is_empty() {
             bail!("Precheck operation identity and platform are required");
         }
-        let mut tx = self.pool().begin().await?;
+        let mut tx = self.begin_write().await?;
         let query = format!("{} WHERE id = ?", super::automation_run_store::run_query());
         let row = sqlx::query(sqlx::AssertSqlSafe(query))
             .bind(&run.id)
