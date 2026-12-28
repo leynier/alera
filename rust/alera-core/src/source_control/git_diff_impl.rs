@@ -785,7 +785,8 @@ fn is_untracked_file(repo: &Repository, file_path: &str) -> Result<bool, GitErro
 }
 
 /// `status_file` refuses a name that is a file on one side and a folder on the
-/// other, because the files of the folder match it too.
+/// other, because the files of the folder match it too, and the folder of an
+/// untracked repository, which has no diff here and is not entered.
 fn exact_path_status(repo: &Repository, file_path: &str) -> Result<Option<Status>, GitError> {
     let mut options = StatusOptions::new();
     options
@@ -797,10 +798,17 @@ fn exact_path_status(repo: &Repository, file_path: &str) -> Result<Option<Status
     let statuses = repo
         .statuses(Some(&mut options))
         .map_err(GitError::from_git2)?;
-    let mut entries = statuses.iter();
-    Ok(entries
-        .find(|entry| entry.path().ok() == Some(file_path))
-        .map(|entry| entry.status()))
+    for entry in statuses.iter() {
+        let path = entry.path().unwrap_or_default();
+        match path.strip_prefix(file_path) {
+            Some("") => return Ok(Some(entry.status())),
+            Some("/") if entry.status().contains(Status::WT_NEW) => {
+                return Ok(Some(Status::CURRENT))
+            }
+            _ => {}
+        }
+    }
+    Ok(None)
 }
 
 fn staged_status_blocks_untracked(status: Status) -> bool {

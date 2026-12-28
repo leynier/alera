@@ -10,6 +10,8 @@ use crate::child_process::windowless_command;
 
 #[path = "git_folder_replacement_tests.rs"]
 mod git_folder_replacement_tests;
+#[path = "git_nested_repository_tests.rs"]
+mod git_nested_repository_tests;
 
 struct Fixture {
     dir: tempfile::TempDir,
