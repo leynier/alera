@@ -15,6 +15,8 @@ mod paths;
 mod preview;
 mod replace;
 
+#[cfg(all(test, unix))]
+mod backslash_file_names_tests;
 #[cfg(test)]
 mod cancellation_tests;
 #[cfg(test)]

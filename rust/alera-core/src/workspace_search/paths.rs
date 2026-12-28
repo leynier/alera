@@ -63,7 +63,11 @@ pub(super) fn workspace_root(path: &str) -> Result<PathBuf, WorkspaceSearchError
 pub(super) fn relative_string(root: &Path, path: &Path) -> Option<String> {
     path.strip_prefix(root)
         .ok()
-        .map(|path| path.to_string_lossy().replace('\\', "/"))
+        .map(|path| match path.to_string_lossy() {
+            // Elsewhere a backslash is part of a name.
+            text if cfg!(windows) => text.replace('\\', "/"),
+            text => text.into_owned(),
+        })
 }
 
 pub(super) fn is_protected_relative_path(relative_path: &str) -> bool {
