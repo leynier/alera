@@ -9,46 +9,65 @@ import 'package:alera/src/features/agent_chat/presentation/agent_chat_markdown.d
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'markdown_part_length.dart';
 import 'markdown_render_snapshot.dart';
 
 final GlobalKey _whole = GlobalKey();
-final GlobalKey _stream = GlobalKey();
+final GlobalKey _split = GlobalKey();
 
-/// The same text drawn whole and as a stream, one above the other.
-Widget _both(String data, {bool streaming = true, double scale = 1}) =>
-    MaterialApp(
-      theme: buildAleraDarkTheme(),
-      home: Scaffold(
-        body: MediaQuery.withClampedTextScaling(
-          minScaleFactor: scale,
-          maxScaleFactor: scale,
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                RepaintBoundary(
-                  key: _whole,
+/// The same text drawn as one paragraph and in parts, one above the other. A
+/// new [opened] builds the second view again, as opening the chat does.
+Widget _both(
+  String data, {
+  double scale = 1,
+  double? width,
+  ThemeData? theme,
+  Object opened = 0,
+}) => MaterialApp(
+  theme: theme ?? buildAleraDarkTheme(),
+  themeAnimationDuration: Duration.zero,
+  home: Scaffold(
+    body: MediaQuery.withClampedTextScaling(
+      minScaleFactor: scale,
+      maxScaleFactor: scale,
+      child: SingleChildScrollView(
+        child: SizedBox(
+          width: width,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              RepaintBoundary(
+                key: _whole,
+                child: MarkdownPartLength(
+                  length: markdownInOnePart,
                   child: AgentChatMarkdown(data: data),
                 ),
-                RepaintBoundary(
-                  key: _stream,
-                  child: AgentChatMarkdown(data: data, streaming: streaming),
+              ),
+              RepaintBoundary(
+                key: _split,
+                child: MarkdownPartLength(
+                  length: 2,
+                  child: AgentChatMarkdown(
+                    key: ValueKey<Object>(opened),
+                    data: data,
+                  ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
-    );
+    ),
+  ),
+);
 
 RenderRepaintBoundary _box(GlobalKey key) =>
     key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
 
 void _expectSamePicture(String reason) => expect(
-  markdownRenderDifference(_box(_stream), _box(_whole)),
+  markdownRenderDifference(_box(_split), _box(_whole)),
   isNull,
   reason: reason,
 );
@@ -61,7 +80,12 @@ Future<Uint8List> _pixels(GlobalKey key) async {
 }
 
 int _parts() => find
-    .byWidgetPredicate((widget) => '${widget.runtimeType}' == '_MarkdownPart')
+    .descendant(
+      of: find.byKey(_split),
+      matching: find.byWidgetPredicate(
+        (widget) => '${widget.runtimeType}' == '_MarkdownPart',
+      ),
+    )
     .evaluate()
     .length;
 
@@ -101,7 +125,6 @@ void main() {
       await loader.load();
     }
   });
-  setUp(() => debugAleraMarkdownPartLength = 2);
   tearDown(() => debugAleraMarkdownPartLength = aleraMarkdownSettledPartLength);
 
   void useView(WidgetTester tester, Size size) {
@@ -123,14 +146,15 @@ void main() {
       }
       expect(mostParts, greaterThan(1));
       expect(
-        await tester.runAsync(() => _pixels(_stream)),
+        await tester.runAsync(() => _pixels(_split)),
         await tester.runAsync(() => _pixels(_whole)),
       );
 
-      // Finished: one paragraph again.
-      await tester.pumpWidget(_both(markdown, streaming: false));
-      expect(_parts(), 1);
-      _expectSamePicture('finished');
+      // Opened again, the finished text has the same parts and picture.
+      final parts = _parts();
+      await tester.pumpWidget(_both(markdown, opened: 1));
+      expect(_parts(), parts);
+      _expectSamePicture('opened again');
     });
   }
 
@@ -158,15 +182,14 @@ void main() {
   testWidgets('an update parses the end of a long text, not all of it', (
     tester,
   ) async {
-    debugAleraMarkdownPartLength = aleraMarkdownSettledPartLength;
     useView(tester, const Size(700, 900));
     var parsed = 0;
-    Widget view(String data, {bool streaming = true}) => MaterialApp(
+    Widget view(String data, {Object opened = 0}) => MaterialApp(
       theme: buildAleraDarkTheme(),
       home: SingleChildScrollView(
         child: AleraMarkdownView(
+          key: ValueKey<Object>(opened),
           data: data,
-          streaming: streaming,
           // Called once for each image each time its block is parsed.
           imageBuilder: (context, source, width, height) {
             parsed += 1;
@@ -193,10 +216,10 @@ void main() {
 
       parsed = 0;
       await tester.pumpWidget(view(text(blocks + 100)));
-      expect(parsed, 0, reason: 'nothing changed');
+      expect(parsed, 0, reason: 'nothing changed, as when the answer finishes');
 
-      await tester.pumpWidget(view(text(blocks + 100), streaming: false));
-      expect(parsed, blocks + 100, reason: 'the finished text is parsed whole');
+      await tester.pumpWidget(view(text(blocks + 100), opened: 1));
+      expect(parsed, blocks + 100, reason: 'opened again, parsed once');
     }
   });
 
@@ -215,9 +238,39 @@ void main() {
       'Zero',
       '',
       first,
+      // The last update can rewrite the end and arrive with it.
+      'One\n\nTwo\n\nThree, all of it.\n\nDone',
     ]) {
       await tester.pumpWidget(_both(text));
       _expectSamePicture(text);
+    }
+  });
+
+  testWidgets('another theme, text size and width draw every part again', (
+    tester,
+  ) async {
+    useView(tester, const Size(700, 3000));
+    final theme = buildAleraDarkTheme();
+    final larger = theme.copyWith(
+      textTheme: theme.textTheme.copyWith(
+        bodyMedium: theme.textTheme.bodyMedium?.copyWith(fontSize: 18),
+      ),
+    );
+    final markdown = _shapes.values.join('\n\n');
+    await tester.pumpWidget(_both(markdown));
+    final parts = _parts();
+    expect(parts, greaterThan(10));
+    final heights = <double>{_box(_split).size.height};
+    for (final (name, view) in <(String, Widget)>[
+      ('theme', _both(markdown, theme: larger)),
+      ('text size', _both(markdown, theme: larger, scale: 1.3)),
+      ('width', _both(markdown, theme: larger, scale: 1.3, width: 260)),
+    ]) {
+      await tester.pumpWidget(view);
+      await tester.pump();
+      _expectSamePicture(name);
+      expect(_parts(), parts);
+      expect(heights.add(_box(_split).size.height), isTrue, reason: name);
     }
   });
 
@@ -225,13 +278,15 @@ void main() {
     tester,
   ) async {
     useView(tester, const Size(420, 3000));
-    Widget view(String data, {bool streaming = true}) => MaterialApp(
+    Widget view(String data) => MaterialApp(
       theme: buildAleraDarkTheme(),
       home: SingleChildScrollView(
-        child: AleraMarkdownView(
-          data: data,
-          streaming: streaming,
-          codeBuilder: (context, language, code, closed) => _Counter(code),
+        child: MarkdownPartLength(
+          length: 2,
+          child: AleraMarkdownView(
+            data: data,
+            codeBuilder: (context, language, code, closed) => _Counter(code),
+          ),
         ),
       ),
     );
@@ -240,18 +295,6 @@ void main() {
     final block = tester.state(find.byType(_Counter));
     await tester.pumpWidget(view('$start grows\n\n```\nb\n```\n\nend'));
     expect(tester.state(find.byType(_Counter).first), same(block));
-    await tester.pumpWidget(
-      view('$start grows\n\n```\nb\n```\n\nend', streaming: false),
-    );
-    expect(tester.state(find.byType(_Counter).first), same(block));
-  });
-
-  testWidgets('a view that never streams uses the package widget', (
-    tester,
-  ) async {
-    await tester.pumpWidget(_both('One\n\nTwo'));
-    expect(find.byType(GptMarkdown), findsOneWidget);
-    expect(_parts(), 2);
   });
 }
 

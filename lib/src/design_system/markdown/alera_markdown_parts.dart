@@ -1,35 +1,29 @@
 import 'dart:math' as math;
 
-import 'package:alera/src/design_system/markdown/alera_markdown_selection_watch.dart';
 import 'package:alera/src/design_system/markdown/alera_markdown_settled_split.dart';
 import 'package:flutter/rendering.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Markdown that is still growing, drawn as `GptMarkdown` draws it.
+/// Markdown drawn as `GptMarkdown` draws it, in parts that parse on their own.
 ///
-/// While [streaming], the parts that later text cannot change (see
-/// [aleraMarkdownSettledCuts]) keep their parsed spans and layout, and only
-/// the rest is parsed again. When the text is complete it is parsed whole, in
-/// one paragraph; a selection in it would not survive that, so the parts stay
-/// until it is gone.
-class const AleraMarkdownStreamingBody({
+/// When [data] grows, as an answer does while it streams, the parts that later
+/// text cannot change (see [aleraMarkdownSettledCuts]) keep their parsed spans
+/// and layout, and only the rest is parsed again. The parts depend on the text
+/// alone, not on how it arrived, so an answer looks, reads and copies the same
+/// when it finishes and when it is opened again.
+class const AleraMarkdownParts({
   super.key,
   required final String data,
-  required final bool streaming,
   required final GptMarkdownConfig config,
 }) extends StatefulWidget {
   @override
-  State<AleraMarkdownStreamingBody> createState() =>
-      _AleraMarkdownStreamingBodyState();
+  State<AleraMarkdownParts> createState() => _AleraMarkdownPartsState();
 }
 
-class _AleraMarkdownStreamingBodyState
-    extends State<AleraMarkdownStreamingBody> {
+class _AleraMarkdownPartsState extends State<AleraMarkdownParts> {
   final List<_SettledPart> _settled = <_SettledPart>[];
   late String _text;
-  AleraMarkdownSelectionWatch? _selection;
-  bool _keptForSelection = false;
 
   int get _settledEnd => _settled.isEmpty ? 0 : _settled.last.end;
 
@@ -40,54 +34,19 @@ class _AleraMarkdownStreamingBodyState
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final registrar = SelectionContainer.maybeOf(context);
-    if (identical(registrar, _selection?.parent)) return;
-    _selection = registrar == null
-        ? null
-        : AleraMarkdownSelectionWatch(registrar, _handleSelection);
-  }
-
-  // Selections also change while the parts lay out, so this looks once the
-  // frame is done.
-  void _handleSelection() {
-    if (!_keptForSelection) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_keptForSelection) return;
-      if (_selection?.hasSelection ?? false) return;
-      setState(() {
-        _keptForSelection = false;
-        _split();
-      });
-    });
-  }
-
-  @override
-  void didUpdateWidget(covariant AleraMarkdownStreamingBody oldWidget) {
+  void didUpdateWidget(covariant AleraMarkdownParts oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.streaming != widget.streaming) {
-      _keptForSelection =
-          !widget.streaming &&
-          _settled.isNotEmpty &&
-          (_selection?.hasSelection ?? false);
-    }
     if (!oldWidget.config.isSame(widget.config)) {
       for (final part in _settled) {
         part.widget = null;
       }
     }
-    if (oldWidget.data != widget.data ||
-        oldWidget.streaming != widget.streaming) {
-      _split();
-    }
+    if (oldWidget.data != widget.data) _split();
   }
 
   void _split() {
     final text = _text = aleraMarkdownNormalized(widget.data);
-    final split = widget.streaming || _keptForSelection;
-    if (!split || !_keepsSettledText(text)) _settled.clear();
-    if (!split) return;
+    if (!_keepsSettledText(text)) _settled.clear();
     for (final cut in aleraMarkdownSettledCuts(text, start: _settledEnd)) {
       final start = _settledEnd;
       _settled.add(_SettledPart(start, text.substring(start, cut)));
@@ -105,7 +64,7 @@ class _AleraMarkdownStreamingBodyState
   Widget build(BuildContext context) {
     final split = _settled.isNotEmpty;
     final blankLine = split ? _blankLineHeight(context) : 0.0;
-    final body = ClipRRect(
+    return ClipRRect(
       child: Semantics(
         container: split,
         explicitChildNodes: split,
@@ -124,10 +83,6 @@ class _AleraMarkdownStreamingBodyState
         ),
       ),
     );
-    final selection = _selection;
-    return selection == null
-        ? body
-        : SelectionRegistrarScope(registrar: selection, child: body);
   }
 
   /// The height of one line of a block separator. A settled part ends in a

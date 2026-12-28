@@ -90,7 +90,6 @@ class const AgentChatItemRowView({
                   data: item.text,
                   onOpenLink: actions.onOpenLink,
                   muted: true,
-                  streaming: item.isInProgress,
                 ),
         ),
       ),
@@ -231,11 +230,7 @@ class _ReasoningRowState extends State<_ReasoningRow> {
               style: style,
               child: item.isPartialContinuation
                   ? AgentChatPartialText(text: text, muted: true)
-                  : AgentChatMarkdown(
-                      data: text,
-                      muted: true,
-                      streaming: item.isInProgress,
-                    ),
+                  : AgentChatMarkdown(data: text, muted: true),
             ),
           ),
         if (item.isPartialContinuation && !expanded)
