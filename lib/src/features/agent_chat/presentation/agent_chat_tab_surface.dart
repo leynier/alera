@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:alera/src/app/theme/alera_tokens.dart';
 import 'package:alera/src/design_system/feedback/alera_toast.dart';
+import 'package:alera/src/design_system/layout/subject_bound_questions.dart';
 import 'package:alera/src/features/agent_chat/application/agent_chat_controller.dart';
 import 'package:alera/src/features/agent_chat/application/agent_chat_providers.dart';
 import 'package:alera/src/features/agent_chat/application/agent_chat_relationships.dart';
@@ -36,9 +37,14 @@ class const AgentChatTabSurface({
       _AgentChatTabSurfaceState();
 }
 
-class _AgentChatTabSurfaceState extends ConsumerState<AgentChatTabSurface> {
+class _AgentChatTabSurfaceState extends ConsumerState<AgentChatTabSurface>
+    with SubjectBoundQuestions<AgentChatTabSurface> {
   Set<String> _stopping = const <String>{};
   bool _merging = false;
+
+  @override
+  Object questionSubject(AgentChatTabSurface widget) =>
+      (widget.workspace.id, widget.tab.agentChatId);
 
   AgentChatRef _chat(String chatId) =>
       AgentChatRef(chatId: chatId, workspaceId: widget.workspace.id);

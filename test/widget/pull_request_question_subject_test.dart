@@ -32,7 +32,11 @@ void main() {
       final ran = <String>[];
       setUp(ran.clear);
 
-      Future<void> show(WidgetTester tester, HostedReview? review) async {
+      Future<void> show(
+        WidgetTester tester,
+        HostedReview? review, {
+        bool settle = true,
+      }) async {
         await tester.pumpWidget(
           MaterialApp(
             home: Scaffold(
@@ -42,7 +46,9 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        if (settle) {
+          await tester.pumpAndSettle();
+        }
       }
 
       final confirm = find.widgetWithText(FilledButton, action);
@@ -83,6 +89,38 @@ void main() {
         await show(tester, null);
 
         await expectClosedWithoutChanges(tester);
+      });
+
+      testWidgets('a click just after the menu closed leaves the page alone', (
+        tester,
+      ) async {
+        await show(tester, _review(1));
+        await tester.tap(find.byTooltip('Pull Request Actions'));
+        await tester.pumpAndSettle();
+        final center = tester.getCenter(find.text(action).last);
+        await show(tester, _review(2), settle: false);
+        await tester.tapAt(center);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(PullRequestReviewView), findsOneWidget);
+        expect(ran, isEmpty);
+      });
+
+      testWidgets('the action menu closes with the pull request', (
+        tester,
+      ) async {
+        await show(tester, _review(1));
+        await tester.tap(find.byTooltip('Pull Request Actions'));
+        await tester.pumpAndSettle();
+        await show(tester, null);
+
+        final open = find.text(action).evaluate().isNotEmpty;
+        if (open) {
+          await tester.tap(find.text(action));
+          await tester.pumpAndSettle();
+        }
+        expect(tester.takeException(), isNull);
+        expect(open, isFalse, reason: 'the menu must close by itself');
       });
 
       testWidgets('still works after a refresh of the same pull request', (

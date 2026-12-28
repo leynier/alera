@@ -11,7 +11,6 @@ import 'package:alera/src/features/shell/presentation/shell_overlay_page_view.da
 
 import 'package:alera/src/app/providers.dart';
 import 'package:alera/src/app/theme/alera_tokens.dart';
-import 'package:alera/src/features/agent_chat/presentation/agent_chat_close_confirmation.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_launch_scope.dart';
 import 'package:alera/src/features/agent_profiles/application/agent_profile_providers.dart';
 import 'package:alera/src/features/agent_profiles/domain/agent_profile.dart';
@@ -27,7 +26,6 @@ import 'package:alera/src/features/remote_hosts/presentation/remote_hosts_status
 import 'package:alera/src/features/runtime_host/presentation/runtime_host_status_bar.dart';
 import 'package:alera/src/features/resource_manager/presentation/resource_status_bar_control.dart';
 import 'package:alera/src/design_system/feedback/alera_toast.dart';
-import 'package:alera/src/design_system/layout/alera_confirm_dialog.dart';
 import 'package:alera/src/features/app_menu/presentation/alera_app_menu_scope.dart';
 import 'package:alera/src/features/chat_tasks/application/chat_attention_notifications.dart';
 import 'package:alera/src/features/keyboard/domain/key_chord.dart';
@@ -51,6 +49,7 @@ import 'package:alera/src/features/workbench/presentation/mobile_driver_overlay.
 import 'package:alera/src/features/workbench/presentation/agent_profile_launch_dialog.dart';
 import 'package:alera/src/features/workbench/presentation/background_setup_job_host.dart';
 import 'package:alera/src/features/workbench/presentation/workbench_pane_focus_registry.dart';
+import 'package:alera/src/features/workbench/presentation/workspace_tab_questions.dart';
 import 'package:alera/src/features/workbench/presentation/workspace_workbench_view.dart';
 import 'package:alera/src/features/workbench/presentation/workspace_terminal_refresh.dart';
 import 'package:alera/src/features/settings/presentation/github_star_prompt_watch.dart';
@@ -76,7 +75,30 @@ class const AleraShellPage({super.key}) extends ConsumerWidget {
       loading: () => const AleraShellLoadingView(),
       error: (error, _) =>
           AleraShellDatabaseErrorView(error: userFacingErrorMessage(error)),
-      data: (_) => const GitHubStarPromptWatch(child: _AleraShellPageBody()),
+      data: (_) => const GitHubStarPromptWatch(
+        child: _ShownWorkspaceTabs(child: _AleraShellPageBody()),
+      ),
+    );
+  }
+}
+
+class const _ShownWorkspaceTabs({required final Widget child})
+    extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final (workspaceId, tabs) = ref.watch(
+      workbenchControllerProvider.select((state) {
+        final id = state.activeWorkspace?.id;
+        return (
+          id,
+          id == null ? const <WorkspaceTabRecord>[] : state.tabsFor(id),
+        );
+      }),
+    );
+    return WorkspaceTabQuestions(
+      workspaceId: workspaceId,
+      tabs: tabs,
+      child: child,
     );
   }
 }

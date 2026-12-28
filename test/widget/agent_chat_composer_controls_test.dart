@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/question_subject_host.dart';
+
 const List<AgentChatProviderInstance> _providers = <AgentChatProviderInstance>[
   AgentChatProviderInstance(
     id: 'codex',
@@ -78,15 +80,17 @@ Future<_Recorder> _pump(
       home: Scaffold(
         body: Align(
           alignment: Alignment.bottomLeft,
-          child: AgentChatComposerControls(
-            settings: settings,
-            enabled: true,
-            busy: busy,
-            compact: compact,
-            onChoose: (pick, label) => recorder.chosen.add((pick, label)),
-            onConfigure: recorder.configured.add,
-            onRetryCatalog: () => recorder.retries += 1,
-            onOpenProviderSettings: () => recorder.settingsOpened += 1,
+          child: QuestionSubjectHost(
+            child: AgentChatComposerControls(
+              settings: settings,
+              enabled: true,
+              busy: busy,
+              compact: compact,
+              onChoose: (pick, label) => recorder.chosen.add((pick, label)),
+              onConfigure: recorder.configured.add,
+              onRetryCatalog: () => recorder.retries += 1,
+              onOpenProviderSettings: () => recorder.settingsOpened += 1,
+            ),
           ),
         ),
       ),

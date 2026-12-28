@@ -30,6 +30,13 @@ mixin _WorkspaceSourceControlActions on _$WorkspaceSourceControlController {
       return Future<void>.value();
     }
     return _run(.stage, (backend) async {
+      if (_inexactRenamePath(entry) case final filePath?) {
+        return backend.stageArea(
+          path: workspacePath,
+          area: entry.area,
+          filePath: filePath,
+        );
+      }
       for (final filePath in _actionPaths(entry)) {
         await backend.stage(path: workspacePath, filePath: filePath);
       }
@@ -55,6 +62,13 @@ mixin _WorkspaceSourceControlActions on _$WorkspaceSourceControlController {
       return Future<void>.value();
     }
     return _run(.unstage, (backend) async {
+      if (_inexactRenamePath(entry) case final filePath?) {
+        return backend.unstageArea(
+          path: workspacePath,
+          area: entry.area,
+          filePath: filePath,
+        );
+      }
       for (final filePath in _actionPaths(entry)) {
         await backend.unstage(path: workspacePath, filePath: filePath);
       }
@@ -80,6 +94,13 @@ mixin _WorkspaceSourceControlActions on _$WorkspaceSourceControlController {
       return Future<void>.value();
     }
     return _run(.discard, (backend) async {
+      if (_inexactRenamePath(entry) case final filePath?) {
+        return backend.discardArea(
+          path: workspacePath,
+          area: entry.area,
+          filePath: filePath,
+        );
+      }
       for (final filePath in _actionPaths(entry)) {
         await backend.discard(path: workspacePath, filePath: filePath);
       }
@@ -126,11 +147,34 @@ mixin _WorkspaceSourceControlActions on _$WorkspaceSourceControlController {
     Iterable<GitChangeEntry> entries,
     Future<void> Function(GitChangeArea area, String filePath) operation,
   ) async {
+    final refusals = <String>{};
     for (final entry in entries) {
-      for (final filePath in _actionPaths(entry)) {
-        await operation(entry.area, filePath);
+      final inexactRename = _inexactRenamePath(entry);
+      final paths = inexactRename == null
+          ? _actionPaths(entry)
+          : <String>[inexactRename];
+      try {
+        for (final filePath in paths) {
+          await operation(entry.area, filePath);
+        }
+      } on GitConflictException catch (error) {
+        // One refused file must not keep the others from being handled.
+        refusals.add(error.context);
       }
     }
+    if (refusals.isNotEmpty) throw GitConflictException(refusals.join('\n'));
+  }
+
+  /// The runtime shows a name that is not valid UTF-8 with U+FFFD in it. A text
+  /// that names nothing is sent as it is, for the runtime to refuse.
+  bool _mayBeInexact(String path) => path.isEmpty || path.contains('\u{FFFD}');
+
+  /// The one path to send for a rename with such a name. A single request covers
+  /// both names, so a refusal comes before either of them has changed.
+  String? _inexactRenamePath(GitChangeEntry entry) {
+    final paths = _actionPaths(entry);
+    if (paths.length < 2) return null;
+    return paths.reversed.where(_mayBeInexact).firstOrNull;
   }
 
   Future<void> commit(String message) => _run(

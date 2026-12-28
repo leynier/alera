@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use git2::Repository;
 
@@ -6,6 +6,8 @@ use super::{GitError, GitErrorKind};
 
 pub struct GitPathContext {
     workspace_prefix: String,
+    /// The same prefix as Git stores it, for names that are not valid UTF-8.
+    exact_prefix: Vec<u8>,
 }
 
 impl GitPathContext {
@@ -15,12 +17,40 @@ impl GitPathContext {
         };
         let repo_root = canonicalize_lossy(workdir);
         let workspace_root = canonicalize_lossy(Path::new(workspace_path));
-        let workspace_prefix = workspace_root
-            .strip_prefix(&repo_root)
-            .ok()
-            .map(path_to_repo_string)
-            .unwrap_or_default();
-        Ok(Self { workspace_prefix })
+        let prefix = workspace_root.strip_prefix(&repo_root).ok();
+        Ok(Self {
+            workspace_prefix: prefix.map(path_to_repo_string).unwrap_or_default(),
+            exact_prefix: prefix.map(exact_path_bytes).unwrap_or_default(),
+        })
+    }
+
+    pub(super) fn repository_root() -> Self {
+        Self {
+            workspace_prefix: String::new(),
+            exact_prefix: Vec::new(),
+        }
+    }
+
+    /// The workspace-relative bytes of a repository path, without the slash
+    /// Git puts after an untracked directory.
+    pub(super) fn exact_workspace_path<'a>(&self, repo_path: &'a [u8]) -> Option<&'a [u8]> {
+        let repo_path = repo_path.strip_suffix(b"/").unwrap_or(repo_path);
+        if self.exact_prefix.is_empty() {
+            return Some(repo_path);
+        }
+        repo_path
+            .strip_prefix(self.exact_prefix.as_slice())?
+            .strip_prefix(b"/")
+    }
+
+    pub(super) fn exact_repo_path(&self, workspace_path: &[u8]) -> Vec<u8> {
+        if self.exact_prefix.is_empty() {
+            workspace_path.to_vec()
+        } else if workspace_path.is_empty() {
+            self.exact_prefix.clone()
+        } else {
+            [self.exact_prefix.as_slice(), workspace_path].join(&b'/')
+        }
     }
 
     pub fn is_workspace_root(&self) -> bool {
@@ -70,7 +100,17 @@ fn path_to_repo_string(path: &Path) -> String {
         .join("/")
 }
 
-fn normalize_repo_path(path: &str) -> String {
+pub(super) fn exact_path_bytes(path: &Path) -> Vec<u8> {
+    path.components()
+        .filter_map(|component| match component {
+            Component::Normal(part) => Some(part.as_encoded_bytes()),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join(&b'/')
+}
+
+pub(super) fn normalize_repo_path(path: &str) -> String {
     path.replace('\\', "/")
         .split('/')
         .filter(|part| !part.is_empty() && *part != ".")

@@ -159,4 +159,100 @@ void _registerWorkspaceGitDiffPanelFilteredActionTests() {
       (.unstaged, 'lib/visible.dart'),
     ]);
   });
+
+  testWidgets('a refused row action shows the reason and no success', (
+    tester,
+  ) async {
+    final toasts = <AleraToastData>[];
+    final subscription = AleraToast.stream.listen(toasts.add);
+    addTearDown(subscription.cancel);
+    const reason = 'More than one file is shown as "bad\u{FFFD}.txt".';
+    final backend = FakeGitBackend()
+      ..stageError = const GitConflictException(reason)
+      ..discardError = const GitConflictException(reason)
+      ..gitStatusResult = const GitStatusResult(
+        entries: <GitChangeEntry>[
+          GitChangeEntry(
+            path: 'bad\u{FFFD}.txt',
+            area: .untracked,
+            status: .untracked,
+          ),
+        ],
+      );
+    await _pumpPanel(tester, backend: backend, viewMode: .flat);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Stage').last);
+    await tester.pumpAndSettle();
+    expect(toasts.map((toast) => (toast.message, toast.tone)), [
+      (reason, AleraToastTone.error),
+    ]);
+
+    await tester.tap(find.byTooltip('Discard').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Discard').last);
+    await tester.pumpAndSettle();
+    expect(toasts.map((toast) => (toast.message, toast.tone)), [
+      (reason, AleraToastTone.error),
+      (reason, AleraToastTone.error),
+    ]);
+    expect(
+      backend.calls.where((call) => call.method == 'discard'),
+      hasLength(1),
+    );
+  });
+
+  testWidgets('a refused file does not stop the other filtered files', (
+    tester,
+  ) async {
+    final toasts = <AleraToastData>[];
+    final subscription = AleraToast.stream.listen(toasts.add);
+    addTearDown(subscription.cancel);
+    final backend = _RefusingGitBackend()
+      ..gitStatusResult = const GitStatusResult(
+        entries: <GitChangeEntry>[
+          GitChangeEntry(
+            path: 'a\u{FFFD}_visible.txt',
+            area: .untracked,
+            status: .untracked,
+          ),
+          GitChangeEntry(
+            path: 'visible.txt',
+            area: .untracked,
+            status: .untracked,
+          ),
+        ],
+      );
+    await _pumpPanel(tester, backend: backend, viewMode: .flat);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Search Files'));
+    await tester.pumpAndSettle();
+    await tester.enterText(_filterField(), 'visible');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Stage').first);
+    await tester.pumpAndSettle();
+
+    expect(scopes(backend, 'stageArea'), <(GitChangeArea, String?)>[
+      (.untracked, 'a\u{FFFD}_visible.txt'),
+      (.untracked, 'visible.txt'),
+    ]);
+    expect(toasts.map((toast) => (toast.message, toast.tone)), [
+      ('Refused a\u{FFFD}_visible.txt', AleraToastTone.error),
+    ]);
+  });
+}
+
+class _RefusingGitBackend extends FakeGitBackend {
+  @override
+  Future<void> stageArea({
+    required String path,
+    required GitChangeArea area,
+    String? filePath,
+  }) async {
+    await super.stageArea(path: path, area: area, filePath: filePath);
+    if (filePath?.contains('\u{FFFD}') ?? false) {
+      throw GitConflictException('Refused $filePath');
+    }
+  }
 }

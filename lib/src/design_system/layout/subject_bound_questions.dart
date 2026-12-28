@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 /// screen, so a `mounted` check after the answer does not prove that the answer
 /// still belongs to what the widget shows.
 mixin SubjectBoundQuestions<W extends StatefulWidget> on State<W> {
-  final Set<_OpenQuestion> _openQuestions = <_OpenQuestion>{};
+  final Set<_OpenQuestion<W>> _openQuestions = <_OpenQuestion<W>>{};
 
   /// What the questions of this widget are about, compared with `==`.
   @protected
@@ -18,15 +18,20 @@ mixin SubjectBoundQuestions<W extends StatefulWidget> on State<W> {
   /// first `await`.
   ///
   /// When the subject changes or this widget goes away first, the question
-  /// closes and the answer is null, even if the same subject comes back.
-  Future<T?> askAboutSubject<T>(Future<T?> Function() ask) async {
+  /// closes and the answer is null, even if the same subject comes back. A
+  /// question about something else than [questionSubject] says so in [about].
+  Future<T?> askAboutSubject<T>(
+    Future<T?> Function() ask, {
+    Object Function(W widget)? about,
+  }) async {
     final navigator = Navigator.of(context, rootNavigator: true);
     final routeBelow = _topRouteOf(navigator);
     final answer = ask();
     final route = _topRouteOf(navigator);
-    final question = _OpenQuestion(
+    final question = _OpenQuestion<W>(
       navigator,
       identical(route, routeBelow) ? null : route,
+      about ?? questionSubject,
     );
     _openQuestions.add(question);
     try {
@@ -40,19 +45,19 @@ mixin SubjectBoundQuestions<W extends StatefulWidget> on State<W> {
   @override
   void didUpdateWidget(W oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (questionSubject(oldWidget) != questionSubject(widget)) {
-      _closeOpenQuestions();
-    }
+    _closeQuestions(
+      (question) => question.about(oldWidget) != question.about(widget),
+    );
   }
 
   @override
   void dispose() {
-    _closeOpenQuestions();
+    _closeQuestions((_) => true);
     super.dispose();
   }
 
-  void _closeOpenQuestions() {
-    for (final question in _openQuestions) {
+  void _closeQuestions(bool Function(_OpenQuestion<W> question) isOutdated) {
+    for (final question in _openQuestions.where(isOutdated)) {
       question.outdated = true;
       // Routes cannot be removed while the tree builds.
       // After the frame, not at its end: only then does the navigator swallow
@@ -73,9 +78,10 @@ Future<T?> askAboutEnclosingSubject<T>(
   ask,
 );
 
-class _OpenQuestion(
+class _OpenQuestion<W>(
   final NavigatorState navigator,
   final Route<Object?>? route,
+  final Object Function(W widget) about,
 ) {
   bool outdated = false;
 

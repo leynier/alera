@@ -1,15 +1,14 @@
 use std::path::{Component, Path};
 
-use git2::{
-    build::CheckoutBuilder, ErrorCode, ObjectType, Oid, Repository, Submodule, SubmoduleIgnore,
-    SubmoduleStatus,
-};
+use git2::{ErrorCode, Oid, Repository, Submodule, SubmoduleIgnore, SubmoduleStatus};
 
+use super::git_submodule_move::SubmoduleMove;
 use super::{
-    commit_change_entries, commit_diff_file_for_path, diff_file_for_area, diff_for_commit_range,
-    git_diff_render::diff_lines_from_patch, git_status, git_status_for_path,
-    status_result_from_entries, GitChangeArea, GitChangeEntry, GitChangeStatus, GitDiffFile,
-    GitError, GitErrorKind, GitPathContext, GitStatusResult, GitSubmoduleStatus,
+    super::git_diff_paths::exact_path_bytes, commit_change_entries, commit_diff_file_for_path,
+    diff_file_for_area, diff_for_commit_range, git_diff_render::diff_lines_from_patch, git_status,
+    git_status_for_path, status_result_from_entries, GitChangeArea, GitChangeEntry,
+    GitChangeStatus, GitDiffFile, GitError, GitErrorKind, GitPathContext, GitStatusResult,
+    GitSubmoduleStatus,
 };
 
 // git2 0.21 exposes every SubmoduleStatus predicate except WD_INDEX_MODIFIED.
@@ -239,12 +238,13 @@ pub(super) fn diff_file_for_submodule(
     Ok(SubmoduleDiff::File(file))
 }
 
-pub(super) fn discard_gitlink_change(
+/// `None` for a submodule with changes of its own when [skip_dirty] is set.
+pub(super) fn prepare_gitlink_discard(
     parent: &Repository,
     paths: &GitPathContext,
     workspace_path: &str,
     skip_dirty: bool,
-) -> Result<bool, GitError> {
+) -> Result<Option<SubmoduleMove>, GitError> {
     let repo_path = paths.to_repo_path(workspace_path);
     let Some(resolved) = containing_submodule(parent, paths, &repo_path)? else {
         return Err(GitError::new(
@@ -270,10 +270,9 @@ pub(super) fn discard_gitlink_change(
             )
         })?;
     let child = open_submodule(parent, &resolved)?;
-    let child_path = child_workdir_string(&child, &resolved.workspace_path)?;
-    if !git_status(child_path)?.entries.is_empty() {
+    if super::git_exact_changes::has_changes(&child)? {
         if skip_dirty {
-            return Ok(false);
+            return Ok(None);
         }
         return Err(GitError::new(
             GitErrorKind::Conflict,
@@ -282,18 +281,7 @@ pub(super) fn discard_gitlink_change(
             ),
         ));
     }
-    let target = child
-        .find_object(index_entry.id, Some(ObjectType::Commit))
-        .map_err(GitError::from_git2)?;
-    let mut checkout = CheckoutBuilder::new();
-    checkout.force();
-    child
-        .checkout_tree(&target, Some(&mut checkout))
-        .map_err(GitError::from_git2)?;
-    child
-        .set_head_detached(index_entry.id)
-        .map_err(GitError::from_git2)?;
-    Ok(true)
+    SubmoduleMove::prepare(child, index_entry.id).map(Some)
 }
 
 fn exact_submodule<'repo>(
@@ -301,7 +289,7 @@ fn exact_submodule<'repo>(
     repo_path: &str,
 ) -> Result<Option<Submodule<'repo>>, GitError> {
     match repo.find_submodule(repo_path) {
-        Ok(submodule) if normalize_path(submodule.path()) == repo_path => Ok(Some(submodule)),
+        Ok(submodule) if text_path(&submodule).as_deref() == Some(repo_path) => Ok(Some(submodule)),
         Ok(_) => Ok(None),
         Err(error) if error.code() == ErrorCode::NotFound => Ok(None),
         Err(error) => Err(GitError::from_git2(error)),
@@ -315,7 +303,9 @@ fn containing_submodule<'repo>(
 ) -> Result<Option<ResolvedSubmodule<'repo>>, GitError> {
     let mut best: Option<(usize, String)> = None;
     for submodule in repo.submodules().map_err(GitError::from_git2)? {
-        let submodule_path = normalize_path(submodule.path());
+        let Some(submodule_path) = text_path(&submodule) else {
+            continue;
+        };
         if repo_path == submodule_path || repo_path.starts_with(&format!("{submodule_path}/")) {
             let length = submodule_path.len();
             if best
@@ -333,7 +323,9 @@ fn containing_submodule<'repo>(
         return Ok(None);
     };
     let submodule = repo.find_submodule(&name).map_err(GitError::from_git2)?;
-    let submodule_repo_path = normalize_path(submodule.path());
+    let Some(submodule_repo_path) = text_path(&submodule) else {
+        return Ok(None);
+    };
     let Some(workspace_path) = paths.to_workspace_path(&submodule_repo_path) else {
         return Ok(None);
     };
@@ -488,12 +480,7 @@ fn prefix_diff_file(file: &mut GitDiffFile, submodule_path: &str) {
     }
 }
 
-fn normalize_path(path: &Path) -> String {
-    path.components()
-        .filter_map(|component| match component {
-            Component::Normal(part) => Some(part.to_string_lossy().to_string()),
-            _ => None,
-        })
-        .collect::<Vec<_>>()
-        .join("/")
+/// A path that is not valid UTF-8 has no text: it can read like another one.
+fn text_path(submodule: &Submodule<'_>) -> Option<String> {
+    String::from_utf8(exact_path_bytes(submodule.path())).ok()
 }

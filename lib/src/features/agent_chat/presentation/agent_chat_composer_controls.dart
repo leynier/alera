@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:alera/src/app/theme/alera_tokens.dart';
 import 'package:alera/src/design_system/icons/alera_icons.dart';
 import 'package:alera/src/design_system/layout/alera_confirm_dialog.dart';
+import 'package:alera/src/design_system/layout/subject_bound_questions.dart';
 import 'package:alera/src/design_system/menus/alera_dropdown_entry.dart';
 import 'package:alera/src/design_system/surfaces/alera_popover.dart';
 import 'package:alera/src/design_system/surfaces/hover_container.dart';
@@ -191,12 +192,15 @@ class const AgentChatComposerControls({
   ) async {
     if (mode == settings.session.runtimeMode) return;
     if (mode == AgentChatRuntimeMode.fullAccess) {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (_) => const AleraConfirmDialog(
-          title: agentChatFullAccessTitle,
-          message: agentChatFullAccessMessage,
-          confirmLabel: agentChatFullAccessConfirm,
+      final confirmed = await askAboutEnclosingSubject(
+        context,
+        () => showDialog<bool>(
+          context: context,
+          builder: (_) => const AleraConfirmDialog(
+            title: agentChatFullAccessTitle,
+            message: agentChatFullAccessMessage,
+            confirmLabel: agentChatFullAccessConfirm,
+          ),
         ),
       );
       if (confirmed != true) return;
@@ -339,18 +343,21 @@ Future<T?> _pickValue<T>(BuildContext context, List<PopupMenuEntry<T>> items) {
   final overlay =
       Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
   final origin = box.localToGlobal(Offset.zero, ancestor: overlay);
-  return showMenu<T>(
-    context: context,
-    position: RelativeRect.fromRect(
-      origin & box.size,
-      Offset.zero & overlay.size,
+  return askAboutEnclosingSubject(
+    context,
+    () => showMenu<T>(
+      context: context,
+      position: RelativeRect.fromRect(
+        origin & box.size,
+        Offset.zero & overlay.size,
+      ),
+      // Bounded so a description wraps under its label instead of squeezing it.
+      constraints: const BoxConstraints(
+        minWidth: AleraTokens.contextMenuWidth,
+        maxWidth: AleraTokens.dialogCompactWidth,
+      ),
+      items: items,
     ),
-    // Bounded so a description wraps under its label instead of squeezing it.
-    constraints: const BoxConstraints(
-      minWidth: AleraTokens.contextMenuWidth,
-      maxWidth: AleraTokens.dialogCompactWidth,
-    ),
-    items: items,
   );
 }
 

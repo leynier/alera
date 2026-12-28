@@ -2,6 +2,7 @@ import 'package:alera/src/app/theme/alera_dark_theme.dart';
 import 'package:alera/src/features/agent_chat/application/agent_chat_providers.dart';
 import 'package:alera/src/features/agent_chat/presentation/agent_chat_close_confirmation.dart';
 import 'package:alera/src/features/workbench/domain/workspace_tab_record.dart';
+import 'package:alera/src/features/workbench/presentation/workspace_tab_questions.dart';
 import 'package:alera_agent_chat/alera_agent_chat.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -29,16 +30,20 @@ Future<void> _pumpClose(
       overrides: [agentChatRepositoryProvider.overrideWithValue(repository)],
       child: MaterialApp(
         theme: buildAleraDarkTheme(),
-        home: Consumer(
-          builder: (context, ref, _) => TextButton(
-            onPressed: () async => onResult(
-              await confirmCloseAgentChatTabs(
-                context,
-                ref,
-                <WorkspaceTabRecord>[_tab],
+        home: WorkspaceTabQuestions(
+          workspaceId: 'ws-1',
+          tabs: <WorkspaceTabRecord>[_tab],
+          child: Consumer(
+            builder: (context, ref, _) => TextButton(
+              onPressed: () async => onResult(
+                await confirmCloseAgentChatTabs(
+                  context,
+                  ref,
+                  <WorkspaceTabRecord>[_tab],
+                ),
               ),
+              child: const Text('Close Chat'),
             ),
-            child: const Text('Close Chat'),
           ),
         ),
       ),

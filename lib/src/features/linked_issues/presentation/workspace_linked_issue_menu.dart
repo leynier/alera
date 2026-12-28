@@ -125,6 +125,17 @@ Future<void> runLinkedIssueMenuAction(
       if (confirmed != true) {
         return;
       }
+      final current = container.read(
+        workspaceLinkedIssueProvider(workspace.id),
+      );
+      if (current?.url != linkedIssue.url) {
+        AleraToast.publish(
+          message:
+              'The linked issue changed, so nothing was unlinked from ${workspace.name}.',
+          tone: .info,
+        );
+        return;
+      }
       try {
         await repository.unlink(workspace.id);
       } catch (error) {
