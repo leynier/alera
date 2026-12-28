@@ -70,8 +70,8 @@ describe('demo tokens', () => {
     );
     expect(durations.size).toBeGreaterThanOrEqual(4);
     for (const [name, value] of durations) expect({ name, value: css.get(name) }).toEqual({ name, value });
-    const spinner = readRepo('lib/src/features/workbench/presentation/widgets/agent_run_spinner_scope.dart');
-    const period = spinner.match(/duration: const Duration\(milliseconds: (\d+)\)/)?.[1];
+    const spinner = readRepo('lib/src/features/workbench/presentation/widgets/agent_run_spinner.dart');
+    const period = spinner.match(/period = Duration\(milliseconds: (\d+)\)/)?.[1];
     expect(css.get('--app-agent-spin')).toBe(`${period}ms`);
   });
 });

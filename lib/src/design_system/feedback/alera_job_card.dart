@@ -1,4 +1,5 @@
 import 'package:alera/src/app/theme/alera_tokens.dart';
+import 'package:alera/src/design_system/feedback/alera_paced_progress_indicator.dart';
 import 'package:alera/src/design_system/icons/alera_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -50,7 +51,7 @@ class const AleraJobCard({
                     const SizedBox(
                       width: 16,
                       height: 16,
-                      child: CircularProgressIndicator(
+                      child: AleraPacedProgressIndicator(
                         strokeWidth: AleraTokens.strokeSm,
                       ),
                     ),

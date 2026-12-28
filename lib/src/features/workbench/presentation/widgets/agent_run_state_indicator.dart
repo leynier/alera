@@ -1,7 +1,7 @@
 import 'package:alera/src/app/theme/alera_tokens.dart';
 import 'package:alera/src/design_system/icons/alera_icons.dart';
 import 'package:alera/src/features/agent_status/domain/agent_status.dart';
-import 'package:alera/src/features/workbench/presentation/widgets/agent_run_spinner_scope.dart';
+import 'package:alera/src/features/workbench/presentation/widgets/agent_run_spinner.dart';
 import 'package:alera/src/design_system/feedback/alera_status_dot.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -54,31 +54,18 @@ class const AgentRunStateIndicator({
         label: label,
         child: SizedBox.square(
           dimension: size,
-          child: Center(child: _buildIndicator(context, status, color)),
+          child: Center(child: _buildIndicator(status, color)),
         ),
       ),
     );
   }
 
-  Widget _buildIndicator(
-    BuildContext context,
-    AgentStatusEntry status,
-    Color color,
-  ) {
+  Widget _buildIndicator(AgentStatusEntry status, Color color) {
     if (status.state == AgentStatusState.working) {
-      if (AgentRunSharedSpinner.isAvailable(context)) {
-        return AgentRunSharedSpinner(
-          size: size - 2,
-          color: AleraTokens.warning,
-          strokeWidth: 1.7,
-        );
-      }
-      return SizedBox.square(
-        dimension: size - 2,
-        child: const CircularProgressIndicator(
-          strokeWidth: 1.7,
-          color: AleraTokens.warning,
-        ),
+      return AgentRunSharedSpinner(
+        size: size - 2,
+        color: AleraTokens.warning,
+        strokeWidth: 1.7,
       );
     }
     final icon = status.interrupted == true

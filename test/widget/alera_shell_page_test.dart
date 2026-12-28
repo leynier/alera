@@ -54,7 +54,7 @@ import 'package:alera/src/features/workbench/domain/workspace_creation_result.da
 import 'package:alera/src/features/workbench/domain/workspace_hand_on_result.dart';
 import 'package:alera/src/features/workbench/domain/workspace_storage_impact.dart';
 import 'package:alera/src/features/workbench/presentation/terminal_runtime.dart';
-import 'package:alera/src/features/workbench/presentation/widgets/agent_run_spinner_scope.dart';
+import 'package:alera/src/features/workbench/presentation/widgets/agent_run_spinner.dart';
 import 'package:alera/src/features/inbox/presentation/ask_agent_dialog.dart';
 import 'package:alera/src/features/workbench/presentation/project_workbench_sidebar.dart';
 import 'package:alera/src/features/workbench/presentation/widgets/workspace_agent_compact_summary.dart';

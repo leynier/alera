@@ -1,5 +1,6 @@
 import 'package:alera/src/app/theme/alera_dark_theme.dart';
 import 'package:alera/src/app/theme/alera_tokens.dart';
+import 'package:alera/src/design_system/feedback/alera_animation_clock.dart';
 import 'package:alera/src/design_system/feedback/alera_shimmer_text.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
@@ -10,23 +11,17 @@ Widget _app(Widget child) => MaterialApp(
   home: Scaffold(body: Center(child: child)),
 );
 
-const Key _scopeChild = ValueKey<String>('shimmer-scope-child');
-
 /// A scope whose content the test can swap without replacing the scope.
 Widget _scoped(ValueNotifier<Widget> content) => _app(
   AleraShimmerScope(
-    child: KeyedSubtree(
-      key: _scopeChild,
-      child: ValueListenableBuilder<Widget>(
-        valueListenable: content,
-        builder: (context, child, _) => child,
-      ),
+    child: ValueListenableBuilder<Widget>(
+      valueListenable: content,
+      builder: (context, child, _) => child,
     ),
   ),
 );
 
-bool _scopeAnimating(WidgetTester tester) =>
-    AleraShimmerScope.isAnimating(tester.element(find.byKey(_scopeChild)));
+bool get _animating => AleraAnimationClock.instance.isRunning;
 
 void main() {
   testWidgets('renders static muted text without a scope', (tester) async {
@@ -51,7 +46,7 @@ void main() {
     await tester.pumpWidget(_scoped(content));
 
     expect(find.text('Working'), findsOneWidget);
-    expect(_scopeAnimating(tester), isTrue);
+    expect(_animating, isTrue);
     expect(tester.layers.whereType<ShaderMaskLayer>(), hasLength(1));
 
     // The paced phase requests repaints without a pump of its own.
@@ -62,7 +57,7 @@ void main() {
     content.value = const SizedBox.shrink();
     await tester.pump();
     expect(find.text('Working'), findsNothing);
-    expect(_scopeAnimating(tester), isFalse);
+    expect(_animating, isFalse);
 
     await tester.binding.delayed(const Duration(seconds: 2));
     expect(tester.binding.hasScheduledFrame, isFalse);
@@ -81,18 +76,18 @@ void main() {
     await tester.pumpWidget(_scoped(content));
 
     expect(find.text('Streaming…'), findsOneWidget);
-    expect(_scopeAnimating(tester), isFalse);
+    expect(_animating, isFalse);
 
     content.value = const AleraShimmerText(text: 'Streaming…');
     await tester.pump();
-    expect(_scopeAnimating(tester), isTrue);
+    expect(_animating, isTrue);
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-    expect(_scopeAnimating(tester), isTrue);
+    expect(_animating, isTrue);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
-    expect(_scopeAnimating(tester), isFalse);
+    expect(_animating, isFalse);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    expect(_scopeAnimating(tester), isTrue);
+    expect(_animating, isTrue);
   });
 }

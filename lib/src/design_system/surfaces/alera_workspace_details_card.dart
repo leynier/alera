@@ -1,5 +1,6 @@
 import 'package:alera/src/design_system/surfaces/workspace_details_density.dart';
 import 'package:alera/src/app/theme/alera_tokens.dart';
+import 'package:alera/src/design_system/feedback/alera_paced_progress_indicator.dart';
 import 'package:alera/src/design_system/icons/alera_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -158,7 +159,7 @@ class const AleraWorkspaceDetailSpinner({
   @override
   Widget build(BuildContext context) => SizedBox.square(
     dimension: size,
-    child: CircularProgressIndicator(
+    child: AleraPacedProgressIndicator(
       strokeWidth: AleraTokens.strokeThin,
       color: color,
     ),

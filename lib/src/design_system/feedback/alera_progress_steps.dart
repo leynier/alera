@@ -1,4 +1,5 @@
 import 'package:alera/src/app/theme/alera_tokens.dart';
+import 'package:alera/src/design_system/feedback/alera_paced_progress_indicator.dart';
 import 'package:alera/src/design_system/icons/alera_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -137,7 +138,7 @@ class const _AleraProgressStepGlyph({
     return switch (state) {
       AleraProgressStepState.active => const Padding(
         padding: EdgeInsets.all(AleraTokens.space2),
-        child: CircularProgressIndicator(
+        child: AleraPacedProgressIndicator(
           strokeWidth: AleraTokens.strokeSm,
           color: AleraTokens.accent,
         ),
