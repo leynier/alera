@@ -57,7 +57,11 @@ pub(crate) async fn run(mut args: RemoteOwnerRetirementArgs) -> Result<Value> {
         .await?;
     if let Some(encoded) = &args.enroll_never_started_base64 {
         if connection.is_none() {
-            crate::terminal_host::runtime_owner::ensure_no_live_owner(&args.state_dir)?;
+            connection = crate::runtime_host_client::RuntimeHostRpcClient::connect_to_live_owner(
+                &args.state_dir,
+                Some(capability),
+            )
+            .await?;
         }
         enroll_never_started(&args, encoded).await?;
         if connection.is_none() {

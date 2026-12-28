@@ -79,7 +79,11 @@ pub(crate) async fn run(args: RemoteOwnerTerminalLifecycleArgs) -> Result<Value>
         .await?;
     if request.registration_base64.is_some() {
         if connection.is_none() {
-            crate::terminal_host::runtime_owner::ensure_no_live_owner(&args.state_dir)?;
+            connection = crate::runtime_host_client::RuntimeHostRpcClient::connect_to_live_owner(
+                &args.state_dir,
+                Some(crate::terminal_host::protocol::RUNTIME_HOST_SHARED_CHECKOUT_CAPABILITY),
+            )
+            .await?;
         }
         let store = alera_core::runtime::RuntimeStore::open(&args.state_dir).await?;
         if let Some(receipt) = store

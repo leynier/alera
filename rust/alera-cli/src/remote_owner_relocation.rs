@@ -58,7 +58,11 @@ pub(crate) async fn run(args: RemoteOwnerRelocationArgs) -> Result<Value> {
         if args.enroll_never_started_base64.is_none() {
             bail!("The owner runtime is unavailable. Verify its processes before relocating the task; no replacement runtime was started.");
         }
-        crate::terminal_host::runtime_owner::ensure_no_live_owner(&args.state_dir)?;
+        connection = crate::runtime_host_client::RuntimeHostRpcClient::connect_to_live_owner(
+            &args.state_dir,
+            Some(capability),
+        )
+        .await?;
     }
     let store = RuntimeStore::open(&args.state_dir).await?;
     let id = request.relocation_id.to_string();
