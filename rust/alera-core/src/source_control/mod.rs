@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Component, Path, PathBuf};
 
 use crate::git_cli::git_in_dir;
@@ -45,11 +45,13 @@ mod git_range_impl;
 mod remotes;
 mod repository_state;
 mod source_control_actions;
+pub(crate) mod transfer_stash;
+pub(crate) mod unsaved_places;
 mod working_tree_aside;
 mod working_tree_case_names;
 mod working_tree_commit;
 mod working_tree_discard;
-mod working_tree_left;
+pub(crate) mod working_tree_left;
 mod working_tree_named_path;
 mod working_tree_occupied;
 mod working_tree_paths;

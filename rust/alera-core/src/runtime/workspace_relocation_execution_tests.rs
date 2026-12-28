@@ -3,6 +3,10 @@ use std::path::Path;
 #[path = "workspace_relocation_request_retry_tests.rs"]
 mod request_retry_tests;
 
+#[cfg(target_os = "linux")]
+#[path = "workspace_relocation_unsaved_files_tests.rs"]
+mod unsaved_files_tests;
+
 use chrono::Utc;
 use git2::{Repository, RepositoryInitOptions, Signature};
 use serde_json::json;

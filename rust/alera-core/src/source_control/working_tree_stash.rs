@@ -1,6 +1,7 @@
 //! Stash save, pop and listing, scoped to the workspace.
 
 use super::git_diff_impl::git_exact_changes::exact_changes;
+use super::unsaved_places::{prepare_pop, prepare_stash};
 use super::working_tree_case_names::{can_confuse_names, diff_names, reject_confused_names};
 use super::*;
 
@@ -26,6 +27,7 @@ pub fn git_stash(path: String) -> Result<(), GitError> {
     let mut options = StashSaveOptions::new(signature);
     options.flags(Some(git2::StashFlags::DEFAULT));
     reject_unsafe_tracked_changes(&repo, &path)?;
+    prepare_stash(&repo)?;
     repo.stash_save_ext(Some(&mut options))
         .map_err(|error| match error.code() {
             ErrorCode::NotFound => GitError::new(GitErrorKind::NothingToCommit, "nothing to stash"),
@@ -91,7 +93,8 @@ fn reject_unsafe_stash_pop(
         reject_names_out_of_scope(&names, &scope, context)?;
         groups.extend(names);
     }
-    reject_confused_names(repo, &groups)
+    reject_confused_names(repo, &groups)?;
+    prepare_pop(repo, &stash)
 }
 
 fn reject_names_out_of_scope(
@@ -123,4 +126,37 @@ fn stash_oid(repo: &mut Repository, stash_index: u32) -> Result<Oid, GitError> {
     })
     .map_err(GitError::from_git2)?;
     oid.ok_or_else(|| GitError::new(GitErrorKind::Internal, "The stash was not found."))
+}
+
+/// Drops one stash by its commit. Other checkouts share the list and can add to
+/// it, so it is searched while Git's own lock is held.
+pub(super) fn drop_stash(
+    repo: &Repository,
+    stash: Oid,
+    reference: Option<&str>,
+) -> Result<(), git2::Error> {
+    const LIST: &str = "refs/stash";
+    let mut transaction = repo.transaction()?;
+    transaction.lock_ref(LIST)?;
+    if let Some(reference) = reference {
+        transaction.lock_ref(reference)?;
+        if repo.find_reference(reference)?.target() == Some(stash) {
+            transaction.remove(reference)?;
+        }
+    }
+    let mut log = repo.reflog(LIST)?;
+    let position = log.iter().position(|entry| entry.id_new() == stash);
+    let position = position.ok_or_else(|| git2::Error::from_str("the stash is not listed"))?;
+    log.remove(position, true)?;
+    let newest = log.get(0).map(|entry| entry.id_new());
+    match newest {
+        None => transaction.remove(LIST)?,
+        Some(newest) => {
+            transaction.set_reflog(LIST, log)?;
+            if position == 0 {
+                transaction.set_target(LIST, newest, None, "")?;
+            }
+        }
+    }
+    transaction.commit()
 }
