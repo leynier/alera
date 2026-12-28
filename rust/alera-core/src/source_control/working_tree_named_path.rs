@@ -10,6 +10,8 @@ use std::collections::BTreeSet;
 
 use super::git_diff_impl::git_exact_changes::ExactChange;
 use super::git_diff_paths::normalize_repo_path;
+#[cfg(not(unix))]
+use super::working_tree_left::left_unchanged;
 use super::working_tree_removal::check_file_name;
 use super::*;
 
@@ -264,19 +266,4 @@ pub(super) fn git_path(bytes: &[u8]) -> Result<&Path, GitError> {
             .map(Path::new)
             .map_err(|_| left_unchanged(&[String::from_utf8_lossy(bytes).into_owned()]))
     }
-}
-
-/// The error for files an action cannot reach by their exact name.
-pub(super) fn left_unchanged(names: &[String]) -> GitError {
-    let names = names
-        .iter()
-        .map(|name| format!("\"{name}\""))
-        .collect::<Vec<_>>()
-        .join(", ");
-    GitError::new(
-        GitErrorKind::Conflict,
-        format!(
-            "Not changed, because the action could also reach another file: {names}. Use Git in a terminal for this."
-        ),
-    )
 }

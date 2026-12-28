@@ -5,6 +5,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::action_scope_recovery_tests::kept_aside;
 use super::action_scope_tests::{raw, Checkout};
 use super::*;
 
@@ -184,6 +185,18 @@ fn prepare(random: &mut Random) -> (Checkout, &'static [u8]) {
     if random.chance(40) {
         let _ = git_stage(checkout.path(), None);
     }
+    for folder in ["inner", "ws/inner"] {
+        if random.chance(20) {
+            let inner = Checkout {
+                outer: tempfile::tempdir().unwrap(),
+                root: checkout.root.join(folder),
+            };
+            std::fs::create_dir(&inner.root).unwrap();
+            inner.initialize(false, &["work.txt"]);
+            inner.write("work.txt", "edited work");
+            inner.write("new.txt", "new work");
+        }
+    }
     let repo = checkout.repo();
     let mut config = repo.config().unwrap();
     config.set_bool("core.ignorecase", ignore_case).unwrap();
@@ -192,7 +205,12 @@ fn prepare(random: &mut Random) -> (Checkout, &'static [u8]) {
 }
 
 /// Checks every single change of the index and the disk against the action.
-fn check_effect(action: usize, before: &State, after: &State) -> BTreeSet<Vec<u8>> {
+fn check_effect(
+    checkout: &Checkout,
+    action: usize,
+    before: &State,
+    after: &State,
+) -> BTreeSet<Vec<u8>> {
     let in_index = changed(&before.index, &after.index);
     let on_disk = changed(&before.disk, &after.disk)
         .into_iter()
@@ -204,6 +222,13 @@ fn check_effect(action: usize, before: &State, after: &State) -> BTreeSet<Vec<u8
         _ => assert!(in_index.is_empty(), "discard changed {in_index:?}"),
     }
     for name in &in_index {
+        if action == 0 && (name == b"inner" || name == b"ws/inner") {
+            // Git stages another repository as its current commit.
+            let inner = Repository::open(checkout.root.join(raw(name))).unwrap();
+            let head = inner.head().unwrap().target().unwrap();
+            assert_eq!(after.index[name], head.as_bytes());
+            continue;
+        }
         let source = match action {
             0 => before.on_disk(name),
             _ => before.head.get(name),
@@ -264,6 +289,17 @@ fn random_actions_change_only_the_named_file() {
             ][random.below(3)];
             let action = random.below(3);
             let whole_area = random.chance(50);
+            let lock = checkout.root.join(".git/index.lock");
+            let is_locked = random.chance(10);
+            if is_locked {
+                std::fs::write(&lock, "").unwrap();
+            }
+            let closed = ["plain", "src", "ws"][random.below(3)];
+            let closed = checkout.root.join(closed);
+            let is_closed = random.chance(15) && closed.is_dir();
+            if is_closed {
+                set_mode(&closed, 0o555);
+            }
             let run = match (action, whole_area) {
                 (0, false) => git_stage(workspace.clone(), text.clone()),
                 (1, false) => git_unstage(workspace.clone(), text.clone()),
@@ -272,18 +308,39 @@ fn random_actions_change_only_the_named_file() {
                 (1, true) => git_unstage_area(workspace.clone(), area, text.clone()),
                 (_, true) => git_discard_area(workspace.clone(), area, text.clone()),
             };
+            if is_closed {
+                set_mode(&closed, 0o755);
+            }
+            if is_locked {
+                std::fs::remove_file(&lock).unwrap();
+            }
             let label = format!("{seed}.{step} {action} {whole_area} {area:?} {text:?} {run:?}");
             println!("{label}");
             assert!(checkout.root.join(".git/HEAD").exists(), "{label}");
             let after = State::read(&checkout);
-            let touched = check_effect(action, &before, &after);
+            let touched = check_effect(&checkout, action, &before, &after);
+            assert!(
+                !is_locked || run.is_ok() || touched.is_empty(),
+                "{label} {touched:?}"
+            );
+            assert!(
+                !touched.iter().any(|name| is_inside_another(name)),
+                "{label} {touched:?}"
+            );
+            if let Err(error) = &run {
+                check_nothing_is_lost(&label, &error.context, &checkout, &before, &after);
+            }
             assert!(
                 touched.iter().all(|name| name.starts_with(prefix)),
                 "{label} left the workspace"
             );
             if let Some(text) = &text {
                 check_target(&label, text, prefix, &entries, &before, &touched);
-                assert!(run.is_ok() || touched.is_empty(), "{label} {touched:?}");
+                let is_partial = is_closed && action == 2;
+                assert!(
+                    run.is_ok() || touched.is_empty() || is_partial,
+                    "{label} {touched:?}"
+                );
             }
             let outcome = match (&run, touched.is_empty()) {
                 (Err(_), _) => "refused",
@@ -295,6 +352,44 @@ fn random_actions_change_only_the_named_file() {
     }
     eprintln!("{cases} repositories {counts:?}");
     assert!(counts.values().all(|count| *count > 0) && counts.len() == 3);
+}
+
+fn set_mode(folder: &Path, mode: u32) {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(folder, std::fs::Permissions::from_mode(mode)).unwrap();
+}
+
+fn is_inside_another(name: &[u8]) -> bool {
+    name.starts_with(b"inner/") || name.starts_with(b"ws/inner/")
+}
+
+/// After an error a file Git does not track is only gone when everything that
+/// had to be restored was, so when the error is about other files.
+fn check_nothing_is_lost(
+    label: &str,
+    error: &str,
+    checkout: &Checkout,
+    before: &State,
+    after: &State,
+) {
+    let is_about_others = error.ends_with("The other changes were handled.")
+        || error.contains("these files could not be removed");
+    for folder in kept_aside(checkout) {
+        assert!(error.contains(folder.to_str().unwrap()), "{label}");
+    }
+    for name in before.disk.keys() {
+        let name = name.strip_prefix(b"one/two/").unwrap_or(name);
+        let is_kept = kept_aside(checkout)
+            .iter()
+            .any(|folder| folder.join(raw(name)).symlink_metadata().is_ok());
+        let is_tracked = before.index.contains_key(name);
+        let is_gone = after.on_disk(name).is_none() && name != b"one/outside.txt";
+        assert!(
+            !is_gone || is_kept || is_tracked || is_about_others,
+            "{label} lost {}",
+            shown(name)
+        );
+    }
 }
 
 /// Everything touched has to be the one name behind [text], a file below it, or

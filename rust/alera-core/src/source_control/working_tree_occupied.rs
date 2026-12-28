@@ -1,7 +1,7 @@
 //! What stands where an action would put a file. An action never makes room by
 //! changing a file that it does not name.
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 
 use super::*;
 
@@ -13,25 +13,39 @@ fn folders_above(name: &[u8]) -> impl Iterator<Item = &[u8]> {
         .map(|(end, _)| &name[..end])
 }
 
-/// Whether adding [name] to the index would drop an entry that is not [own].
-pub(super) fn is_occupied_in_index(
+/// The entries that adding [name] to the index would drop, without [own].
+pub(super) fn occupying_entries(
     index: &Index,
     name: &[u8],
     own: &HashSet<Vec<u8>>,
-) -> Result<bool, GitError> {
+) -> Result<Vec<git2::IndexEntry>, GitError> {
     for folder in folders_above(name) {
-        if !own.contains(folder) && index.get_path(git_path(folder)?, 0).is_some() {
-            return Ok(true);
+        if own.contains(folder) {
+            continue;
+        }
+        if let Some(entry) = index.get_path(git_path(folder)?, 0) {
+            return Ok(vec![entry]);
         }
     }
     let inside = [name, b"/"].concat();
     let Ok(first) = index.find_prefix(inside.clone()) else {
-        return Ok(false);
+        return Ok(Vec::new());
     };
-    let entries = (first..index.len()).filter_map(|position| index.get(position));
-    Ok(entries
+    Ok((first..index.len())
+        .filter_map(|position| index.get(position))
         .take_while(|entry| entry.path.starts_with(&inside))
-        .any(|entry| !own.contains(&entry.path)))
+        .filter(|entry| !own.contains(&entry.path))
+        .collect())
+}
+
+/// Whether one of [names] is a folder above [name] or lies below it.
+pub(super) fn shares_place(names: &BTreeSet<Vec<u8>>, name: &[u8]) -> bool {
+    let inside = [name, b"/"].concat();
+    names
+        .range(inside.clone()..)
+        .next()
+        .is_some_and(|other| other.starts_with(&inside))
+        || folders_above(name).any(|folder| names.contains(folder))
 }
 
 /// Whether writing [name] to the disk would remove a file that is not [own].

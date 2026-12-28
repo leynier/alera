@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use super::working_tree_named_path::left_unchanged;
+use super::working_tree_left::left_unchanged;
 use super::*;
 
 #[derive(Default)]

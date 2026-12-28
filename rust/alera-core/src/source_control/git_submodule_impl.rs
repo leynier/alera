@@ -1,17 +1,14 @@
 use std::path::{Component, Path};
 
-use git2::{
-    build::CheckoutBuilder, ErrorCode, ObjectType, Oid, Repository, Submodule, SubmoduleIgnore,
-    SubmoduleStatus,
-};
+use git2::{ErrorCode, Oid, Repository, Submodule, SubmoduleIgnore, SubmoduleStatus};
 
+use super::git_submodule_move::SubmoduleMove;
 use super::{
-    super::git_diff_paths::exact_path_bytes,
-    super::working_tree_case_names::reject_confused_checkout, commit_change_entries,
-    commit_diff_file_for_path, diff_file_for_area, diff_for_commit_range,
-    git_diff_render::diff_lines_from_patch, git_status, git_status_for_path,
-    status_result_from_entries, GitChangeArea, GitChangeEntry, GitChangeStatus, GitDiffFile,
-    GitError, GitErrorKind, GitPathContext, GitStatusResult, GitSubmoduleStatus,
+    super::git_diff_paths::exact_path_bytes, commit_change_entries, commit_diff_file_for_path,
+    diff_file_for_area, diff_for_commit_range, git_diff_render::diff_lines_from_patch, git_status,
+    git_status_for_path, status_result_from_entries, GitChangeArea, GitChangeEntry,
+    GitChangeStatus, GitDiffFile, GitError, GitErrorKind, GitPathContext, GitStatusResult,
+    GitSubmoduleStatus,
 };
 
 // git2 0.21 exposes every SubmoduleStatus predicate except WD_INDEX_MODIFIED.
@@ -241,12 +238,13 @@ pub(super) fn diff_file_for_submodule(
     Ok(SubmoduleDiff::File(file))
 }
 
-pub(super) fn discard_gitlink_change(
+/// `None` for a submodule with changes of its own when [skip_dirty] is set.
+pub(super) fn prepare_gitlink_discard(
     parent: &Repository,
     paths: &GitPathContext,
     workspace_path: &str,
     skip_dirty: bool,
-) -> Result<bool, GitError> {
+) -> Result<Option<SubmoduleMove>, GitError> {
     let repo_path = paths.to_repo_path(workspace_path);
     let Some(resolved) = containing_submodule(parent, paths, &repo_path)? else {
         return Err(GitError::new(
@@ -274,7 +272,7 @@ pub(super) fn discard_gitlink_change(
     let child = open_submodule(parent, &resolved)?;
     if super::git_exact_changes::has_changes(&child)? {
         if skip_dirty {
-            return Ok(false);
+            return Ok(None);
         }
         return Err(GitError::new(
             GitErrorKind::Conflict,
@@ -283,19 +281,7 @@ pub(super) fn discard_gitlink_change(
             ),
         ));
     }
-    let target = child
-        .find_object(index_entry.id, Some(ObjectType::Commit))
-        .map_err(GitError::from_git2)?;
-    reject_confused_checkout(&child, &target)?;
-    let mut checkout = CheckoutBuilder::new();
-    checkout.force();
-    child
-        .checkout_tree(&target, Some(&mut checkout))
-        .map_err(GitError::from_git2)?;
-    child
-        .set_head_detached(index_entry.id)
-        .map_err(GitError::from_git2)?;
-    Ok(true)
+    SubmoduleMove::prepare(child, index_entry.id).map(Some)
 }
 
 fn exact_submodule<'repo>(

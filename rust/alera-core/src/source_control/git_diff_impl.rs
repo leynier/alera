@@ -34,6 +34,8 @@ use git_exact_changes::changes_with_options;
 
 #[path = "git_submodule_impl.rs"]
 mod git_submodule_impl;
+#[path = "git_submodule_move.rs"]
+mod git_submodule_move;
 
 use super::git_diff_paths::GitPathContext;
 
@@ -74,14 +76,14 @@ pub(super) fn git_submodule_worktree_status(
     git_submodule_impl::git_submodule_worktree_status(path, submodule_path)
 }
 
-pub(super) fn discard_submodule_gitlink(
+pub(super) fn prepare_submodule_discard(
     repo: &Repository,
     workspace_path: &str,
     submodule_path: &str,
     skip_dirty: bool,
-) -> Result<bool, GitError> {
+) -> Result<Option<git_submodule_move::SubmoduleMove>, GitError> {
     let paths = GitPathContext::new(repo, workspace_path)?;
-    git_submodule_impl::discard_gitlink_change(repo, &paths, submodule_path, skip_dirty)
+    git_submodule_impl::prepare_gitlink_discard(repo, &paths, submodule_path, skip_dirty)
 }
 
 fn git_status_with_options(

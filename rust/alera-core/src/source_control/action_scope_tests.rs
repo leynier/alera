@@ -110,12 +110,12 @@ impl Checkout {
         files
     }
 
-    fn content(&self, name: &str) -> Option<String> {
+    pub(super) fn content(&self, name: &str) -> Option<String> {
         std::fs::read_to_string(self.root.join(name)).ok()
     }
 
     /// Runs each form of every action on [text] and expects no change at all.
-    fn assert_nothing_changes(&self, text: &str, refuses: bool) {
+    pub(super) fn assert_nothing_changes(&self, text: &str, refuses: bool) {
         let before = (self.index(), self.disk());
         for (action, result) in every_action(&self.path(), text) {
             assert_eq!(result.is_err(), refuses, "{action} {text:?}: {result:?}");
@@ -124,7 +124,7 @@ impl Checkout {
     }
 
     /// Checks that only [name] differs from [before] on disk.
-    fn assert_only_changed(&self, before: &Files, name: &str) {
+    pub(super) fn assert_only_changed(&self, before: &Files, name: &str) {
         let after = self.disk();
         let name = [b"one/two/", name.as_bytes()].concat();
         let changed = before
@@ -167,7 +167,7 @@ pub(super) fn every_action(path: &str, text: &str) -> Vec<(String, Result<(), Gi
     results
 }
 
-fn some(text: &str) -> Option<String> {
+pub(super) fn some(text: &str) -> Option<String> {
     Some(text.to_string())
 }
 
@@ -276,8 +276,25 @@ fn an_action_makes_no_room_by_removing_other_files() {
         checkout.write(new, "new work");
         let before = (checkout.index(), checkout.disk());
         git_discard_area(checkout.path(), GitChangeArea::Unstaged, None).unwrap_err();
-        git_stage_area(checkout.path(), GitChangeArea::Untracked, None).unwrap_err();
+        let error = git_stage_area(checkout.path(), GitChangeArea::Untracked, None).unwrap_err();
+        assert_eq!(
+            error.context,
+            format!("\"{new}\" takes the place of \"{tracked}\", which is deleted. Stage \"{tracked}\" first. Nothing was changed.")
+        );
         assert!((checkout.index(), checkout.disk()) == before, "{tracked}");
+
+        // One after the other, as the message says.
+        git_stage_area(checkout.path(), GitChangeArea::Unstaged, some(tracked)).unwrap();
+        git_stage_area(checkout.path(), GitChangeArea::Untracked, some(new)).unwrap();
+        if !new.starts_with(tracked) {
+            // Otherwise the text is also the folder, which covers both.
+            let error = git_unstage(checkout.path(), some(tracked)).unwrap_err();
+            let advice = format!("Unstage \"{new}\" first.");
+            assert!(error.context.contains(&advice), "{}", error.context);
+        }
+        git_unstage(checkout.path(), some(new)).unwrap();
+        git_unstage(checkout.path(), None).unwrap();
+        assert!((checkout.index(), checkout.disk()) == before);
 
         // Together they are one step, in both directions.
         git_stage(checkout.path(), None).unwrap();

@@ -39,9 +39,20 @@ fn refused(name: &str) -> GitError {
     )
 }
 
-/// Removes one file, or one folder Git lists as a whole. [name] is relative to
-/// the workspace.
+/// Removes one file or link. [name] is relative to the workspace.
 pub(super) fn remove_workspace_file(workspace_path: &str, name: &[u8]) -> Result<(), GitError> {
+    match removable_path(workspace_path, name)? {
+        Some(path) => std::fs::remove_file(path).map_err(GitError::from_io),
+        None => Ok(()),
+    }
+}
+
+/// The place of a file or link that may be removed, or `None` when it is gone.
+/// Git lists files one by one, so a folder is never one of them.
+pub(super) fn removable_path(
+    workspace_path: &str,
+    name: &[u8],
+) -> Result<Option<PathBuf>, GitError> {
     check_file_name(name)?;
     let shown = String::from_utf8_lossy(name);
     let root = std::fs::canonicalize(workspace_path).map_err(GitError::from_io)?;
@@ -58,7 +69,7 @@ pub(super) fn remove_workspace_file(workspace_path: &str, name: &[u8]) -> Result
     }
     let parent = match std::fs::canonicalize(parent) {
         Ok(parent) => parent,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(GitError::from_io(error)),
     };
     if path == root || root.starts_with(&path) || !parent.starts_with(&root) {
@@ -66,16 +77,11 @@ pub(super) fn remove_workspace_file(workspace_path: &str, name: &[u8]) -> Result
     }
     let metadata = match std::fs::symlink_metadata(&path) {
         Ok(metadata) => metadata,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(GitError::from_io(error)),
     };
-    if metadata.is_dir() && !metadata.file_type().is_symlink() {
-        // Git lists files one by one, and a folder only when it is a repository.
-        if std::fs::symlink_metadata(path.join(".git")).is_err() {
-            return Err(refused(&shown));
-        }
-        std::fs::remove_dir_all(&path).map_err(GitError::from_io)
-    } else {
-        std::fs::remove_file(&path).map_err(GitError::from_io)
+    if metadata.is_dir() {
+        return Err(refused(&shown));
     }
+    Ok(Some(path))
 }

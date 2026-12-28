@@ -11,6 +11,8 @@ use serde::{Deserialize, Serialize};
 #[cfg(all(test, target_os = "linux"))]
 mod action_scope_random_tests;
 #[cfg(all(test, target_os = "linux"))]
+mod action_scope_recovery_tests;
+#[cfg(all(test, target_os = "linux"))]
 mod action_scope_repository_tests;
 #[cfg(all(test, target_os = "linux"))]
 mod action_scope_tests;
@@ -33,8 +35,11 @@ mod git_range_impl;
 mod remotes;
 mod repository_state;
 mod source_control_actions;
+mod working_tree_aside;
 mod working_tree_case_names;
 mod working_tree_commit;
+mod working_tree_discard;
+mod working_tree_left;
 mod working_tree_named_path;
 mod working_tree_occupied;
 mod working_tree_paths;
