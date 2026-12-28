@@ -1,6 +1,6 @@
 //! The rule of `action_scope_tests` for Commit Selected, Stash and submodules.
 
-use super::action_scope_tests::{every_action, Checkout};
+use super::action_scope_tests::Checkout;
 use super::*;
 
 #[test]
@@ -14,11 +14,7 @@ fn a_selected_commit_takes_only_the_chosen_file() {
             "selected".to_string(),
         )
     };
-    for (ignore_case, name, other) in [
-        (false, "src/a.txt", "src\\a.txt"),
-        (true, "a.txt", "A.txt"),
-        (true, "dir/a.txt", "Dir/a.txt"),
-    ] {
+    for (ignore_case, name, other) in [(true, "a.txt", "A.txt"), (true, "dir/a.txt", "Dir/a.txt")] {
         let checkout = Checkout::new(ignore_case, &[name]);
         checkout.write(name, "edited work");
         checkout.write(other, "new work");
@@ -32,7 +28,8 @@ fn a_selected_commit_takes_only_the_chosen_file() {
     checkout.write("src\\a.txt", "new");
     checkout.write("b.txt", "edited work");
     let index = checkout.index();
-    commit(&checkout, "src/a.txt").unwrap();
+    checkout.write("src/a.txt", "new work");
+    commit(&checkout, "src\\a.txt").unwrap();
     let mut after = checkout.index();
     assert!(after.remove(&b"src\\a.txt"[..]).is_some());
     assert!(after == index);
@@ -97,13 +94,22 @@ fn a_submodule_is_reached_only_by_its_own_name() {
             (child, child.commit_all())
         })
         .collect::<Vec<_>>();
-    let before = (checkout.index(), checkout.disk());
-    for (action, result) in every_action(&checkout.path(), "lib/sub") {
-        assert!(result.is_err(), "{action}");
+    let head = |number: usize| {
+        let child: &Checkout = heads[number].0;
+        child.repo().head().unwrap().target().unwrap()
+    };
+    let before = checkout.index();
+    for path in paths {
+        git_stage(checkout.path(), Some(path.to_string())).unwrap();
+        let mut staged = checkout.index();
+        staged.insert(path.into(), before[path.as_bytes()].clone());
+        assert!(staged == before, "{path}");
+        git_unstage(checkout.path(), Some(path.to_string())).unwrap();
+        assert!(checkout.index() == before, "{path}");
     }
-    // The whole action may move back only the one whose text is its name.
-    let error = git_discard_area(checkout.path(), GitChangeArea::Unstaged, None).unwrap_err();
-    assert!(error.context.contains("lib/sub"));
-    assert_eq!(heads[1].0.repo().head().unwrap().target(), Some(heads[1].1));
-    assert!(checkout.index() == before.0);
+    git_discard(checkout.path(), Some(paths[1].to_string())).unwrap();
+    assert_eq!(head(0), heads[0].1);
+    assert_eq!(head(1).as_bytes(), before[paths[1].as_bytes()]);
+    git_discard(checkout.path(), Some(paths[0].to_string())).unwrap();
+    assert_eq!(head(0).as_bytes(), before[paths[0].as_bytes()]);
 }

@@ -53,7 +53,7 @@ pub fn git_commit_selected(
     for file in &file_paths {
         if file.is_empty()
             || Path::new(file).is_absolute()
-            || file.contains('\\')
+            || (cfg!(windows) && file.contains('\\'))
             || Path::new(file)
                 .components()
                 .any(|part| !matches!(part, Component::Normal(_)))

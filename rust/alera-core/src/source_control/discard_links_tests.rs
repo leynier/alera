@@ -232,20 +232,9 @@ fn a_move_to_the_place_of_another_file_goes_back_with_it() {
             std::fs::rename(from, to).unwrap();
             match area {
                 Some(area) => git_discard_area(checkout.path(), area, some(name)).unwrap(),
-                // Without a section Git is asked about one name only.
-                None if name == "link" => continue,
                 None => git_discard(checkout.path(), some(name)).unwrap(),
             }
-            let expected = match area {
-                Some(_) => before[&b"one/two/link"[..]].clone(),
-                None => b"moved content".to_vec(),
-            };
-            assert_eq!(
-                checkout.disk()[&b"one/two/link"[..]],
-                expected,
-                "{name} {area:?}"
-            );
-            assert_eq!(checkout.content("a.txt").as_deref(), Some("moved content"));
+            assert!(checkout.disk() == before, "{name} {area:?}");
         }
     }
 }

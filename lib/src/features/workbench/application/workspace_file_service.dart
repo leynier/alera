@@ -2,6 +2,7 @@ import 'package:alera/src/features/error_reporting/application/user_facing_error
 
 import 'dart:io';
 
+import 'package:alera/src/features/workbench/application/ambiguous_file_name.dart';
 import 'package:alera/src/features/workbench/application/workspace_service.dart';
 import 'package:alera/src/features/workbench/domain/remote_workspace.dart';
 import 'package:alera/src/features/workbench/domain/workspace.dart';
@@ -518,6 +519,14 @@ class WorkspaceFileService {
       );
     }
 
+    await refuseAmbiguousFileName(
+      normalizedRelativePath,
+      listFolder: (folder) => listChildren(
+        workspacePath: workspacePath,
+        relativePath: folder,
+        hideIgnored: false,
+      ),
+    );
     final requestedPath = p.join(
       workspaceCanonicalPath,
       normalizedRelativePath,

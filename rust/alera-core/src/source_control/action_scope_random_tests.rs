@@ -136,7 +136,6 @@ impl State {
 
 fn shown(name: &[u8]) -> String {
     String::from_utf8_lossy(name)
-        .replace('\\', "/")
         .split('/')
         .filter(|part| !part.is_empty() && *part != ".")
         .collect::<Vec<_>>()

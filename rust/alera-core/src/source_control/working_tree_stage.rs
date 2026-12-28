@@ -190,7 +190,9 @@ pub fn git_unstage_area(
 pub fn git_discard(path: String, file_path: Option<String>) -> Result<(), GitError> {
     let reject_dirty_submodules = file_path.is_some();
     let action = ScopedAction::open(path, file_path)?;
-    let changes = action.changes()?;
+    // The whole workspace, so that a rename is found by either of its names.
+    let mut changes = exact_changes(&action.repo, &action.paths, None)?;
+    changes.retain(|change| action.target.contains(change));
     discard_changes(&action, changes, reject_dirty_submodules)
 }
 
