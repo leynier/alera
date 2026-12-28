@@ -27,7 +27,7 @@ impl RuntimeStore {
         workspace: &Workspace,
         now: DateTime<Utc>,
     ) -> Result<()> {
-        let mut tx = self.pool().begin().await?;
+        let mut tx = self.begin_write().await?;
         super::automation_shared_workspace_cleanup::validate_cleanup(&mut tx, run, workspace)
             .await?;
         sqlx::query("INSERT INTO automationSharedCleanupIntents (runId, runJson, workspaceId, instanceId, workspaceJson, state, readyAt) VALUES (?, ?, ?, ?, ?, 'pending', ?) ON CONFLICT(runId) DO NOTHING")

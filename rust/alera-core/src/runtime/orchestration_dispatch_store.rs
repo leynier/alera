@@ -75,7 +75,7 @@ impl RuntimeStore {
         context_token_hash: Option<&str>,
         terminal_policy: &str,
     ) -> Result<OrchestrationDispatchContext> {
-        let mut tx = self.pool().begin().await?;
+        let mut tx = self.begin_write().await?;
         let task_status: Option<String> =
             sqlx::query("SELECT status FROM orchestrationTasks WHERE id = ?")
                 .bind(task_id)

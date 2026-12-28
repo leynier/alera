@@ -12,7 +12,7 @@ impl RuntimeStore {
         id: &str,
         receipt: &WorkspaceRelocation,
     ) -> Result<()> {
-        let mut tx = self.pool().begin().await?;
+        let mut tx = self.begin_write().await?;
         let row: Option<(String, Option<String>)> = sqlx::query_as("SELECT dataJson, ownerJournalJson FROM remoteWorkspaceRelocationIntents WHERE id = ? AND completed = 0")
             .bind(id).fetch_optional(&mut *tx).await?;
         let (data, previous) = row.ok_or_else(|| anyhow!("Pending SSH relocation not found"))?;

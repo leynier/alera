@@ -35,7 +35,7 @@ impl RuntimeStore {
         error: &str,
         result: Option<&str>,
     ) -> Result<OrchestrationDispatchContext> {
-        let mut tx = self.pool().begin().await?;
+        let mut tx = self.begin_write().await?;
         let row = sqlx::query(sqlx::AssertSqlSafe(format!(
             "SELECT {DISPATCH_COLUMNS} FROM orchestrationDispatchContexts WHERE id = ?"
         )))
@@ -145,7 +145,7 @@ impl RuntimeStore {
         result: &str,
         completion_sha: Option<&str>,
     ) -> Result<OrchestrationDispatchContext> {
-        let mut tx = self.pool().begin().await?;
+        let mut tx = self.begin_write().await?;
         let row = sqlx::query(sqlx::AssertSqlSafe(format!(
             "SELECT {DISPATCH_COLUMNS} FROM orchestrationDispatchContexts WHERE id = ?"
         )))

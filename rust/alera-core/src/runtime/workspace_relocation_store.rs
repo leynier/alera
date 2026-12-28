@@ -132,7 +132,7 @@ impl RuntimeStore {
         {
             bail!("Relocation requires the same task and host with a different checkout kind and path");
         }
-        let mut tx = self.pool().begin().await?;
+        let mut tx = self.begin_write().await?;
         let current: Option<(String, String, String)> = sqlx::query_as("SELECT instanceId, path, kind FROM workspaces WHERE id = ? AND projectId = ? AND hostId = ?")
             .bind(&source.id).bind(&source.project_id).bind(&source.host_id).fetch_optional(&mut *tx).await?;
         if current

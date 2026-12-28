@@ -8,7 +8,7 @@ use super::{
 impl RuntimeStore {
     /// The runtime must keep its verified Home buffer/process guard through this commit.
     pub async fn commit_remote_workspace_relocation(&self, id: &str) -> Result<Workspace> {
-        let mut tx = self.pool().begin().await?;
+        let mut tx = self.begin_write().await?;
         let row: Option<(String, Option<String>, bool)> = sqlx::query_as("SELECT dataJson, ownerJournalJson, completed FROM remoteWorkspaceRelocationIntents WHERE id = ?")
             .bind(id).fetch_optional(&mut *tx).await?;
         let (data, receipt, completed) = row.ok_or_else(|| anyhow!("SSH relocation not found"))?;

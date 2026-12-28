@@ -323,7 +323,7 @@ impl RuntimeStore {
         status: OrchestrationTaskStatus,
         result: Option<&str>,
     ) -> Result<OrchestrationTask> {
-        let mut tx = self.pool().begin().await?;
+        let mut tx = self.begin_write().await?;
         let existing = sqlx::query("SELECT id FROM orchestrationTasks WHERE id = ?")
             .bind(id)
             .fetch_optional(&mut *tx)

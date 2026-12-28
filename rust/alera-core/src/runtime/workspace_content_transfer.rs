@@ -14,7 +14,7 @@ impl RuntimeStore {
         if source.id == destination.id || source.project_id != destination.project_id {
             bail!("Workspace transfer requires different workspaces in the same project");
         }
-        let mut tx = self.pool().begin().await?;
+        let mut tx = self.begin_write().await?;
         let rows = sqlx::query("SELECT id, payloadJson FROM workspaceTabs WHERE workspaceId = ? ORDER BY createdAt, id")
             .bind(&source.id).fetch_all(&mut *tx).await?;
         let destination_rows = sqlx::query(

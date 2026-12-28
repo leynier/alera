@@ -9,7 +9,7 @@ impl RuntimeStore {
         id: &str,
         preparation: &WorkspaceRelocation,
     ) -> Result<RemoteWorkspaceRelocationIntent> {
-        let mut tx = self.pool().begin().await?;
+        let mut tx = self.begin_write().await?;
         let data: Option<String> = sqlx::query_scalar("SELECT dataJson FROM remoteWorkspaceRelocationIntents WHERE id = ? AND completed = 0 AND ownerJournalJson IS NULL")
             .bind(id).fetch_optional(&mut *tx).await?;
         let data =
