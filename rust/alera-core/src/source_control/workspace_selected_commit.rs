@@ -1,3 +1,5 @@
+use super::working_tree_case_names::reject_confused_names;
+use super::working_tree_named_path::{git_path, NamedPath};
 use super::workspace_comparison::{git_workspace_comparison, parse_oid};
 use super::{
     current_head_commit, git_diff_paths::GitPathContext, open_repo, repository_has_conflicts,
@@ -47,6 +49,7 @@ pub fn git_commit_selected(
     }
     let paths = GitPathContext::new(&repo, &path)?;
     let mut selected = BTreeSet::new();
+    let mut groups = Vec::new();
     for file in &file_paths {
         if file.is_empty()
             || Path::new(file).is_absolute()
@@ -70,11 +73,20 @@ pub fn git_commit_selected(
                     "selected file is outside the snapshot",
                 )
             })?;
-        selected.insert(paths.to_repo_path(file));
-        if let Some(old) = &entry.old_path {
-            selected.insert(paths.to_repo_path(old));
+        let mut names = Vec::new();
+        for name in std::iter::once(file).chain(&entry.old_path) {
+            let name = NamedPath::resolve(&repo, &paths, &path, name)?.ok_or_else(|| {
+                GitError::new(
+                    GitErrorKind::Conflict,
+                    "files changed; review the commit again",
+                )
+            })?;
+            names.push(name.repo_path);
         }
+        selected.extend(names.iter().cloned());
+        groups.push(names);
     }
+    reject_confused_names(&repo, &groups)?;
     let mut real_index = repo.index().map_err(GitError::from_git2)?;
     let index_path = real_index
         .path()
@@ -136,11 +148,12 @@ pub fn git_commit_selected(
             .map_err(GitError::from_git2)?;
     }
     for file in &selected {
-        if let Some(entry) = disk_index.get_path(Path::new(file), 0) {
+        let file = git_path(file)?;
+        if let Some(entry) = disk_index.get_path(file, 0) {
             commit_index.add(&entry).map_err(GitError::from_git2)?;
-        } else if commit_index.get_path(Path::new(file), 0).is_some() {
+        } else if commit_index.get_path(file, 0).is_some() {
             commit_index
-                .remove_path(Path::new(file))
+                .remove_path(file)
                 .map_err(GitError::from_git2)?;
         }
     }
@@ -159,12 +172,11 @@ pub fn git_commit_selected(
     let mut next_index = Index::open(&guard.candidate).map_err(GitError::from_git2)?;
     real_index.read(true).map_err(GitError::from_git2)?;
     for file in &selected {
-        if let Some(entry) = commit_index.get_path(Path::new(file), 0) {
+        let file = git_path(file)?;
+        if let Some(entry) = commit_index.get_path(file, 0) {
             next_index.add(&entry).map_err(GitError::from_git2)?;
-        } else if next_index.get_path(Path::new(file), 0).is_some() {
-            next_index
-                .remove_path(Path::new(file))
-                .map_err(GitError::from_git2)?;
+        } else if next_index.get_path(file, 0).is_some() {
+            next_index.remove_path(file).map_err(GitError::from_git2)?;
         }
     }
     next_index.write().map_err(GitError::from_git2)?;

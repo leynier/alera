@@ -276,6 +276,9 @@ mod pull_request_watch_requests_tests;
 mod pull_request_watch_runtime;
 mod push_delivery;
 mod remote_relay;
+mod request_path;
+#[cfg(test)]
+mod request_path_tests;
 mod request_payloads;
 mod requests;
 mod resource_requests;

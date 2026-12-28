@@ -19,12 +19,17 @@ mod git_diff_combined;
 pub(crate) mod git_diff_render;
 #[path = "git_diff_untracked.rs"]
 mod git_diff_untracked;
+#[path = "git_exact_changes.rs"]
+pub(super) mod git_exact_changes;
 #[path = "git_reading_diff_patch.rs"]
 pub(crate) mod git_reading_diff_patch;
+#[path = "git_submodule_move.rs"]
+mod git_submodule_move;
 
 use git_diff_combined::{append_combined_diff_file, git_diff_all_for_file};
 use git_diff_render::render_diff_for_path;
 use git_diff_untracked::{build_untracked_patch, read_untracked_text_up_to, untracked_diff_file};
+use git_exact_changes::changes_with_options;
 
 #[path = "git_submodule_impl.rs"]
 mod git_submodule_impl;
@@ -68,14 +73,14 @@ pub(super) fn git_submodule_worktree_status(
     git_submodule_impl::git_submodule_worktree_status(path, submodule_path)
 }
 
-pub(super) fn discard_submodule_gitlink(
+pub(super) fn prepare_submodule_discard(
     repo: &Repository,
     workspace_path: &str,
     submodule_path: &str,
     skip_dirty: bool,
-) -> Result<bool, GitError> {
+) -> Result<Option<git_submodule_move::SubmoduleMove>, GitError> {
     let paths = GitPathContext::new(repo, workspace_path)?;
-    git_submodule_impl::discard_gitlink_change(repo, &paths, submodule_path, skip_dirty)
+    git_submodule_impl::prepare_gitlink_discard(repo, &paths, submodule_path, skip_dirty)
 }
 
 fn git_status_with_options(
@@ -83,29 +88,10 @@ fn git_status_with_options(
     paths: &GitPathContext,
     options: &mut StatusOptions,
 ) -> Result<GitStatusResult, GitError> {
-    let statuses = repo.statuses(Some(options)).map_err(GitError::from_git2)?;
-    let mut entries = Vec::new();
-
-    for entry in statuses.iter() {
-        if let Some(change) = status_entry_to_change(repo, paths, &entry, GitChangeArea::Staged)? {
-            entries.push(change);
-        }
-        if let Some(change) = status_entry_to_change(repo, paths, &entry, GitChangeArea::Untracked)?
-        {
-            entries.push(change);
-            continue;
-        }
-        if let Some(change) = status_entry_to_change(repo, paths, &entry, GitChangeArea::Unstaged)?
-        {
-            entries.push(change);
-        }
-    }
-
-    entries.sort_by(|a, b| {
-        area_sort_key(a.area)
-            .cmp(&area_sort_key(b.area))
-            .then_with(|| a.path.cmp(&b.path))
-    });
+    let entries = changes_with_options(repo, paths, options)?
+        .into_iter()
+        .map(|change| change.entry)
+        .collect();
     Ok(status_result_from_entries(entries))
 }
 
@@ -998,11 +984,12 @@ impl StatusTreeNode {
 
 fn delta_path(delta: &git2::DiffDelta<'_>, old: bool) -> Result<String, GitError> {
     let path = if old {
-        delta.old_file().path()
+        delta.old_file().path_bytes()
     } else {
-        delta.new_file().path().or_else(|| delta.old_file().path())
+        let new_path = delta.new_file().path_bytes();
+        new_path.or_else(|| delta.old_file().path_bytes())
     };
-    path.map(|path| path.to_string_lossy().to_string())
+    path.map(|path| String::from_utf8_lossy(path).into_owned())
         .ok_or_else(|| GitError::new(GitErrorKind::Internal, "diff entry has no path"))
 }
 
