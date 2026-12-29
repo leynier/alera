@@ -4,15 +4,27 @@ use std::collections::VecDeque;
 /// cutting at a code point boundary instead.
 const LINE_ALIGN_SCAN_BYTES: usize = 4 * 1024;
 
+/// Largest piece kept as one allocation, and so the most memory that bytes
+/// already past the limit can hold on to.
+const CHUNK_MAX_BYTES: usize = 64 * 1024;
+
 fn is_utf8_continuation(byte: u8) -> bool {
     byte & 0b1100_0000 == 0b1000_0000
 }
 
 /// Bounded scrollback buffer retaining at most `max_bytes` of the most recent
 /// PTY output, including drop-oldest trimming and the special case for a single
-/// chunk larger than the cap.
+/// write larger than the cap.
+///
+/// An append costs what the new output costs, however much is retained: the
+/// limit moves an offset into the oldest chunk instead of copying the rest of
+/// it, and a restored history is split so that its memory is freed as new
+/// output replaces it.
 pub struct ScrollbackBuffer {
     chunks: VecDeque<Vec<u8>>,
+    /// Bytes at the front of the oldest chunk that the limit already dropped.
+    /// Always less than that chunk's length.
+    dropped: usize,
     length: usize,
     max_bytes: usize,
 }
@@ -21,6 +33,7 @@ impl ScrollbackBuffer {
     pub fn new(max_bytes: usize, initial: &[u8]) -> Self {
         let mut buffer = ScrollbackBuffer {
             chunks: VecDeque::new(),
+            dropped: 0,
             length: 0,
             max_bytes,
         };
@@ -42,19 +55,32 @@ impl ScrollbackBuffer {
         // A single write larger than the cap collapses the buffer to its tail.
         if data.len() >= self.max_bytes {
             self.chunks.clear();
-            let tail = data[data.len() - self.max_bytes..].to_vec();
-            self.length = tail.len();
-            self.chunks.push_back(tail);
+            self.dropped = 0;
+            self.length = 0;
+            self.push(&data[data.len() - self.max_bytes..]);
             return;
         }
-        self.chunks.push_back(data.to_vec());
-        self.length += data.len();
+        self.push(data);
         self.trim_to_limit();
+    }
+
+    fn push(&mut self, data: &[u8]) {
+        self.chunks
+            .extend(data.chunks(CHUNK_MAX_BYTES).map(<[u8]>::to_vec));
+        self.length += data.len();
+    }
+
+    /// The retained bytes, oldest first.
+    fn retained(&self) -> impl Iterator<Item = &[u8]> {
+        let mut dropped = self.dropped;
+        self.chunks
+            .iter()
+            .map(move |chunk| &chunk[std::mem::take(&mut dropped)..])
     }
 
     pub fn to_bytes(&self) -> Vec<u8> {
         let mut output = Vec::with_capacity(self.length);
-        for chunk in &self.chunks {
+        for chunk in self.retained() {
             output.extend_from_slice(chunk);
         }
         output
@@ -71,7 +97,7 @@ impl ScrollbackBuffer {
         }
         let mut output = Vec::with_capacity(self.length - start);
         let mut skipped = 0;
-        for chunk in &self.chunks {
+        for chunk in self.retained() {
             if skipped + chunk.len() <= start {
                 skipped += chunk.len();
                 continue;
@@ -120,23 +146,20 @@ impl ScrollbackBuffer {
     }
 
     fn trim_to_limit(&mut self) {
-        if self.length <= self.max_bytes {
-            return;
-        }
-        let mut excess = self.length - self.max_bytes;
-        while excess > 0 {
-            let Some(first) = self.chunks.pop_front() else {
+        while self.length > self.max_bytes {
+            let excess = self.length - self.max_bytes;
+            let Some(first) = self.chunks.front() else {
                 break;
             };
-            if first.len() <= excess {
-                self.length -= first.len();
-                excess -= first.len();
-                continue;
+            let kept = first.len() - self.dropped;
+            if kept > excess {
+                self.dropped += excess;
+                self.length -= excess;
+                break;
             }
-            let remaining = first[excess..].to_vec();
-            self.length -= excess;
-            self.chunks.push_front(remaining);
-            excess = 0;
+            self.chunks.pop_front();
+            self.dropped = 0;
+            self.length -= kept;
         }
     }
 }
@@ -227,5 +250,79 @@ mod tests {
         assert_eq!(buffer.slice_from(4), b"efgh");
         assert_eq!(buffer.slice_from(8), b"");
         assert_eq!(buffer.slice_from(99), b"");
+    }
+
+    /// The cost of an append is what it copies, so everything retained must
+    /// stay in the allocations it was in, and those must hold little more than
+    /// what is retained.
+    #[test]
+    fn appending_to_a_full_buffer_never_copies_what_it_keeps() {
+        let addresses = |buffer: &ScrollbackBuffer| -> Vec<*const u8> {
+            buffer.chunks.iter().map(|chunk| chunk.as_ptr()).collect()
+        };
+        let limit = 4 * CHUNK_MAX_BYTES;
+        let history: Vec<u8> = (0..limit + 5_000).map(|at| at as u8).collect();
+        let restored = ScrollbackBuffer::new(limit, &history);
+        let mut collapsed = ScrollbackBuffer::new(limit, b"older output");
+        collapsed.append(&history);
+        for mut buffer in [restored, collapsed] {
+            for size in (1..=600).chain([CHUNK_MAX_BYTES, 2 * CHUNK_MAX_BYTES + 1]) {
+                let before = addresses(&buffer);
+                buffer.append(&vec![b'x'; size]);
+                let after = addresses(&buffer);
+                let kept = after.len() - size.div_ceil(CHUNK_MAX_BYTES);
+                assert_eq!(after[..kept], before[before.len() - kept..]);
+                assert_eq!(buffer.len(), limit);
+                let held: usize = buffer.chunks.iter().map(Vec::capacity).sum();
+                assert!(held < limit + CHUNK_MAX_BYTES, "{held} bytes held");
+            }
+        }
+    }
+
+    /// Any mix of writes and limits reads back as the newest bytes that fit.
+    #[test]
+    fn retains_exactly_the_newest_bytes_after_any_mix_of_operations() {
+        let mut state = 0x9E37_79B9_7F4A_7C15_u64;
+        let mut random = move |below: usize| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            (state % below as u64) as usize
+        };
+        let size = |random: &mut dyn FnMut(usize) -> usize| {
+            let below = [2, 9, 300, CHUNK_MAX_BYTES + 2, 3 * CHUNK_MAX_BYTES][random(5)];
+            random(below)
+        };
+        let mut next = 0_u8;
+        for _ in 0..150 {
+            let mut bytes = |count: usize| -> Vec<u8> {
+                (0..count)
+                    .map(|_| {
+                        next = next.wrapping_mul(5).wrapping_add(1);
+                        next
+                    })
+                    .collect()
+            };
+            let mut limit = size(&mut random);
+            let mut expected = bytes(size(&mut random));
+            let mut buffer = ScrollbackBuffer::new(limit, &expected);
+            expected.drain(..expected.len().saturating_sub(limit));
+            for _ in 0..20 {
+                if random(5) == 0 {
+                    limit = size(&mut random);
+                    buffer.set_max_bytes(limit);
+                } else {
+                    let data = bytes(size(&mut random));
+                    buffer.append(&data);
+                    expected.extend_from_slice(&data);
+                }
+                expected.drain(..expected.len().saturating_sub(limit));
+                assert_eq!(buffer.len(), expected.len());
+                assert!(buffer.to_bytes() == expected);
+                let start = random(expected.len() + 2);
+                let wanted = expected.get(start..).unwrap_or_default();
+                assert!(buffer.slice_from(start) == wanted);
+            }
+        }
     }
 }
