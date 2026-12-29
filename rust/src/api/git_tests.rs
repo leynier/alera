@@ -1475,7 +1475,7 @@ fn git_stash_lists_and_pops_tracked_changes() {
     assert_eq!(stashes.len(), 1);
     assert_eq!(stashes[0].reference, "stash@{0}");
 
-    git_stash_pop(path_str(repo.path()), stashes[0].index).unwrap();
+    git_stash_pop(path_str(repo.path()), stashes[0].index, None).unwrap();
     assert_eq!(std::fs::read_to_string(&tracked).unwrap(), "stashed\n");
     assert!(git_list_stashes(path_str(repo.path())).unwrap().is_empty());
 }
@@ -1553,7 +1553,7 @@ fn git_stash_pop_rejects_stashes_with_changes_outside_subdirectory_workspace() {
     std::fs::write(app_lib_dir.join("foo.dart"), "app changed\n").expect("modify app file");
     run_git(repo.path(), &["stash", "push"]);
 
-    let error = git_stash_pop(path_str(&app_dir), 0).unwrap_err();
+    let error = git_stash_pop(path_str(&app_dir), 0, None).unwrap_err();
     assert_eq!(error.kind, GitErrorKind::WorkspaceScope);
 
     assert_eq!(
@@ -1581,7 +1581,7 @@ fn git_stash_pop_allows_subdirectory_workspace_when_stash_is_scoped() {
     std::fs::write(app_lib_dir.join("foo.dart"), "app changed\n").expect("modify app file");
     run_git(repo.path(), &["stash", "push"]);
 
-    git_stash_pop(path_str(&app_dir), 0).unwrap();
+    git_stash_pop(path_str(&app_dir), 0, None).unwrap();
 
     assert_eq!(
         std::fs::read_to_string(repo.path().join("root.txt")).unwrap(),

@@ -178,9 +178,13 @@ mixin _WorkspaceSourceControlActions on _$WorkspaceSourceControlController {
   Future<void> stash() =>
       _run(.stash, (backend) => backend.stash(workspacePath));
 
-  Future<void> stashPop(int stashIndex) => _run(
+  Future<void> stashPop(GitStashEntry stash) => _run(
     .stashPop,
-    (backend) => backend.stashPop(path: workspacePath, stashIndex: stashIndex),
+    (backend) => backend.stashPop(
+      path: workspacePath,
+      stashIndex: stash.index,
+      stashOid: stash.oid,
+    ),
   );
 
   Future<String> checkoutBranch(String branch) async {

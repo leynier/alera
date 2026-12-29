@@ -255,7 +255,7 @@ class _WorkspaceGitDiffPanelState extends ConsumerState<WorkspaceGitDiffPanel>
           return;
         }
         await _run(
-          () => _notifier.stashPop(stash.index),
+          () => _notifier.stashPop(stash),
           successMessage: 'Stash popped',
         );
     }

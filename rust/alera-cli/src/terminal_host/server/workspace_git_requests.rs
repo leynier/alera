@@ -214,6 +214,7 @@ fn run_git_verb(request_type: &str, path: String, payload: &Value) -> HostResult
             optional_u32(payload, "stashIndex").ok_or_else(|| {
                 HostError::format("Missing required field: stashIndex".to_string())
             })?,
+            optional_string_key(payload, "stashOid"),
         )),
         "git.listBranches" => encode(core_git::list_branches(&path)),
         "git.currentBranch" => encode(core_git::current_branch(&path)),

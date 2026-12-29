@@ -52,7 +52,7 @@ pub(super) fn git_status_snapshot(root: &str, writable: bool) -> HostResult<Valu
         },
         "stashes": stashes
             .iter()
-            .map(|stash| json!({ "index": stash.index, "message": stash.message }))
+            .map(|stash| json!({ "index": stash.index, "message": stash.message, "oid": stash.oid }))
             .collect::<Vec<_>>(),
         "actions": {
             "commit": actions.commit,
