@@ -1,7 +1,7 @@
 //! Stash save, pop and listing, scoped to the workspace.
 
 use super::git_diff_impl::git_exact_changes::exact_changes;
-use super::unsaved_places::{prepare_pop, prepare_stash};
+use super::unsaved_places::{prepare_stash, stash_pop::pop_stash};
 use super::working_tree_case_names::{can_confuse_names, diff_names, reject_confused_names};
 use super::*;
 
@@ -38,11 +38,8 @@ pub fn git_stash(path: String) -> Result<(), GitError> {
 
 pub fn git_stash_pop(path: String, stash_index: u32) -> Result<(), GitError> {
     let mut repo = open_repo(&path)?;
-    reject_unsafe_stash_pop(&mut repo, &path, stash_index)?;
-    let mut options = StashApplyOptions::new();
-    repo.stash_pop(stash_index as usize, Some(&mut options))
-        .map_err(GitError::from_git2)?;
-    Ok(())
+    let stash = reject_unsafe_stash_pop(&mut repo, &path, stash_index)?;
+    pop_stash(&mut repo, stash, &mut StashApplyOptions::new())
 }
 
 /// A stash takes every tracked change of the repository, so each has to belong
@@ -66,7 +63,7 @@ fn reject_unsafe_stash_pop(
     repo: &mut Repository,
     workspace_path: &str,
     stash_index: u32,
-) -> Result<(), GitError> {
+) -> Result<Oid, GitError> {
     let scope = workspace_repo_relative_path(repo, workspace_path)?;
     let stash_oid = stash_oid(repo, stash_index)?;
     let stash = repo.find_commit(stash_oid).map_err(GitError::from_git2)?;
@@ -94,7 +91,7 @@ fn reject_unsafe_stash_pop(
         groups.extend(names);
     }
     reject_confused_names(repo, &groups)?;
-    prepare_pop(repo, &stash)
+    Ok(stash_oid)
 }
 
 fn reject_names_out_of_scope(
@@ -149,14 +146,13 @@ pub(super) fn drop_stash(
     let position = position.ok_or_else(|| git2::Error::from_str("the stash is not listed"))?;
     log.remove(position, true)?;
     let newest = log.get(0).map(|entry| entry.id_new());
+    // Also when nothing is left: the log outlives the reference, and the next
+    // stash would bring its entries back.
+    transaction.set_reflog(LIST, log)?;
     match newest {
         None => transaction.remove(LIST)?,
-        Some(newest) => {
-            transaction.set_reflog(LIST, log)?;
-            if position == 0 {
-                transaction.set_target(LIST, newest, None, "")?;
-            }
-        }
+        Some(newest) if position == 0 => transaction.set_target(LIST, newest, None, "")?,
+        Some(_) => {}
     }
     transaction.commit()
 }

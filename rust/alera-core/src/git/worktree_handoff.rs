@@ -3,8 +3,8 @@ use git2::{ErrorCode, RepositoryState};
 use super::{open_repo, GitError, GitErrorKind};
 use crate::source_control::transfer_stash::{save_transfer_stash, take_stashed_changes, Take};
 use crate::source_control::unsaved_places::{
-    check_stash, is_left_out, left_out_files, prepare_pop, prepare_unstash,
-    reject_move_over_unsaved_files, repositories_inside,
+    check_stash, is_left_out, left_out_files, prepare_unstash, reject_move_over_unsaved_files,
+    repositories_inside, stash_pop::pop_stash,
 };
 use crate::source_control::working_tree_left::quoted;
 
@@ -136,13 +136,9 @@ pub fn stash_pop(path: &str) -> Result<(), GitError> {
     let mut repo = open_repo(path)?;
     let mut options = git2::StashApplyOptions::new();
     options.reinstantiate_index();
-    let latest = open_repo(path)?;
-    let stash = latest.find_reference("refs/stash");
-    if let Ok(stash) = stash.and_then(|stash| stash.peel_to_commit()) {
-        prepare_pop(&latest, &stash)?;
-    }
-    repo.stash_pop(0, Some(&mut options))
-        .map_err(GitError::from_git2)
+    let latest = repo.find_reference("refs/stash");
+    let stash = latest.and_then(|latest| latest.peel_to_commit().map(|stash| stash.id()));
+    pop_stash(&mut repo, stash.map_err(GitError::from_git2)?, &mut options)
 }
 
 /// Detaches HEAD at the current commit without touching the index or files.
