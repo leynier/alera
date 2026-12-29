@@ -1,4 +1,5 @@
-//! Pops a stash and drops it only when every file it holds is back.
+//! Pops a stash and drops it only when every file it holds is back, without a
+//! conflict.
 
 use git2::{Commit, IndexEntry};
 
@@ -50,6 +51,18 @@ pub(super) fn apply_then_drop(
                 quoted(&missing)
             ),
         )));
+    }
+    // As Git does it: the stash is the way back while a person resolves them.
+    let conflicts = open_conflicts(&reader).map_err(kept)?;
+    if !conflicts.is_empty() {
+        let position = position_of(repo, stash)?;
+        return Err(GitError::new(
+            GitErrorKind::Conflict,
+            format!(
+                "The stash was applied, and these files have conflicts to resolve: {}. The stash was kept. When they are resolved, drop it in a terminal with \"git stash drop stash@{{{position}}}\". Its number can change, \"git stash list\" shows it.",
+                quoted(&conflicts)
+            ),
+        ));
     }
     drop_stash(&reader, stash, None).map_err(|error| {
         let error = GitError::from_git2(error);
@@ -109,6 +122,19 @@ fn missing_files(repo: &Repository, stash: Oid) -> Result<Vec<String>, GitError>
     Ok(missing.map(|name| name.into_owned()).collect())
 }
 
+/// The files that still have a conflict in the index of [repo].
+fn open_conflicts(repo: &Repository) -> Result<Vec<String>, GitError> {
+    let index = repo.index().map_err(GitError::from_git2)?;
+    let mut names = BTreeSet::new();
+    for conflict in index.conflicts().map_err(GitError::from_git2)? {
+        let conflict = conflict.map_err(GitError::from_git2)?;
+        let sides = [conflict.our, conflict.their, conflict.ancestor];
+        names.extend(sides.into_iter().flatten().next().map(|entry| entry.path));
+    }
+    let names = names.iter().map(|name| String::from_utf8_lossy(name));
+    Ok(names.map(|name| name.into_owned()).collect())
+}
+
 fn names_not_there(
     repo: &Repository,
     entries: &[IndexEntry],
@@ -155,6 +181,16 @@ fn lost_conflicts(repo: &Repository, merged: &Index) -> Result<BTreeSet<Vec<u8>>
 /// What can refuse a pop before its first change. libgit2 passes over a file that Git was told
 /// not to look at, and it can remove a new file again.
 fn prepare_pop(repo: &Repository, stash: &Commit<'_>) -> Result<(), GitError> {
+    let conflicts = open_conflicts(repo)?;
+    if !conflicts.is_empty() {
+        return Err(GitError::new(
+            GitErrorKind::Conflict,
+            format!(
+                "Nothing was changed, because these files still have conflicts: {}. Resolve them before you pop a stash.",
+                quoted(&conflicts)
+            ),
+        ));
+    }
     let places = written_places(repo, stash)?;
     let index = repo.index().map_err(GitError::from_git2)?;
     let unseen = index
