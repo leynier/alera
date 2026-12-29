@@ -1,13 +1,16 @@
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::path::Path;
 
 use git2::{BranchType, ErrorCode, Oid, Repository, Sort};
+
+#[path = "workspace_folder_changes.rs"]
+mod workspace_folder_changes;
 
 use super::git_diff_paths::GitPathContext;
 use super::{
     current_head_commit, head_branch_name, open_repo, GitError, GitHistoryItem, GitHistoryItemRef,
     GitHistoryRefCategory, GitHistoryResult,
 };
+use workspace_folder_changes::WorkspaceFolder;
 
 const DEFAULT_HISTORY_LIMIT: u32 = 50;
 const MAX_HISTORY_LIMIT: u32 = 200;
@@ -19,6 +22,8 @@ pub(super) fn git_history(
 ) -> Result<GitHistoryResult, GitError> {
     let repo = open_repo(&path)?;
     let paths = GitPathContext::new(&repo, &path)?;
+    let folder =
+        (!paths.is_workspace_root()).then(|| WorkspaceFolder::new(&paths.to_repo_path("")));
     let limit = limit
         .unwrap_or(DEFAULT_HISTORY_LIMIT)
         .clamp(1, MAX_HISTORY_LIMIT);
@@ -68,16 +73,24 @@ pub(super) fn git_history(
         .set_sorting(Sort::TOPOLOGICAL | Sort::TIME)
         .map_err(GitError::from_git2)?;
     let mut parsed = Vec::new();
+    // Every commit up to the last visible one. Children come first in the walk,
+    // so no commit after it can lead to a visible one.
+    let mut walked = HashSet::new();
+    let mut walked_since_visible = Vec::new();
     for oid in revwalk {
         let oid = oid.map_err(GitError::from_git2)?;
+        if folder.is_some() {
+            walked_since_visible.push(oid);
+        }
         let commit = repo.find_commit(oid).map_err(GitError::from_git2)?;
-        if !commit_touches_workspace(&repo, &paths, &commit)? {
+        if !commit_touches_workspace(&repo, folder.as_ref(), &commit)? {
             continue;
         }
         parsed.push(history_item_from_commit(&commit, refs_by_oid.get(&oid)));
         if parsed.len() > limit as usize {
             break;
         }
+        walked.extend(walked_since_visible.drain(..));
     }
     let has_more = parsed.len() > limit as usize;
     parsed.truncate(limit as usize);
@@ -89,18 +102,18 @@ pub(super) fn git_history(
         merge_base_oid
     } else {
         merge_base_oid
-            .map(|oid| scoped_visible_ancestor_oids(&repo, &visible_ids, oid))
+            .map(|oid| scoped_visible_ancestor_oids(&repo, &visible_ids, &walked, oid))
             .transpose()?
             .and_then(|ancestors| ancestors.into_iter().next())
     };
     let merge_base = scoped_merge_base_oid.map(|oid| oid.to_string());
     if !paths.is_workspace_root() {
-        rewrite_history_parents_to_visible_ancestors(&repo, &visible_ids, &mut parsed)?;
+        rewrite_history_parents_to_visible_ancestors(&repo, &visible_ids, &walked, &mut parsed)?;
     }
     let has_incoming_changes =
         if let (Some(remote_oid), Some(merge_base_oid)) = (remote_oid, merge_base_oid) {
             remote_oid != merge_base_oid
-                && range_has_workspace_changes(&repo, &paths, merge_base_oid, remote_oid)?
+                && range_has_workspace_changes(&repo, folder.as_ref(), merge_base_oid, remote_oid)?
         } else {
             false
         };
@@ -108,7 +121,7 @@ pub(super) fn git_history(
         if let (Some(remote_oid), Some(merge_base_oid)) = (remote_oid, merge_base_oid) {
             remote_oid != head_oid
                 && head_oid != merge_base_oid
-                && range_has_workspace_changes(&repo, &paths, merge_base_oid, head_oid)?
+                && range_has_workspace_changes(&repo, folder.as_ref(), merge_base_oid, head_oid)?
         } else {
             false
         };
@@ -258,51 +271,22 @@ fn refs_by_oid(repo: &Repository) -> Result<HashMap<Oid, Vec<GitHistoryItemRef>>
 
 fn commit_touches_workspace(
     repo: &Repository,
-    paths: &GitPathContext,
+    folder: Option<&WorkspaceFolder>,
     commit: &git2::Commit<'_>,
 ) -> Result<bool, GitError> {
-    if paths.is_workspace_root() {
-        return Ok(true);
-    }
-    let commit_tree = commit.tree().map_err(GitError::from_git2)?;
-    let parent_tree = commit
-        .parent_id(0)
-        .ok()
-        .map(|oid| {
-            repo.find_commit(oid)
-                .and_then(|commit| commit.tree())
-                .map_err(GitError::from_git2)
-        })
-        .transpose()?;
-    let diff = repo
-        .diff_tree_to_tree(parent_tree.as_ref(), Some(&commit_tree), None)
-        .map_err(GitError::from_git2)?;
-    for delta in diff.deltas() {
-        let new_path = delta.new_file().path().map(repo_path_string);
-        let old_path = delta.old_file().path().map(repo_path_string);
-        if new_path
-            .as_deref()
-            .is_some_and(|path| paths.to_workspace_path(path).is_some())
-            || old_path
-                .as_deref()
-                .is_some_and(|path| paths.to_workspace_path(path).is_some())
-        {
-            return Ok(true);
-        }
-    }
-    Ok(false)
+    folder.map_or(Ok(true), |folder| folder.changed_by(repo, commit))
 }
 
 fn range_has_workspace_changes(
     repo: &Repository,
-    paths: &GitPathContext,
+    folder: Option<&WorkspaceFolder>,
     base_oid: Oid,
     tip_oid: Oid,
 ) -> Result<bool, GitError> {
     if tip_oid == base_oid {
         return Ok(false);
     }
-    if paths.is_workspace_root() {
+    if folder.is_none() {
         return Ok(true);
     }
     let mut revwalk = repo.revwalk().map_err(GitError::from_git2)?;
@@ -311,7 +295,7 @@ fn range_has_workspace_changes(
     for oid in revwalk {
         let oid = oid.map_err(GitError::from_git2)?;
         let commit = repo.find_commit(oid).map_err(GitError::from_git2)?;
-        if commit_touches_workspace(repo, paths, &commit)? {
+        if commit_touches_workspace(repo, folder, &commit)? {
             return Ok(true);
         }
     }
@@ -321,6 +305,7 @@ fn range_has_workspace_changes(
 fn rewrite_history_parents_to_visible_ancestors(
     repo: &Repository,
     visible_ids: &HashSet<Oid>,
+    walked: &HashSet<Oid>,
     items: &mut [GitHistoryItem],
 ) -> Result<(), GitError> {
     for item in items {
@@ -330,7 +315,8 @@ fn rewrite_history_parents_to_visible_ancestors(
             let Ok(parent_oid) = Oid::from_str(parent_id) else {
                 continue;
             };
-            for ancestor_oid in scoped_visible_ancestor_oids(repo, visible_ids, parent_oid)? {
+            for ancestor_oid in scoped_visible_ancestor_oids(repo, visible_ids, walked, parent_oid)?
+            {
                 if seen.insert(ancestor_oid) {
                     parent_ids.push(ancestor_oid.to_string());
                 }
@@ -344,6 +330,7 @@ fn rewrite_history_parents_to_visible_ancestors(
 fn scoped_visible_ancestor_oids(
     repo: &Repository,
     visible_ids: &HashSet<Oid>,
+    walked: &HashSet<Oid>,
     start_oid: Oid,
 ) -> Result<Vec<Oid>, GitError> {
     if visible_ids.contains(&start_oid) {
@@ -353,9 +340,11 @@ fn scoped_visible_ancestor_oids(
     let mut seen = HashSet::from([start_oid]);
     let mut queue = VecDeque::from([start_oid]);
     while let Some(oid) = queue.pop_front() {
+        #[cfg(test)]
+        ANCESTORS_READ.set(ANCESTORS_READ.get() + 1);
         let commit = repo.find_commit(oid).map_err(GitError::from_git2)?;
         for parent_oid in commit.parent_ids() {
-            if !seen.insert(parent_oid) {
+            if !walked.contains(&parent_oid) || !seen.insert(parent_oid) {
                 continue;
             }
             if visible_ids.contains(&parent_oid) {
@@ -445,16 +434,7 @@ fn short_oid(oid: Oid) -> String {
     oid.to_string().chars().take(7).collect()
 }
 
-fn repo_path_string(path: &Path) -> String {
-    path.components()
-        .filter_map(|component| {
-            let text = component.as_os_str().to_string_lossy();
-            if text.is_empty() {
-                None
-            } else {
-                Some(text.to_string())
-            }
-        })
-        .collect::<Vec<_>>()
-        .join("/")
+#[cfg(test)]
+thread_local! {
+    static ANCESTORS_READ: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
