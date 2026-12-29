@@ -170,11 +170,15 @@ Future<List<GitStashEntry>> gitListStashes({required String path}) =>
 Future<void> gitStash({required String path}) =>
     RustLib.instance.api.crateApiGitGitStash(path: path);
 
-Future<void> gitStashPop({required String path, required int stashIndex}) =>
-    RustLib.instance.api.crateApiGitGitStashPop(
-      path: path,
-      stashIndex: stashIndex,
-    );
+Future<void> gitStashPop({
+  required String path,
+  required int stashIndex,
+  String? stashOid,
+}) => RustLib.instance.api.crateApiGitGitStashPop(
+  path: path,
+  stashIndex: stashIndex,
+  stashOid: stashOid,
+);
 
 /// Adds a linked worktree at `path` for `target_branch`. By default this creates
 /// `target_branch` from `source_branch`; when `reuse_existing_branch` is true,

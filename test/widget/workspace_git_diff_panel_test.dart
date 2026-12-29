@@ -1269,7 +1269,11 @@ void main() {
 
     expect(
       backend.calls.where((call) => call.method == 'stashPop').single.args,
-      <String, Object?>{'path': '/tmp/project', 'stashIndex': 0},
+      <String, Object?>{
+        'path': '/tmp/project',
+        'stashIndex': 0,
+        'stashOid': 'abc123',
+      },
     );
   });
 

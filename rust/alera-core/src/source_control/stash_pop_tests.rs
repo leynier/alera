@@ -103,7 +103,9 @@ fn in_the_place_of_a_changed_one() -> Vec<Shape> {
 
 fn assert_pops_refuse(shapes: Vec<Shape>) {
     for (checkout, new) in shapes {
-        assert_refused(&checkout, &[new], || git_stash_pop(checkout.path(), 0));
+        assert_refused(&checkout, &[new], || {
+            git_stash_pop(checkout.path(), 0, None)
+        });
         assert_refused(&checkout, &[new], || stash_pop(&checkout.path()));
         assert_eq!(stashes(&checkout).len(), 1);
     }
@@ -201,7 +203,7 @@ fn a_pop_drops_its_own_stash_when_every_file_is_back() {
         checkout.write("keep.txt", "work on top");
         save(&checkout);
         let newest = stashes(&checkout).remove(0);
-        git_stash_pop(checkout.path(), 1).unwrap();
+        git_stash_pop(checkout.path(), 1, None).unwrap();
         assert_eq!(stashes(&checkout), [newest], "{before:?}");
         assert_eq!(checkout.content("edited").as_deref(), Some("edited work"));
         for name in ["new.crlf", "new.auto", "new/run.sh", "new-link"] {
@@ -238,7 +240,7 @@ fn assert_clean_files_are_back(checkout: &Checkout) {
 #[test]
 fn a_pop_without_a_conflict_drops_the_stash() {
     let checkout = stashed_before(|it| it.write("file", &LINES.replace('9', "nine")));
-    git_stash_pop(checkout.path(), 0).unwrap();
+    git_stash_pop(checkout.path(), 0, None).unwrap();
     assert!(stashes(&checkout).is_empty());
     let merged = LINES.replace('1', "one").replace('9', "nine");
     assert_eq!(checkout.content("file"), Some(merged));
@@ -249,7 +251,7 @@ fn a_pop_without_a_conflict_drops_the_stash() {
 fn a_pop_with_a_conflict_keeps_the_stash() {
     type Pop = fn(&Checkout) -> Result<(), GitError>;
     let pops: [Pop; 2] = [
-        |checkout| git_stash_pop(checkout.path(), 1),
+        |checkout| git_stash_pop(checkout.path(), 1, None),
         |checkout| {
             let stash = Oid::from_str(&stashes(checkout)[1]).unwrap();
             pop_stash(&mut checkout.repo(), stash, &mut StashApplyOptions::new())
@@ -285,7 +287,7 @@ fn a_pop_with_a_conflict_keeps_the_stash() {
         // A second pop waits for the person.
         for position in [0, 1] {
             assert_refused(&checkout, &["file"], || {
-                git_stash_pop(checkout.path(), position)
+                git_stash_pop(checkout.path(), position, None)
             });
         }
         assert_refused(&checkout, &["file"], || stash_pop(&checkout.path()));
@@ -297,7 +299,7 @@ fn a_file_that_one_side_deleted_is_a_conflict_too() {
     // Changed by the stash and deleted after it.
     let checkout = stashed_before(|it| remove(it, "file"));
     let before = stashes(&checkout);
-    let error = git_stash_pop(checkout.path(), 0).unwrap_err();
+    let error = git_stash_pop(checkout.path(), 0, None).unwrap_err();
     assert!(error.context.contains("\"file\""), "{}", error.context);
     assert!(
         error.context.contains("The stash was kept."),
@@ -309,7 +311,7 @@ fn a_file_that_one_side_deleted_is_a_conflict_too() {
     // Deleted by the stash and changed after it.
     let checkout = checkout_with_deletion();
     let before = stashes(&checkout);
-    let error = git_stash_pop(checkout.path(), 0).unwrap_err();
+    let error = git_stash_pop(checkout.path(), 0, None).unwrap_err();
     assert!(error.context.contains("\"file\""), "{}", error.context);
     assert!(
         error.context.contains("The stash was kept."),
@@ -350,10 +352,82 @@ fn a_popped_stash_does_not_come_back_with_the_next_one() {
             save(&checkout);
         }
         for _ in 0..count {
-            git_stash_pop(checkout.path(), 0).unwrap();
+            git_stash_pop(checkout.path(), 0, None).unwrap();
         }
         assert_eq!(stashes(&checkout).len(), 0);
         save(&checkout);
         assert_eq!(stashes(&checkout).len(), 1);
+    }
+}
+
+/// Two stashes, and a linked worktree that shares the list with [0].
+fn two_stashes() -> (Checkout, Checkout) {
+    let checkout = checkout(&["older", "newer"]);
+    for name in ["older", "newer"] {
+        checkout.write(name, "stashed work");
+        save(&checkout);
+    }
+    let outer = tempfile::tempdir().unwrap();
+    let root = outer.path().canonicalize().unwrap().join("linked");
+    checkout.repo().worktree("linked", &root, None).unwrap();
+    (checkout, Checkout { outer, root })
+}
+
+#[test]
+fn a_pop_takes_only_the_stash_that_was_shown() {
+    type Change = fn(&Checkout);
+    let stash: Change = |other| {
+        other.write("keep.txt", "work of another checkout");
+        save(other);
+    };
+    let drop_newest: Change = |other| {
+        git_in_dir(&other.root, &["stash", "drop", "-q", "stash@{0}"]).unwrap();
+    };
+    let changes: [(&str, &[Change]); 4] = [
+        ("another checkout stashes", &[stash]),
+        ("another checkout drops the newest", &[drop_newest]),
+        (
+            "another checkout drops the newest and stashes",
+            &[drop_newest, stash],
+        ),
+        ("another checkout drops both", &[drop_newest, drop_newest]),
+    ];
+    for (label, changes) in changes {
+        let (checkout, other) = two_stashes();
+        let shown = git_list_stashes(checkout.path()).unwrap();
+        for change in changes {
+            change(&other);
+        }
+        let before = checkout.everything();
+        for entry in shown {
+            let is_there = stashes(&checkout).get(entry.index as usize) == Some(&entry.oid);
+            if is_there {
+                continue;
+            }
+            let error = git_stash_pop(checkout.path(), entry.index, Some(entry.oid)).unwrap_err();
+            assert_eq!(error.kind, GitErrorKind::Conflict, "{label}");
+            assert!(error.context.starts_with("Nothing was changed"), "{label}");
+            assert!(
+                error.context.ends_with("Choose the stash again."),
+                "{label}"
+            );
+            assert!(checkout.everything() == before, "{label}");
+        }
+    }
+}
+
+#[test]
+fn a_pop_with_or_without_the_commit_takes_the_stash_at_its_place() {
+    for knows_commit in [true, false] {
+        let (checkout, _other) = two_stashes();
+        let shown = git_list_stashes(checkout.path()).unwrap();
+        let oid = knows_commit.then(|| shown[1].oid.clone());
+        git_stash_pop(checkout.path(), 1, oid).unwrap();
+        assert_eq!(checkout.content("older").as_deref(), Some("stashed work"));
+        assert_eq!(checkout.content("newer").as_deref(), Some("old"));
+        assert_eq!(stashes(&checkout), [shown[0].oid.clone()]);
+        // A place that is not in the list any more.
+        let error = git_stash_pop(checkout.path(), 7, None).unwrap_err();
+        assert_eq!(error.context, "The stash was not found.");
     }
 }

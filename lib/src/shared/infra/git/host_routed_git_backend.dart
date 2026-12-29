@@ -387,6 +387,11 @@ class const HostRoutedGitBackend({
   Future<void> stash(String path) => _for(path).stash(path);
 
   @override
-  Future<void> stashPop({required String path, required int stashIndex}) =>
-      _for(path).stashPop(path: path, stashIndex: stashIndex);
+  Future<void> stashPop({
+    required String path,
+    required int stashIndex,
+    required String stashOid,
+  }) =>
+      _for(path)
+          .stashPop(path: path, stashIndex: stashIndex, stashOid: stashOid);
 }

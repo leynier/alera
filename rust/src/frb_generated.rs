@@ -1605,10 +1605,12 @@ fn wire__crate__api__git__git_stash_pop_impl(
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_path = <String>::sse_decode(&mut deserializer);
             let api_stash_index = <u32>::sse_decode(&mut deserializer);
+            let api_stash_oid = <Option<String>>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, crate::api::git::GitError>((move || {
-                    let output_ok = crate::api::git::git_stash_pop(api_path, api_stash_index)?;
+                    let output_ok =
+                        crate::api::git::git_stash_pop(api_path, api_stash_index, api_stash_oid)?;
                     std::result::Result::Ok(output_ok)
                 })())
             }

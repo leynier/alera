@@ -81,7 +81,6 @@ void main() {
     });
     expect(commit.usesNetwork, isTrue);
     expect(MobileGitWrite.commit('msg', amend: true).usesNetwork, isFalse);
-    expect(MobileGitWrite.stashPop(2).payload('w')['stashIndex'], 2);
     expect(MobileGitWrite.fetch().usesNetwork, isTrue);
     expect(MobileGitWrite.discard(path: 'a').usesNetwork, isFalse);
   });
@@ -275,8 +274,8 @@ void main() {
       writableSnapshot(
         actions: const MobileSourceControlActions(stashPop: true, fetch: true),
         stashes: const <MobileGitStash>[
-          MobileGitStash(index: 0, message: 'WIP newest'),
-          MobileGitStash(index: 1, message: 'WIP older'),
+          MobileGitStash(index: 0, message: 'WIP newest', oid: 'abc'),
+          MobileGitStash(index: 1, message: 'WIP older', oid: 'def'),
         ],
       ),
     );
@@ -287,7 +286,8 @@ void main() {
     await tester.tap(find.text('stash@{1}: WIP older'));
     await tester.pumpAndSettle();
 
-    expect(client.gitWrites.single.arguments, {'stashIndex': 1});
+    expect(client.gitWrites.single.arguments['stashIndex'], 1);
+    expect(client.gitWrites.single.arguments['stashOid'], 'def');
   });
 
   testWidgets('a failed write shows the runtime message and reloads', (

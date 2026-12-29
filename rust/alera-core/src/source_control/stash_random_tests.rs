@@ -283,7 +283,7 @@ fn a_stash_keeps_what_it_takes_and_a_pop_replaces_nothing_else() {
             let (plain, checked) = (copy(&checkout), copy(&checkout));
             let mut options = StashApplyOptions::new();
             let expected = plain.repo().stash_pop(0, Some(&mut options));
-            let result = git_stash_pop(checked.path(), 0);
+            let result = git_stash_pop(checked.path(), 0, None);
             let back = on_disk(&checked);
             let label = format!("{label} {result:?} {expected:?} {:?}", show(&back));
             // Only where a folder took the place of a staged file, or the stash holds
@@ -332,7 +332,7 @@ fn a_stash_keeps_what_it_takes_and_a_pop_replaces_nothing_else() {
                 on_disk(&checkout),
             );
             let result = match (with_untracked, random.below(2)) {
-                (false, _) => git_stash_pop(checkout.path(), 0),
+                (false, _) => git_stash_pop(checkout.path(), 0, None),
                 (true, 0) => crate::git::stash_pop(&checkout.path()),
                 _ => crate::git::apply_handoff_stash(&checkout.path(), &stash.unwrap().to_string()),
             };
