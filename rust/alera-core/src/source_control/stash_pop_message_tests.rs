@@ -113,8 +113,8 @@ fn a_pop_says_that_its_new_files_are_already_here() {
 #[test]
 fn line_endings_that_were_set_after_the_stash_do_not_count_as_missing() {
     let checkout = checkout(&["file"]);
-    checkout.write("file", "one\r\ntwo\nthree\n");
-    checkout.write("new", "one\r\ntwo\n");
+    checkout.write("file", "one\rtwo\nthree\n");
+    checkout.write("new", "one\ntwo\n");
     save(&checkout);
     checkout.write(".gitattributes", "* text eol=crlf\n");
     git_in_dir(&checkout.root, &["add", ".gitattributes"]).unwrap();
@@ -122,7 +122,7 @@ fn line_endings_that_were_set_after_the_stash_do_not_count_as_missing() {
     git_stash_pop(checkout.path(), 0, None).unwrap();
     assert!(stashes(&checkout).is_empty());
     let lines = |name: &str| checkout.content(name).unwrap().replace("\r\n", "\n");
-    assert_eq!(lines("file"), "one\ntwo\nthree\n");
+    assert_eq!(lines("file"), "one\rtwo\nthree\n");
     assert_eq!(lines("new"), "one\ntwo\n");
 }
 

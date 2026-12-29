@@ -1,7 +1,7 @@
 //! Stash save, pop and listing, scoped to the workspace.
 
 use super::git_diff_impl::git_exact_changes::exact_changes;
-use super::unsaved_places::{prepare_stash, stash_pop::pop_stash};
+use super::unsaved_places::{not_saved, prepare_stash, stash_pop::pop_stash};
 use super::working_tree_case_names::{can_confuse_names, diff_names, reject_confused_names};
 use super::*;
 
@@ -28,12 +28,21 @@ pub fn git_stash(path: String) -> Result<(), GitError> {
     options.flags(Some(git2::StashFlags::DEFAULT));
     reject_unsafe_tracked_changes(&repo, &path)?;
     prepare_stash(&repo)?;
-    repo.stash_save_ext(Some(&mut options))
-        .map_err(|error| match error.code() {
-            ErrorCode::NotFound => GitError::new(GitErrorKind::NothingToCommit, "nothing to stash"),
-            _ => GitError::from_git2(error),
-        })?;
-    Ok(())
+    let newest = stash_at(&mut repo, 0)?;
+    let Err(error) = repo.stash_save_ext(Some(&mut options)) else {
+        return Ok(());
+    };
+    // libgit2 saves the stash first, and only then it changes the files.
+    if stash_at(&mut repo, 0)? != newest {
+        let error = GitError::from_git2(error);
+        let context = format!(
+            "The changes were saved as the newest stash, but Git could not take all of them out of the files: {}. Compare the files with the stash before you go on.",
+            error.context.trim_end_matches('.')
+        );
+        return Err(GitError::new(error.kind, context));
+    }
+    let nothing = || GitError::new(GitErrorKind::NothingToCommit, "nothing to stash");
+    Err(not_saved(&repo, error).unwrap_or_else(nothing))
 }
 
 /// Pops the stash [stash_oid] wherever it is in the list by now, because every

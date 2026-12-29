@@ -55,8 +55,9 @@ pub(super) fn apply_then_drop(
         return Err(kept(GitError::new(
             GitErrorKind::Conflict,
             format!(
-                "The stash was applied, but these files of it are not back as it holds them: {}",
-                quoted(&missing)
+                "The stash was applied, but these files of it are not back as it holds them: {}{}",
+                quoted(&missing),
+                lost_endings(&reader, stash, &missing)
             ),
         )));
     }
@@ -213,11 +214,92 @@ fn names_not_there(
         let written = written_by_git(repo, entries, &names).unwrap_or_default();
         names.retain(|name| !written.contains(name));
     }
+    names.extend(converted_binaries(repo, entries)?);
     Ok(names)
 }
 
+/// The binary files whose bytes on the disk are not those of [entries]. For Git
+/// they can be the same, when the attributes call them text.
+fn converted_binaries(repo: &Repository, entries: &[IndexEntry]) -> Result<Vec<Vec<u8>>, GitError> {
+    let root = super::workdir(repo)?;
+    let odb = repo.odb().map_err(GitError::from_git2)?;
+    let mut converted = Vec::new();
+    for entry in entries {
+        let metadata = root.join(git_path(&entry.path)?).symlink_metadata();
+        let Some(metadata) = metadata.ok().filter(|it| it.is_file()) else {
+            continue;
+        };
+        // Git's conversions back to the stored content only take bytes away, so
+        // a file that is the same for Git and as long has the same bytes.
+        let (size, kind) = odb.read_header(entry.id).map_err(GitError::from_git2)?;
+        if kind != ObjectType::Blob || size as u64 == metadata.len() {
+            continue;
+        }
+        if is_binary(&repo.find_blob(entry.id).map_err(GitError::from_git2)?) {
+            converted.push(entry.path.clone());
+        }
+    }
+    Ok(converted)
+}
+
+/// libgit2 looks only at the first bytes, and Git at the whole file.
+fn is_binary(blob: &git2::Blob<'_>) -> bool {
+    blob.is_binary() || blob.content().contains(&0)
+}
+
+/// Whether the text of [blob] is in [file] and only line endings differ. Any
+/// other conversion can write over text that Git does not get back.
+fn has_same_text(blob: &git2::Blob<'_>, file: &[u8]) -> bool {
+    let is_text = !is_binary(blob) && std::str::from_utf8(blob.content()).is_ok();
+    let is_ending =
+        |bytes: &[u8], at: usize| bytes[at] == b'\r' && bytes.get(at + 1) == Some(&b'\n');
+    let text = |bytes: &[u8]| {
+        let kept = (0..bytes.len()).filter(|at| !is_ending(bytes, *at));
+        kept.map(|at| bytes[at]).collect::<Vec<_>>()
+    };
+    is_text && text(blob.content()) == text(file)
+}
+
+/// Whether some lines of [text] end with CRLF and others with LF.
+fn has_mixed_endings(text: &[u8]) -> bool {
+    let all = text.iter().filter(|byte| **byte == b'\n').count();
+    let crlf = text.windows(2).filter(|pair| pair == b"\r\n").count();
+    crlf != 0 && crlf != all
+}
+
+/// What to say about those of [names] whose lines end in two ways in [stash] and
+/// in one way on the disk.
+fn lost_endings(repo: &Repository, stash: Oid, names: &[String]) -> String {
+    let stash = repo.find_commit(stash);
+    let parts = stash.iter().flat_map(|stash| {
+        let new_files = stash.parent(2).and_then(|commit| commit.tree());
+        [stash.tree(), new_files].into_iter().flatten()
+    });
+    let parts = parts.collect::<Vec<_>>();
+    let is_lost = |name: &&String| {
+        let entry = parts
+            .iter()
+            .find_map(|it| it.get_path(Path::new(name)).ok());
+        let blob = entry.and_then(|entry| repo.find_blob(entry.id()).ok());
+        let is_mixed = blob.is_some_and(|it| !is_binary(&it) && has_mixed_endings(it.content()));
+        let found = repo.workdir().and_then(|root| read_file(&root.join(name)));
+        is_mixed && found.is_some_and(|found| !has_mixed_endings(&found))
+    };
+    let lost = names.iter().filter(is_lost).collect::<Vec<_>>();
+    match lost.is_empty() {
+        true => String::new(),
+        false => format!(". In the stash the lines of these files end in two ways, and Git gave all of them the same line ending: {}", quoted(&lost)),
+    }
+}
+
+fn read_file(path: &Path) -> Option<Vec<u8>> {
+    let is_file = path.symlink_metadata().is_ok_and(|it| it.is_file());
+    is_file.then(|| std::fs::read(path).ok()).flatten()
+}
+
 /// Those of [names] that hold byte for byte what Git writes for [entries] with
-/// the attributes of this checkout, which can change every line ending.
+/// the attributes of this checkout, and with it the text of the stash. When its
+/// lines end in two ways, only the stash knows which line had which.
 fn written_by_git(
     repo: &Repository,
     entries: &[IndexEntry],
@@ -244,14 +326,14 @@ fn written_by_git(
         .map_err(GitError::from_git2)?;
     let root = super::workdir(repo)?;
     let is_same = |name: &&Vec<u8>| {
-        let Ok(name) = git_path(name) else {
+        let blob = expected.get(*name).map(|entry| repo.find_blob(entry.id));
+        let (Ok(name), Some(Ok(blob))) = (git_path(name), blob) else {
             return false;
         };
-        let is_file = |path: &Path| path.symlink_metadata().is_ok_and(|it| it.is_file());
-        let (written, found) = (files.join(name), root.join(name));
-        is_file(&written)
-            && is_file(&found)
-            && matches!((std::fs::read(written), std::fs::read(found)), (Ok(one), Ok(other)) if one == other)
+        let (written, found) = (read_file(&files.join(name)), read_file(&root.join(name)));
+        written == found
+            && !has_mixed_endings(blob.content())
+            && found.is_some_and(|found| has_same_text(&blob, &found))
     };
     Ok(names.iter().filter(is_same).cloned().collect())
 }

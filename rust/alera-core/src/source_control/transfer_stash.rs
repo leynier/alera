@@ -5,7 +5,7 @@
 use git2::{IndexEntry, StashFlags, Tree};
 
 use super::unsaved_places::{
-    check_stash, is_unseen, left_out_files, workdir, ASSUME_UNCHANGED, SKIP_WORKTREE,
+    check_stash, is_unseen, left_out_files, not_saved, workdir, ASSUME_UNCHANGED, SKIP_WORKTREE,
 };
 use super::working_tree_aside::reject_locked_index;
 use super::working_tree_discard::restrict_checkout;
@@ -54,8 +54,10 @@ pub(crate) fn save_transfer_stash(
     index.read(true).map_err(GitError::from_git2)?;
     match saved {
         Ok(oid) => Ok(Some(oid)),
-        Err(error) if error.code() == ErrorCode::NotFound => Ok(None),
-        Err(error) => Err(GitError::from_git2(error)),
+        Err(error) => match not_saved(repo, error) {
+            Some(error) => Err(error),
+            None => Ok(None),
+        },
     }
 }
 
@@ -248,12 +250,15 @@ impl<'a> StashedChanges<'a> {
 
     fn put_back(&self, files: &SwappedFiles<'_>, error: GitError) -> (GitError, bool) {
         let again = self.folder.join("again");
-        // Without this copy every file that was put in place counts as new.
-        let _ = self.write_committed(&again);
+        // Without a whole copy the content of each file decides.
+        if self.write_committed(&again).is_err() {
+            let _ = std::fs::remove_dir_all(&again);
+        }
         let is_committed = |name: &[u8], file: &Path| {
+            let is_file = file.symlink_metadata().is_ok_and(|it| it.is_file());
             let content = Oid::hash_file(ObjectType::Blob, file);
             let committed = self.committed.get(name);
-            matches!((content, committed), (Ok(id), Some(entry)) if id == entry.id)
+            is_file && matches!((content, committed), (Ok(id), Some(entry)) if id == entry.id)
         };
         let kept = files.put_back(&again, &is_committed);
         if kept.is_empty() {

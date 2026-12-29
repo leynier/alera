@@ -56,3 +56,45 @@ fn files_go_back_when_nothing_more_can_be_written() {
         assert!(listed(&checkout).is_empty() && folders_aside(&checkout).is_empty());
     }
 }
+
+#[test]
+fn changes_that_git_cannot_save_are_not_nothing() {
+    let stashes: [Move; 3] = [MOVES[0], MOVES[1], |checkout| {
+        git_stash(checkout.path()).map(|()| None)
+    }];
+    for stash in stashes {
+        for has_folder in [false, true] {
+            let checkout = Checkout::new(false, &["place", "a.txt"]);
+            checkout.write("a.txt", "edited work");
+            let place = checkout.root.join("place");
+            std::fs::remove_file(&place).unwrap();
+            symlink("a.txt", &place).unwrap();
+            git_stage(checkout.path(), None).unwrap();
+            std::fs::remove_file(&place).unwrap();
+            if has_folder {
+                std::fs::create_dir(&place).unwrap();
+            }
+            let before = (checkout.index(), checkout.disk());
+            let error = stash(&checkout).unwrap_err();
+            for part in [
+                "Nothing was changed",
+                "\"place\"",
+                "Restore or unstage them",
+            ] {
+                assert!(error.context.contains(part), "{part} {}", error.context);
+            }
+            assert_ne!(error.kind, GitErrorKind::NothingToCommit);
+            assert!((checkout.index(), checkout.disk()) == before);
+            assert!(listed(&checkout).is_empty());
+
+            git_unstage(checkout.path(), None).unwrap();
+            stash(&checkout).unwrap();
+            assert_eq!(listed(&checkout).len(), 1);
+            // And now there is nothing left to save.
+            match stash(&checkout) {
+                Ok(saved) => assert!(saved.is_none() || saved == Some(listed(&checkout).remove(0))),
+                Err(error) => assert_eq!(error.kind, GitErrorKind::NothingToCommit),
+            }
+        }
+    }
+}

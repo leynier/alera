@@ -296,6 +296,41 @@ fn is_folder(workdir: &Path, name: &[u8]) -> bool {
     })
 }
 
+/// Why a stash could not be saved, or `None` when there was nothing to save.
+/// libgit2 also says "not found" when it looks for a staged file that became a
+/// link, or the reverse, and is not on the disk.
+pub(super) fn not_saved(repo: &Repository, error: git2::Error) -> Option<GitError> {
+    if error.code() == ErrorCode::NotFound && error.class() == git2::ErrorClass::Stash {
+        return None;
+    }
+    let error = GitError::from_git2(error);
+    let head = repo.head().and_then(|head| head.peel_to_tree()).ok();
+    let staged = repo.index().map(|index| index.iter().collect::<Vec<_>>());
+    let is_unreadable = |entry: &IndexEntry| {
+        let Ok(name) = git_path(&entry.path) else {
+            return false;
+        };
+        let committed = head.as_ref().and_then(|head| head.get_path(name).ok());
+        let kind = |mode: u32| mode & 0o170000;
+        let has_other_kind =
+            committed.is_some_and(|it| kind(it.filemode() as u32) != kind(entry.mode));
+        let place = workdir(repo).map(|workdir| workdir.join(name).symlink_metadata());
+        has_other_kind && !matches!(place, Ok(Ok(metadata)) if !metadata.is_dir())
+    };
+    let unreadable = staged.unwrap_or_default().into_iter().filter(is_unreadable);
+    let unreadable = unreadable.map(|entry| String::from_utf8_lossy(&entry.path).into_owned());
+    let unreadable = unreadable.collect::<Vec<_>>();
+    let reason = match unreadable.is_empty() {
+        true => error.context,
+        false => format!(
+            "these staged files are missing on the disk or have a folder in their place: {}. Restore or unstage them, then try again.",
+            quoted(&unreadable)
+        ),
+    };
+    let context = format!("Nothing was changed, because Git could not save the changes: {reason}");
+    Some(GitError::new(error.kind, context))
+}
+
 fn is_staged_file(index: &Index, name: &[u8]) -> bool {
     let entry = git_path(name).map(|name| index.get_path(name, 0));
     matches!(entry, Ok(Some(entry)) if entry.mode & 0o170000 != 0o160000)
