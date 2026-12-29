@@ -3,7 +3,7 @@
 
 use std::os::unix::fs::symlink;
 
-use super::super::action_scope_recovery_tests::add_submodule;
+use super::super::action_scope_recovery_tests::{add_submodule, with_locked_folder};
 use super::super::action_scope_tests::Checkout;
 use super::*;
 use crate::git::{apply_handoff_stash, stash_for_handoff, stash_pop};
@@ -359,4 +359,17 @@ fn a_stash_and_a_pop_leave_other_names_and_files_behind_links_alone() {
     assert_eq!(std::fs::read_link(&link).unwrap(), Path::new("a.txt"));
     git_stash_pop(checkout.path(), 0, None).unwrap();
     assert!(checkout.disk() == before);
+}
+
+#[test]
+fn a_stash_that_stopped_after_it_was_saved_says_so() {
+    let checkout = checkout(&["folder/a.txt", "b.txt"]);
+    checkout.write("b.txt", "edited work");
+    std::fs::remove_file(checkout.root.join("folder/a.txt")).unwrap();
+    with_locked_folder(&checkout, "folder", || {
+        let error = git_stash(checkout.path()).unwrap_err();
+        let start = "The changes were saved as the newest stash";
+        assert!(error.context.starts_with(start), "{}", error.context);
+        assert_eq!(git_list_stashes(checkout.path()).unwrap().len(), 1);
+    });
 }

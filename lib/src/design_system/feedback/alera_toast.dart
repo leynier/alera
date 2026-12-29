@@ -7,13 +7,14 @@ enum AleraToastTone { success, warning, error, info }
 
 /// A toast with an [actionLabel] and [onAction] shows a button; the host
 /// accepts pointer input on that card only, and pressing the button also
-/// dismisses the toast.
+/// dismisses the toast. One that [staysOpen] has no timer: a person closes it.
 class const AleraToastData({
   required final String message,
   required final AleraToastTone tone,
   required final Duration duration,
   final String? actionLabel,
   final VoidCallback? onAction,
+  final bool staysOpen = false,
 }) {
   bool get hasAction =>
       onAction != null && (actionLabel?.trim().isNotEmpty ?? false);
@@ -24,6 +25,10 @@ abstract final class AleraToast {
       StreamController<AleraToastData>.broadcast();
 
   static Stream<AleraToastData> get stream => _controller.stream;
+
+  /// An error longer than this cannot be read, and a command in it cannot be
+  /// copied, before [longDuration] is over. It stays until it is closed.
+  static const int glanceableLength = 120;
 
   /// For warnings and errors whose message is a sentence worth reading.
   static const Duration longDuration = AleraTokens.toastLongDuration;
@@ -68,6 +73,7 @@ abstract final class AleraToast {
         duration: duration ?? defaultDurationFor(tone),
         actionLabel: actionLabel?.trim(),
         onAction: onAction,
+        staysOpen: tone == .error && trimmedMessage.length > glanceableLength,
       ),
     );
   }

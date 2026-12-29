@@ -185,6 +185,20 @@ pub(super) fn diff_names(diff: &git2::Diff<'_>) -> Vec<Vec<Vec<u8>>> {
         .collect()
 }
 
+/// Whether Git or the disk takes names that differ only in case for one.
+pub(super) fn compares_without_case(repo: &Repository) -> bool {
+    ignores_case(repo) || !repo.workdir().is_some_and(disk_has_case)
+}
+
+/// A name as such a disk compares it. Git itself folds only ASCII letters, a
+/// disk also folds others.
+pub(super) fn without_case(name: &[u8]) -> Vec<u8> {
+    match std::str::from_utf8(name) {
+        Ok(name) => name.to_lowercase().into_bytes(),
+        Err(_) => name.to_ascii_lowercase(),
+    }
+}
+
 fn ignores_case(repo: &Repository) -> bool {
     repo.config()
         .and_then(|config| config.get_bool("core.ignorecase"))

@@ -21,6 +21,8 @@ class const AleraToastHost({
   final String clarifyingCaption = 'Clarifying error…',
   final String clarifiedCaption = 'Clarified message',
   final String copyOriginalLabel = 'Copy Original',
+  final String copyLabel = 'Copy',
+  final String closeTooltip = 'Close',
 }) extends StatefulWidget {
   @override
   State<AleraToastHost> createState() => _AleraToastHostState();
@@ -62,6 +64,10 @@ class _AleraToastHostState extends State<AleraToastHost> {
     }
 
     _pending.add(toast);
+    // Nothing else makes room when a person left every toast open.
+    if (_visible.every((entry) => entry.data.staysOpen && !entry.exiting)) {
+      _startExit(_visible.first.id);
+    }
   }
 
   void _showToast(AleraToastData toast) {
@@ -84,12 +90,15 @@ class _AleraToastHostState extends State<AleraToastHost> {
       unawaited(_clarify(entry.id, toast, clarify));
       return;
     }
-    _scheduleDismiss(entry.id, toast.duration);
+    _scheduleDismiss(entry.id, toast);
   }
 
-  void _scheduleDismiss(String id, Duration duration) {
+  void _scheduleDismiss(String id, AleraToastData toast) {
+    if (toast.staysOpen) {
+      return;
+    }
     _dismissTimers.remove(id)?.cancel();
-    _dismissTimers[id] = Timer(duration, () {
+    _dismissTimers[id] = Timer(toast.duration, () {
       _startExit(id);
     });
   }
@@ -128,12 +137,13 @@ class _AleraToastHostState extends State<AleraToastHost> {
                 actionLabel: widget.copyOriginalLabel,
                 onAction: () =>
                     unawaited(Clipboard.setData(ClipboardData(text: original))),
+                staysOpen: toast.staysOpen,
               ),
               caption: widget.clarifiedCaption,
             )
           : current.copyWith(clearCaption: true);
     });
-    _scheduleDismiss(id, toast.duration);
+    _scheduleDismiss(id, toast);
   }
 
   void _startExit(String id) {
@@ -187,8 +197,8 @@ class _AleraToastHostState extends State<AleraToastHost> {
       return const SizedBox.shrink();
     }
 
-    // Only a card with an action takes pointer input; the rest of the host,
-    // and every plain toast, lets clicks through to the workbench below.
+    // Only a card with a button takes pointer input; the rest of the host, and
+    // every plain toast, lets clicks through to the workbench below.
     return Align(
       alignment: Alignment.bottomRight,
       child: Padding(
@@ -202,10 +212,13 @@ class _AleraToastHostState extends State<AleraToastHost> {
           children: <Widget>[
             for (final (i, entry) in _visible.indexed) ...<Widget>[
               IgnorePointer(
-                ignoring: !entry.data.hasAction,
+                ignoring: !entry.data.hasAction && !entry.data.staysOpen,
                 child: _ToastCard(
                   entry: entry,
+                  copyLabel: widget.copyLabel,
+                  closeTooltip: widget.closeTooltip,
                   onAction: () => _runAction(entry.id),
+                  onClose: () => _startExit(entry.id),
                 ),
               ),
               if (i < _visible.length - 1)
@@ -220,7 +233,10 @@ class _AleraToastHostState extends State<AleraToastHost> {
 
 class const _ToastCard({
   required final _ToastEntry entry,
+  required final String copyLabel,
+  required final String closeTooltip,
   required final VoidCallback onAction,
+  required final VoidCallback onClose,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -281,19 +297,27 @@ class const _ToastCard({
                       ],
                     ),
                   ),
-                  if (entry.data.hasAction) ...<Widget>[
-                    const SizedBox(width: AleraTokens.space8),
-                    TextButton(
-                      onPressed: entry.exiting ? null : onAction,
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AleraTokens.space8,
+                  if (entry.data.hasAction)
+                    _button(entry.data.actionLabel!, onAction)
+                  else if (entry.data.staysOpen)
+                    _button(
+                      copyLabel,
+                      () => unawaited(
+                        Clipboard.setData(
+                          ClipboardData(text: entry.data.message),
                         ),
                       ),
-                      child: Text(entry.data.actionLabel!),
                     ),
-                  ],
+                  if (entry.data.staysOpen)
+                    IconButton(
+                      onPressed: entry.exiting ? null : onClose,
+                      tooltip: closeTooltip,
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(
+                        AleraIcons.close,
+                        size: AleraTokens.iconMd,
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -302,6 +326,18 @@ class const _ToastCard({
       ),
     );
   }
+
+  Widget _button(String label, VoidCallback onPressed) => Padding(
+    padding: const EdgeInsets.only(left: AleraTokens.space8),
+    child: TextButton(
+      onPressed: entry.exiting ? null : onPressed,
+      style: TextButton.styleFrom(
+        visualDensity: VisualDensity.compact,
+        padding: const EdgeInsets.symmetric(horizontal: AleraTokens.space8),
+      ),
+      child: Text(label),
+    ),
+  );
 
   IconData _iconForTone(AleraToastTone tone) {
     switch (tone) {

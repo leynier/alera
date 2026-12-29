@@ -15,6 +15,22 @@ pub(super) struct SwappedFiles<'a> {
     steps: Vec<Step>,
 }
 
+/// Files that did not go back to their place.
+#[derive(Default)]
+pub(super) struct Kept {
+    /// Another program wrote there.
+    pub(super) taken: BTreeSet<String>,
+    pub(super) failed: BTreeSet<String>,
+    /// Why the first of [failed] did not.
+    pub(super) reason: Option<String>,
+}
+
+impl Kept {
+    pub(super) fn is_empty(&self) -> bool {
+        self.taken.is_empty() && self.failed.is_empty()
+    }
+}
+
 enum Step {
     Taken(Vec<u8>),
     Placed(Vec<u8>),
@@ -127,11 +143,15 @@ impl<'a> SwappedFiles<'a> {
         Ok(())
     }
 
-    /// Undoes every step and returns the files that could not go back, because
-    /// another program wrote to their place. [committed] holds the committed
-    /// files once more, to tell those from new content.
-    pub(super) fn put_back(&self, committed: &Path) -> Vec<String> {
-        let mut kept = Vec::new();
+    /// Undoes every step and returns the files that could not go back. [committed]
+    /// holds the committed files once more, to tell those from new content. On a
+    /// full disk it can be empty, and [is_committed] compares without filters.
+    pub(super) fn put_back(
+        &self,
+        committed: &Path,
+        is_committed: &dyn Fn(&[u8], &Path) -> bool,
+    ) -> Kept {
+        let mut kept = Kept::default();
         for step in self.steps.iter().rev() {
             reached(During::PuttingBack);
             let (Step::Taken(name)
@@ -140,7 +160,7 @@ impl<'a> SwappedFiles<'a> {
             | Step::NoFolder(name)) = step;
             let is_undone = match step {
                 Step::Taken(name) => self.undo_take(name),
-                Step::Placed(name) => self.undo_put(name, committed),
+                Step::Placed(name) => self.undo_put(name, committed, is_committed),
                 Step::NoFolder(name) => self.place(name).map(|place| {
                     let _ = std::fs::create_dir(place);
                     true
@@ -150,12 +170,18 @@ impl<'a> SwappedFiles<'a> {
                     true
                 }),
             };
-            if !is_undone.unwrap_or(false) {
-                kept.push(String::from_utf8_lossy(name).into_owned());
+            let name = String::from_utf8_lossy(name).into_owned();
+            match is_undone {
+                Ok(true) => {}
+                Ok(false) => {
+                    kept.taken.insert(name);
+                }
+                Err(error) => {
+                    kept.failed.insert(name);
+                    kept.reason.get_or_insert(error.context);
+                }
             }
         }
-        kept.sort();
-        kept.dedup();
         kept
     }
 
@@ -171,7 +197,12 @@ impl<'a> SwappedFiles<'a> {
         Ok(is_back)
     }
 
-    fn undo_put(&self, name: &[u8], committed: &Path) -> Result<bool, GitError> {
+    fn undo_put(
+        &self,
+        name: &[u8],
+        committed: &Path,
+        is_committed: &dyn Fn(&[u8], &Path) -> bool,
+    ) -> Result<bool, GitError> {
         let (place, aside) = (self.place(name)?, self.inside("undone", name)?);
         match move_file(&place, &aside) {
             Ok(()) => {}
@@ -179,7 +210,9 @@ impl<'a> SwappedFiles<'a> {
             Err(error) if error.kind() == ErrorKind::NotFound => return Ok(true),
             Err(error) => return Err(GitError::from_io(error)),
         }
-        if !is_same_file(&committed.join(git_path(name)?), &aside).unwrap_or(false) {
+        let again = committed.join(git_path(name)?);
+        let is_ours = is_same_file(&again, &aside).unwrap_or_else(|_| is_committed(name, &aside));
+        if !is_ours {
             // New content stays where it was written.
             return place_new(&aside, &place).map_err(GitError::from_io);
         }
@@ -236,7 +269,44 @@ fn place_new(from: &Path, to: &Path) -> std::io::Result<bool> {
     }
 }
 
+/// The name says what it is, and is found again after a process that stopped.
+fn unfinished_copy_of(path: &Path) -> std::io::Result<PathBuf> {
+    let name = path.file_name().unwrap_or_default().as_encoded_bytes();
+    let id = Oid::hash_object(ObjectType::Blob, name).map_err(std::io::Error::other)?;
+    Ok(path.with_file_name(format!(".alera-copy-{id}")))
+}
+
+/// Removes what a process that stopped had not finished to copy to [names].
+pub(super) fn remove_unfinished_copies(
+    workdir: &Path,
+    names: &BTreeSet<Vec<u8>>,
+) -> Result<(), GitError> {
+    for name in names {
+        let copy = unfinished_copy_of(&workdir.join(git_path(name)?)).map_err(GitError::from_io)?;
+        let _ = std::fs::remove_file(copy);
+    }
+    Ok(())
+}
+
+/// Copies to another disk. Where that disk has hard links, a file under its real
+/// name is always a whole one, and a process that stops leaves only an unfinished
+/// copy behind. Without them the real name is written directly, because a rename
+/// could write over a file of another program.
 fn copy_new(from: &Path, to: &Path) -> std::io::Result<()> {
+    let copy = unfinished_copy_of(to)?;
+    let _ = std::fs::remove_file(&copy);
+    let result = copy_file(from, &copy).and_then(|()| match std::fs::hard_link(&copy, to) {
+        Err(error) if error.kind() != ErrorKind::AlreadyExists => {
+            // A disk without hard links.
+            copy_file(from, to)
+        }
+        result => result,
+    });
+    let _ = std::fs::remove_file(copy);
+    result
+}
+
+fn copy_file(from: &Path, to: &Path) -> std::io::Result<()> {
     let metadata = from.symlink_metadata()?;
     if metadata.is_symlink() {
         return copy_link(from, to);

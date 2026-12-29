@@ -40,6 +40,17 @@ WidgetBuilder aleraToastPreview() =>
                 child: const Text('Error'),
               ),
               FilledButton(
+                onPressed: () => AleraToast.show(
+                  context,
+                  message:
+                      'The stash was applied, and this file has a conflict to '
+                      'resolve: "notes.md". When it is resolved, drop the stash '
+                      'in a terminal with "git stash drop stash@{0}".',
+                  tone: .error,
+                ),
+                child: const Text('Long Error'),
+              ),
+              FilledButton(
                 onPressed: () =>
                     AleraToast.show(context, message: 'Heads up', tone: .info),
                 child: const Text('Info'),
