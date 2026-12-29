@@ -1,6 +1,6 @@
 use super::working_tree_case_names::reject_confused_names;
 use super::working_tree_named_path::{git_path, NamedPath};
-use super::workspace_comparison::{git_workspace_comparison, parse_oid};
+use super::workspace_comparison::{require_stored_commit, ComparedWorkspace};
 use super::{
     current_head_commit, git_diff_paths::GitPathContext, open_repo, repository_has_conflicts,
     GitError, GitErrorKind, GitWorkspaceComparison,
@@ -116,7 +116,8 @@ pub fn git_commit_selected(
         .map_err(GitError::from_io)?;
     drop(head_file);
     guard.head = Some(head_lock);
-    let current = git_workspace_comparison(path.clone(), None)?;
+    let compared = ComparedWorkspace::with_head(&path)?;
+    let current = &compared.comparison;
     if current.head_oid != snapshot.head_oid
         || current.head_ref != snapshot.head_ref
         || current.tree_oid != snapshot.tree_oid
@@ -134,22 +135,17 @@ pub fn git_commit_selected(
         ));
     }
     let head = current_head_commit(&repo)?;
-    let worktree = repo
-        .find_tree(parse_oid(&snapshot.tree_oid)?)
-        .map_err(GitError::from_git2)?;
-    let mut disk_index = Index::new().map_err(GitError::from_git2)?;
-    disk_index
-        .read_tree(&worktree)
-        .map_err(GitError::from_git2)?;
     let mut commit_index = Index::new().map_err(GitError::from_git2)?;
     if let Some(head) = &head {
         commit_index
             .read_tree(&head.tree().map_err(GitError::from_git2)?)
             .map_err(GitError::from_git2)?;
     }
+    let mut files = compared.files(&repo);
     for file in &selected {
         let file = git_path(file)?;
-        if let Some(entry) = disk_index.get_path(file, 0) {
+        // The comparison wrote nothing, so the repository gets the file here.
+        if let Some(entry) = files.store(file)? {
             commit_index.add(&entry).map_err(GitError::from_git2)?;
         } else if commit_index.get_path(file, 0).is_some() {
             commit_index
@@ -204,6 +200,7 @@ pub fn git_commit_selected(
             &parents,
         )
         .map_err(GitError::from_git2)?;
+    require_stored_commit(&path, oid)?;
     if let Some(head) = head {
         repo.reference_matching(
             &snapshot.head_ref,
