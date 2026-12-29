@@ -427,3 +427,51 @@ async fn stored_history_is_the_newest_output_within_the_limit() {
         }
     }
 }
+
+/// More output than the writer's queue holds may wait for a checkpoint. An
+/// exit is handled once all of it is stored, because removing the terminal
+/// fails while a write is pending and nothing would try again.
+#[tokio::test]
+async fn an_exit_waits_for_output_beyond_the_writers_queue() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut actor, mut receiver) = actor_with_sessions(&dir, &["s"]).await;
+    actor.config.scrollback_bytes = 10_000_000;
+    let (release, wait) = tokio::sync::oneshot::channel();
+    let job = tokio::spawn(async move { wait.await.map_err(|error| error.to_string()) });
+    assert!(actor
+        .sessions
+        .get_mut("s")
+        .unwrap()
+        .begin_checkpoint_job(job));
+    for part in 0..8_u8 {
+        print(
+            &mut actor,
+            "s",
+            &[b'a' + part; DURABLE_OUTPUT_BATCH_MAX_BYTES],
+        )
+        .await;
+    }
+    actor
+        .handle_pty_event("s".to_string(), PtyEvent::Exit(0))
+        .await;
+    release.send(()).unwrap();
+    tokio::task::yield_now().await;
+    let generation = actor.sessions["s"].checkpoint_generation();
+    actor
+        .handle_checkpoint_tick("s".to_string(), generation)
+        .await;
+    while actor.sessions["s"].running() {
+        let command = next_command(&mut receiver).await;
+        actor.handle(command).await;
+    }
+    assert_eq!(actor.sessions["s"].durable_output_batch_len(), 0);
+    assert!(actor
+        .history_writers
+        .get("s")
+        .is_none_or(|writer| writer.pending_len() == 0));
+    settle(&mut actor, &mut receiver, "s").await;
+    assert_eq!(
+        stored(&actor, "s").await.len(),
+        8 * DURABLE_OUTPUT_BATCH_MAX_BYTES
+    );
+}
