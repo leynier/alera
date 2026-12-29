@@ -88,3 +88,33 @@ fn line_endings_that_were_set_after_the_stash_do_not_count_as_missing() {
     assert_eq!(lines("file"), "one\ntwo\nthree\n");
     assert_eq!(lines("new"), "one\ntwo\n");
 }
+
+#[test]
+fn a_pop_compares_names_as_the_disk_may_do() {
+    for (file, new) in [
+        ("Q", "q/s"),
+        ("P/a", "p"),
+        ("A.txt", "a.txt"),
+        ("Ä.txt", "ä.txt"),
+    ] {
+        for ignores_case in [true, false] {
+            let checkout = checkout(&[file]);
+            std::fs::rename(
+                checkout.root.join(file),
+                checkout.outer.path().join("moved"),
+            )
+            .unwrap();
+            let _ = std::fs::remove_dir(checkout.root.join("P"));
+            checkout.write(new, "new work");
+            save(&checkout);
+            let mut config = checkout.repo().config().unwrap();
+            config.set_bool("core.ignorecase", ignores_case).unwrap();
+            if ignores_case {
+                assert_refused(&checkout, &[new], || stash_pop(&checkout.path()));
+            } else {
+                stash_pop(&checkout.path()).unwrap();
+                assert_eq!(checkout.content(new).as_deref(), Some("new work"));
+            }
+        }
+    }
+}

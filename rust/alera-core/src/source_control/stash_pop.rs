@@ -5,6 +5,7 @@ use git2::{Commit, IndexEntry};
 
 use super::super::transfer_stash::other_programs::{reached, During};
 use super::super::transfer_stash::{differences, entries_of, path_text, view_of, Entries};
+use super::super::working_tree_case_names::{compares_without_case, without_case};
 use super::super::working_tree_discard::restrict_checkout;
 use super::super::working_tree_left::quoted;
 use super::super::working_tree_occupied::folders_above;
@@ -300,6 +301,7 @@ fn reject_files_already_back(repo: &Repository, stash: &Commit<'_>) -> Result<()
 /// tracked ones, with everything that is at their names by now. So a new file has
 /// a place only where no tracked file, and none that the stash changes, has the
 /// same name, the name of a folder above it, or a name below it.
+/// Names are compared as Git or the disk does it here.
 fn reject_new_files_without_place(repo: &Repository, stash: &Commit<'_>) -> Result<(), GitError> {
     let Ok(tree) = stash.parent(2).and_then(|commit| commit.tree()) else {
         return Ok(());
@@ -307,12 +309,20 @@ fn reject_new_files_without_place(repo: &Repository, stash: &Commit<'_>) -> Resu
     let mut taken = tracked_names(repo)?;
     let changed = stash.tree().map_err(GitError::from_git2)?;
     taken.extend(entries_of(&changed)?.into_keys());
+    let is_without_case = compares_without_case(repo);
+    let compared = |name: &[u8]| match is_without_case {
+        true => without_case(name),
+        false => name.to_vec(),
+    };
+    let taken = taken.iter().map(|name| compared(name));
+    let taken = taken.collect::<HashSet<_>>();
     let folders = taken.iter().flat_map(|name| folders_above(name));
     let folders = folders.collect::<HashSet<_>>();
     let has_no_place = |name: &&Vec<u8>| {
-        taken.contains(*name)
+        let name = compared(name);
+        taken.contains(&name)
             || folders.contains(name.as_slice())
-            || folders_above(name).any(|folder| taken.contains(folder))
+            || folders_above(&name).any(|folder| taken.contains(folder))
     };
     let new_files = entries_of(&tree)?;
     let names = new_files.keys().filter(has_no_place);
