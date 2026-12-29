@@ -257,7 +257,7 @@ fn a_popped_stash_does_not_come_back_with_the_next_one() {
     for count in [1, 3] {
         let checkout = checkout(&["a"]);
         for number in 0..count {
-            checkout.write(&format!("new{number}"), "work");
+            checkout.write(format!("new{number}"), "work");
             save(&checkout);
         }
         for _ in 0..count {
