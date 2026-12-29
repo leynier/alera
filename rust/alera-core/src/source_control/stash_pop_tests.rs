@@ -377,7 +377,7 @@ fn two_stashes() -> (Checkout, Checkout) {
 }
 
 #[test]
-fn a_pop_takes_only_the_stash_that_was_shown() {
+fn a_pop_takes_the_stash_that_was_shown_wherever_it_is() {
     type Change = fn(&Checkout);
     let stash: Change = |other| {
         other.write("keep.txt", "work of another checkout");
@@ -386,32 +386,37 @@ fn a_pop_takes_only_the_stash_that_was_shown() {
     let drop_newest: Change = |other| {
         git_in_dir(&other.root, &["stash", "drop", "-q", "stash@{0}"]).unwrap();
     };
-    let changes: [(&str, &[Change]); 4] = [
+    let changes: [(&str, &[Change]); 5] = [
+        ("nothing", &[]),
         ("another checkout stashes", &[stash]),
         ("another checkout drops the newest", &[drop_newest]),
-        (
-            "another checkout drops the newest and stashes",
-            &[drop_newest, stash],
-        ),
+        ("another checkout does both", &[drop_newest, stash]),
         ("another checkout drops both", &[drop_newest, drop_newest]),
     ];
     for (label, changes) in changes {
-        let (checkout, other) = two_stashes();
-        let shown = git_list_stashes(checkout.path()).unwrap();
-        for change in changes {
-            change(&other);
-        }
-        let before = checkout.everything();
-        for entry in shown {
-            let is_there = stashes(&checkout).get(entry.index as usize) == Some(&entry.oid);
-            if is_there {
+        for (chosen, name, other_name) in [(0, "newer", "older"), (1, "older", "newer")] {
+            let (checkout, other) = two_stashes();
+            let shown = git_list_stashes(checkout.path()).unwrap().remove(chosen);
+            for change in changes {
+                change(&other);
+            }
+            let mut listed = stashes(&checkout);
+            let before = checkout.everything();
+            let result = git_stash_pop(checkout.path(), shown.index, Some(shown.oid.clone()));
+            if listed.contains(&shown.oid) {
+                result.unwrap();
+                listed.retain(|oid| *oid != shown.oid);
+                assert_eq!(stashes(&checkout), listed, "{label}");
+                assert_eq!(checkout.content(name).as_deref(), Some("stashed work"));
+                assert_eq!(checkout.content(other_name).as_deref(), Some("old"));
+                assert_eq!(checkout.content("keep.txt").as_deref(), Some("old"));
                 continue;
             }
-            let error = git_stash_pop(checkout.path(), entry.index, Some(entry.oid)).unwrap_err();
+            let error = result.unwrap_err();
             assert_eq!(error.kind, GitErrorKind::Conflict, "{label}");
             assert!(error.context.starts_with("Nothing was changed"), "{label}");
             assert!(
-                error.context.ends_with("Choose the stash again."),
+                error.context.contains("not in the list any more"),
                 "{label}"
             );
             assert!(checkout.everything() == before, "{label}");

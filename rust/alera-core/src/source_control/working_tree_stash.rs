@@ -36,9 +36,9 @@ pub fn git_stash(path: String) -> Result<(), GitError> {
     Ok(())
 }
 
-/// Pops the stash at [stash_index]. Every checkout of the repository can change
-/// the list, so [stash_oid] says which stash a person saw there. A caller that
-/// does not know it gets the one that is there now.
+/// Pops the stash [stash_oid] wherever it is in the list by now, because every
+/// checkout of the repository can change the list after a person saw it. A caller
+/// that does not know the commit gets the stash that is at [stash_index].
 pub fn git_stash_pop(
     path: String,
     stash_index: u32,
@@ -55,17 +55,16 @@ fn chosen_stash(
     stash_index: u32,
     stash_oid: Option<&str>,
 ) -> Result<Oid, GitError> {
-    let found = stash_at(repo, stash_index)?;
-    let is_chosen = |stash: &Oid| stash_oid.is_none_or(|oid| stash.to_string() == oid);
-    match found {
-        Some(stash) if is_chosen(&stash) => Ok(stash),
-        None if stash_oid.is_none() => Err(GitError::new(
-            GitErrorKind::Internal,
-            "The stash was not found.",
-        )),
-        _ => Err(GitError::new(
+    let Some(stash_oid) = stash_oid else {
+        return stash_at(repo, stash_index)?
+            .ok_or_else(|| GitError::new(GitErrorKind::Internal, "The stash was not found."));
+    };
+    let stash = Oid::from_str(stash_oid).ok();
+    match stash.filter(|stash| position_of(repo, *stash).is_ok_and(|it| it.is_some())) {
+        Some(stash) => Ok(stash),
+        None => Err(GitError::new(
             GitErrorKind::Conflict,
-            "Nothing was changed, because the list of stashes changed after it was shown. Choose the stash again.",
+            "Nothing was changed, because this stash is not in the list any more. Choose a stash again.",
         )),
     }
 }
@@ -138,7 +137,20 @@ fn reject_names_out_of_scope(
     }
 }
 
-fn stash_at(repo: &mut Repository, stash_index: u32) -> Result<Option<Oid>, GitError> {
+/// Other checkouts share the list, so a position is only good for a moment.
+pub(super) fn position_of(repo: &mut Repository, stash: Oid) -> Result<Option<usize>, GitError> {
+    let mut position = None;
+    repo.stash_foreach(|index, _, oid| {
+        if *oid == stash {
+            position = Some(index);
+        }
+        position.is_none()
+    })
+    .map_err(GitError::from_git2)?;
+    Ok(position)
+}
+
+pub(super) fn stash_at(repo: &mut Repository, stash_index: u32) -> Result<Option<Oid>, GitError> {
     let mut oid = None;
     repo.stash_foreach(|index, _, stash_oid| {
         if index as u32 == stash_index {

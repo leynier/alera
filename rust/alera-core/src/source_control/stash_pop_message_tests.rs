@@ -43,6 +43,43 @@ fn a_pop_is_done_when_another_program_dropped_the_same_stash() {
     assert_clean_files_are_back(&checkout);
 }
 
+/// Another checkout stashes at [point] of a pop of the stash that is shown first.
+fn pop_while_another_checkout_stashes(point: During) -> (Checkout, String, Result<(), GitError>) {
+    let (checkout, other) = two_stashes();
+    let chosen = stashes(&checkout).remove(0);
+    OTHER_PROGRAM.set(Some(Box::new(move |reached| {
+        if reached == point {
+            other.write("keep.txt", "work of another checkout");
+            save(&other);
+        }
+    })));
+    let result = git_stash_pop(checkout.path(), 0, Some(chosen.clone()));
+    OTHER_PROGRAM.set(None);
+    (checkout, chosen, result)
+}
+
+#[test]
+fn a_pop_says_that_another_stash_was_applied() {
+    let (checkout, chosen, result) = pop_while_another_checkout_stashes(During::Placed);
+    let error = result.unwrap_err();
+    for part in ["another one was applied: stash@{0}", "No stash was dropped"] {
+        assert!(error.context.contains(part), "{part} {}", error.context);
+    }
+    let listed = stashes(&checkout);
+    assert_eq!(listed.len(), 3);
+    assert_eq!(listed[1], chosen);
+    assert_eq!(checkout.content("newer").as_deref(), Some("old"));
+}
+
+#[test]
+fn a_stash_that_comes_after_the_right_one_was_applied_changes_nothing() {
+    let (checkout, chosen, result) = pop_while_another_checkout_stashes(During::Applied);
+    result.unwrap();
+    assert_eq!(checkout.content("newer").as_deref(), Some("stashed work"));
+    let listed = stashes(&checkout);
+    assert!(listed.len() == 2 && !listed.contains(&chosen));
+}
+
 #[test]
 fn a_pop_says_that_its_new_files_are_already_here() {
     let checkout = checkout(&["edited"]);

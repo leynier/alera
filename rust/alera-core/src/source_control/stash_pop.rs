@@ -9,7 +9,7 @@ use super::super::working_tree_case_names::{compares_without_case, without_case}
 use super::super::working_tree_discard::restrict_checkout;
 use super::super::working_tree_left::quoted;
 use super::super::working_tree_occupied::folders_above;
-use super::super::working_tree_stash::drop_stash;
+use super::super::working_tree_stash::{drop_stash, position_of, stash_at};
 use super::{is_unseen, prepare_places, reject_unseen, tracked_names, written_places};
 use crate::source_control::*;
 
@@ -41,11 +41,15 @@ pub(super) fn apply_then_drop(
         GitError::new(error.kind, format!("{context}. The stash was kept."))
     };
     let position = position_of(repo, stash)?;
+    let position = position
+        .ok_or_else(|| GitError::new(GitErrorKind::Internal, "The stash was not found."))?;
+    reached(During::Placed);
     repo.stash_apply(position, Some(options))
         .map_err(|error| kept(GitError::from_git2(error)))?;
     reached(During::Applied);
     let reader = Repository::open(repo.path()).map_err(GitError::from_git2);
     let reader = reader.map_err(kept)?;
+    reject_other_stash(repo, &reader, stash, position)?;
     let missing = missing_files(&reader, stash).map_err(kept)?;
     if !missing.is_empty() {
         return Err(kept(GitError::new(
@@ -59,9 +63,9 @@ pub(super) fn apply_then_drop(
     // As Git does it: the stash is the way back while a person resolves them.
     let conflicts = open_conflicts(&reader).map_err(kept)?;
     if !conflicts.is_empty() {
-        let next = match position_of(repo, stash) {
-            Ok(position) => format!("The stash was kept. When they are resolved, drop it in a terminal with \"git stash drop stash@{{{position}}}\". Its number can change, \"git stash list\" shows it."),
-            Err(_) => "The stash is not in the list any more, another program dropped it.".to_string(),
+        let next = match position_of(repo, stash)? {
+            Some(position) => format!("The stash was kept. When they are resolved, drop it in a terminal with \"git stash drop stash@{{{position}}}\". Its number can change, \"git stash list\" shows it."),
+            None => "The stash is not in the list any more, another program dropped it.".to_string(),
         };
         return Err(GitError::new(
             GitErrorKind::Conflict,
@@ -72,7 +76,7 @@ pub(super) fn apply_then_drop(
         ));
     }
     let dropped = drop_stash(&reader, stash, None);
-    if dropped.is_err() && position_of(repo, stash).is_err() {
+    if dropped.is_err() && position_of(repo, stash)?.is_none() {
         // Another checkout popped or dropped the same stash in the meantime.
         return Ok(());
     }
@@ -86,17 +90,57 @@ pub(super) fn apply_then_drop(
     })
 }
 
-/// Other checkouts share the list, so a position is only good for a moment.
-fn position_of(repo: &mut Repository, stash: Oid) -> Result<usize, GitError> {
-    let mut position = None;
-    repo.stash_foreach(|index, _, oid| {
-        if *oid == stash {
-            position = Some(index);
+/// libgit2 applies a stash by its position. Another checkout can change the list
+/// in that instant, and then it applies the one that is at [position] by now.
+fn reject_other_stash(
+    repo: &mut Repository,
+    reader: &Repository,
+    stash: Oid,
+    position: usize,
+) -> Result<(), GitError> {
+    let now = stash_at(repo, position as u32)?;
+    // The list can also have changed after the right one was applied.
+    if now == Some(stash) || is_applied(reader, stash)? {
+        return Ok(());
+    }
+    let other = match now {
+        Some(other) if is_applied(reader, other)? => {
+            let commit = reader.find_commit(other).map_err(GitError::from_git2)?;
+            let title = String::from_utf8_lossy(commit.summary_bytes().unwrap_or_default());
+            format!("another one was applied: stash@{{{position}}}, \"{title}\"")
         }
-        position.is_none()
-    })
-    .map_err(GitError::from_git2)?;
-    position.ok_or_else(|| GitError::new(GitErrorKind::Internal, "The stash was not found."))
+        _ => "another one may have been applied".to_string(),
+    };
+    let listed = match position_of(repo, stash)? {
+        Some(_) => "No stash was dropped",
+        None => "This pop dropped no stash, but the one you chose is not in the list any more",
+    };
+    Err(GitError::new(
+        GitErrorKind::Conflict,
+        format!(
+            "The list of stashes changed in the moment of the pop, and {other}. {listed}. Look at the changes before you pop a stash again."
+        ),
+    ))
+}
+
+/// Whether the work tree is as [stash] leaves it, with the files it deletes gone.
+fn is_applied(repo: &Repository, stash: Oid) -> Result<bool, GitError> {
+    if !missing_files(repo, stash)?.is_empty() {
+        return Ok(false);
+    }
+    let stash = repo.find_commit(stash).map_err(GitError::from_git2)?;
+    let base = stash.parent(0).and_then(|commit| commit.tree());
+    let kept = entries_of(&stash.tree().map_err(GitError::from_git2)?)?;
+    let deleted = entries_of(&base.map_err(GitError::from_git2)?)?;
+    let conflicts = open_conflicts(repo)?;
+    let root = super::workdir(repo)?;
+    let is_there = |name: &Vec<u8>| {
+        !conflicts.contains(&String::from_utf8_lossy(name).into_owned())
+            && git_path(name).is_ok_and(|name| root.join(name).symlink_metadata().is_ok())
+    };
+    Ok(!deleted
+        .keys()
+        .any(|name| !kept.contains_key(name) && is_there(name)))
 }
 
 /// The files of [stash] that are not in the work tree of [repo] after it was

@@ -240,7 +240,7 @@ async fn stash_and_pop_by_index() {
 }
 
 #[tokio::test]
-async fn a_pop_takes_only_the_stash_that_the_phone_showed() {
+async fn a_pop_takes_the_stash_that_the_phone_showed() {
     let fixture = Fixture::new().await;
     fs::write(fixture.path().join("tracked.txt"), "two\n").unwrap();
     let shown = fixture.write("mobile.git.stash", json!({})).await.unwrap();
@@ -248,31 +248,25 @@ async fn a_pop_takes_only_the_stash_that_the_phone_showed() {
     assert_eq!(oid.as_str().map(str::len), Some(40));
 
     fs::write(fixture.path().join("tracked.txt"), "three\n").unwrap();
-    let shown_again = fixture.write("mobile.git.stash", json!({})).await.unwrap();
-    let error = fixture
-        .write(
-            "mobile.git.stashPop",
-            json!({ "stashIndex": 0, "stashOid": oid.clone() }),
-        )
-        .await
-        .unwrap_err();
-    assert!(
-        error.to_string().contains("Choose the stash again."),
-        "{error}"
-    );
-
-    assert_eq!(shown_again["stashes"][1]["oid"], oid);
+    fixture.write("mobile.git.stash", json!({})).await.unwrap();
+    let payload = json!({ "stashIndex": 0, "stashOid": oid });
     let popped = fixture
-        .write(
-            "mobile.git.stashPop",
-            json!({ "stashIndex": 1, "stashOid": oid }),
-        )
+        .write("mobile.git.stashPop", payload.clone())
         .await
         .unwrap();
     assert_eq!(popped["stashes"].as_array().unwrap().len(), 1);
+    assert_ne!(popped["stashes"][0]["oid"], payload["stashOid"]);
     assert_eq!(
         fs::read_to_string(fixture.path().join("tracked.txt")).unwrap(),
         "two\n"
+    );
+    let error = fixture
+        .write("mobile.git.stashPop", payload)
+        .await
+        .unwrap_err();
+    assert!(
+        error.to_string().contains("not in the list any more"),
+        "{error}"
     );
 }
 

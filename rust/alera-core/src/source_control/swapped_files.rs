@@ -288,8 +288,10 @@ pub(super) fn remove_unfinished_copies(
     Ok(())
 }
 
-/// Copies to another disk. A file under its real name is always a whole one, so
-/// a process that stops leaves only an unfinished copy behind.
+/// Copies to another disk. Where that disk has hard links, a file under its real
+/// name is always a whole one, and a process that stops leaves only an unfinished
+/// copy behind. Without them the real name is written directly, because a rename
+/// could write over a file of another program.
 fn copy_new(from: &Path, to: &Path) -> std::io::Result<()> {
     let copy = unfinished_copy_of(to)?;
     let _ = std::fs::remove_file(&copy);

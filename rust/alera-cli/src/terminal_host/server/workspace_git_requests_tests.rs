@@ -253,14 +253,17 @@ fn stash_pop_takes_the_commit_of_the_stash_that_was_shown() {
     let shown = run_git_verb("git.listStashes", path.clone(), &json!({})).unwrap();
     stash("three\n");
 
+    // The stash moved to the second place, and is still the one that is meant.
     let payload = json!({ "stashIndex": 0, "stashOid": shown[0]["oid"] });
+    run_git_verb("git.stashPop", path.clone(), &payload).unwrap();
+    let content = || std::fs::read_to_string(repo.path().join("tracked.txt")).unwrap();
+    assert_eq!(content(), "two\n");
     let error = run_git_verb("git.stashPop", path.clone(), &payload).unwrap_err();
     assert!(
-        error.to_string().contains("Choose the stash again."),
+        error.to_string().contains("not in the list any more"),
         "{error}"
     );
-    let content = || std::fs::read_to_string(repo.path().join("tracked.txt")).unwrap();
-    assert_eq!(content(), "one\n");
+    run_git(repo.path(), &["checkout", "-q", "tracked.txt"]);
 
     // An older hub knows only the place.
     run_git_verb("git.stashPop", path, &json!({ "stashIndex": 0 })).unwrap();

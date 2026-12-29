@@ -9,6 +9,7 @@ pub(crate) enum During {
     Swapped,
     Indexed,
     PuttingBack,
+    Placed,
     Applied,
 }
 
