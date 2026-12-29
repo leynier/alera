@@ -8,6 +8,9 @@ use super::*;
 use crate::git::{apply_handoff_stash, stash_for_handoff, stash_pop};
 use crate::source_control::action_scope_tests::Checkout;
 
+#[path = "stash_pop_message_tests.rs"]
+mod message_tests;
+
 /// As any tool can save it: with all new files, and without a check.
 fn save(checkout: &Checkout) {
     let signature = Signature::now("Test", "test@example.com").unwrap();

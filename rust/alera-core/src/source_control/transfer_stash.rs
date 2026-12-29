@@ -14,12 +14,17 @@ use super::working_tree_occupied::folders_above;
 use super::working_tree_stash::drop_stash;
 use super::*;
 
+#[path = "other_programs.rs"]
+pub(crate) mod other_programs;
 #[path = "swapped_files.rs"]
 mod swapped_files;
 #[cfg(all(test, target_os = "linux"))]
 #[path = "transfer_stash_tests.rs"]
 mod tests;
 
+#[cfg(all(test, target_os = "linux"))]
+use other_programs::OTHER_PROGRAM;
+use other_programs::{reached, During};
 use swapped_files::SwappedFiles;
 
 type Names = BTreeSet<Vec<u8>>;
@@ -76,7 +81,11 @@ pub(crate) fn take_stashed_changes(
     else {
         return Ok(());
     };
-    let context = error.context.trim_end_matches('.');
+    // libgit2 has no text for some errors of the disk.
+    let context = match error.context.as_str() {
+        "" | "no error" => "Git could not write a file and gave no reason, the disk may be full",
+        context => context.trim_end_matches('.'),
+    };
     if take == Take::New && is_all_back && drop_stash(repo, stash, reference).is_ok() {
         return Err(GitError::new(
             error.kind,
@@ -174,6 +183,9 @@ impl<'a> StashedChanges<'a> {
     /// Everything that can refuse the move before the first file goes.
     fn prepare(&self) -> Result<(), GitError> {
         reject_locked_index(self.repo)?;
+        if self.is_resumed {
+            swapped_files::remove_unfinished_copies(self.workdir, &self.names)?;
+        }
         self.check_index()?;
         if self.folder.exists() {
             let mut changed = self.changed_in(&self.folder.join("taken"), &self.saved)?;
@@ -238,17 +250,30 @@ impl<'a> StashedChanges<'a> {
         let again = self.folder.join("again");
         // Without this copy every file that was put in place counts as new.
         let _ = self.write_committed(&again);
-        let kept = files.put_back(&again);
+        let is_committed = |name: &[u8], file: &Path| {
+            let content = Oid::hash_file(ObjectType::Blob, file);
+            let committed = self.committed.get(name);
+            matches!((content, committed), (Ok(id), Some(entry)) if id == entry.id)
+        };
+        let kept = files.put_back(&again, &is_committed);
         if kept.is_empty() {
             let _ = std::fs::remove_dir_all(&self.folder);
             return (error, true);
         }
-        let context = format!(
-            "{}. Another program wrote to the place of these files, so they were not put back, but kept in \"{}\": {}",
-            error.context.trim_end_matches('.'),
-            self.folder.display(),
-            quoted(&kept)
-        );
+        let mut context = error.context.trim_end_matches('.').to_string();
+        let folder = self.folder.display();
+        if !kept.taken.is_empty() {
+            context = format!(
+                "{context}. Another program wrote to the place of these files, so they were not put back, but kept in \"{folder}\": {}",
+                quoted(&Vec::from_iter(&kept.taken))
+            );
+        }
+        if let Some(reason) = &kept.reason {
+            context = format!(
+                "{context}. These files could not be put back ({reason}) and were kept in \"{folder}\": {}",
+                quoted(&Vec::from_iter(&kept.failed))
+            );
+        }
         (GitError::new(error.kind, context), false)
     }
 
@@ -307,7 +332,7 @@ impl<'a> StashedChanges<'a> {
         if !folder.exists() {
             return Ok(Names::new());
         }
-        let mut changed = differences(&self.view_of(folder, entries)?, entries.values())?;
+        let mut changed = differences(&view_of(self.root, folder, entries)?, entries.values())?;
         changed.retain(|name| !holds_nothing(folder, name));
         Ok(changed)
     }
@@ -327,29 +352,11 @@ impl<'a> StashedChanges<'a> {
         let mut checkout = CheckoutBuilder::new();
         checkout.force().update_index(false);
         restrict_checkout(&mut checkout, names)?;
-        let view = self.view_of(folder, &self.committed)?;
+        let view = view_of(self.root, folder, &self.committed)?;
         let base = view.find_tree(self.base.id());
         let base = base.map_err(GitError::from_git2)?;
         view.checkout_tree(base.as_object(), Some(&mut checkout))
             .map_err(GitError::from_git2)
-    }
-
-    /// The repository with another folder as its work tree. Attributes, and with
-    /// them line endings, come from that folder and [entries].
-    fn view_of(&self, folder: &Path, entries: &Entries) -> Result<Repository, GitError> {
-        let view = open_repo(self.root)?;
-        // A checkout reads its index from the disk once more.
-        let mut index =
-            Index::open(&folder.with_extension("index")).map_err(GitError::from_git2)?;
-        for entry in entries.values() {
-            index.add(entry).map_err(GitError::from_git2)?;
-        }
-        index
-            .write()
-            .and_then(|()| view.set_workdir(folder, false))
-            .and_then(|()| view.set_index(&mut index))
-            .map_err(GitError::from_git2)?;
-        Ok(view)
     }
 
     fn check_index(&self) -> Result<(), GitError> {
@@ -447,39 +454,28 @@ fn changed_meanwhile(names: &Names, folder: Option<&Path>) -> GitError {
     )
 }
 
-/// Points of a move at which other programs can write.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum During {
-    Saved,
-    Compared,
-    Swapped,
-    Indexed,
-    PuttingBack,
-}
-
-#[cfg(not(test))]
-fn reached(_: During) {}
-
-#[cfg(test)]
-fn reached(point: During) {
-    let hook = OTHER_PROGRAM.take();
-    if let Some(hook) = &hook {
-        hook(point);
+/// The repository with another folder as its work tree. Attributes, and with
+/// them line endings, come from that folder and [entries].
+pub(super) fn view_of(
+    root: &str,
+    folder: &Path,
+    entries: &Entries,
+) -> Result<Repository, GitError> {
+    let view = open_repo(root)?;
+    // A checkout reads its index from the disk once more.
+    let mut index = Index::open(&folder.with_extension("index")).map_err(GitError::from_git2)?;
+    for entry in entries.values() {
+        index.add(entry).map_err(GitError::from_git2)?;
     }
-    OTHER_PROGRAM.set(hook);
+    index
+        .write()
+        .and_then(|()| view.set_workdir(folder, false))
+        .and_then(|()| view.set_index(&mut index))
+        .map_err(GitError::from_git2)?;
+    Ok(view)
 }
 
-#[cfg(test)]
-type OtherProgram = Box<dyn Fn(During)>;
-
-#[cfg(test)]
-thread_local! {
-    /// What a test does at each of these points, on the thread of the move.
-    pub(crate) static OTHER_PROGRAM: std::cell::Cell<Option<OtherProgram>> =
-        const { std::cell::Cell::new(None) };
-}
-
-fn path_text(repo: &Repository) -> Result<&str, GitError> {
+pub(super) fn path_text(repo: &Repository) -> Result<&str, GitError> {
     workdir(repo)?.to_str().ok_or_else(|| {
         GitError::new(
             GitErrorKind::Internal,

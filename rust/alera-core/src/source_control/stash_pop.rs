@@ -3,7 +3,9 @@
 
 use git2::{Commit, IndexEntry};
 
-use super::super::transfer_stash::{differences, entries_of};
+use super::super::transfer_stash::other_programs::{reached, During};
+use super::super::transfer_stash::{differences, entries_of, path_text, view_of, Entries};
+use super::super::working_tree_discard::restrict_checkout;
 use super::super::working_tree_left::quoted;
 use super::super::working_tree_occupied::folders_above;
 use super::super::working_tree_stash::drop_stash;
@@ -40,6 +42,7 @@ pub(super) fn apply_then_drop(
     let position = position_of(repo, stash)?;
     repo.stash_apply(position, Some(options))
         .map_err(|error| kept(GitError::from_git2(error)))?;
+    reached(During::Applied);
     let reader = Repository::open(repo.path()).map_err(GitError::from_git2);
     let reader = reader.map_err(kept)?;
     let missing = missing_files(&reader, stash).map_err(kept)?;
@@ -55,16 +58,24 @@ pub(super) fn apply_then_drop(
     // As Git does it: the stash is the way back while a person resolves them.
     let conflicts = open_conflicts(&reader).map_err(kept)?;
     if !conflicts.is_empty() {
-        let position = position_of(repo, stash)?;
+        let next = match position_of(repo, stash) {
+            Ok(position) => format!("The stash was kept. When they are resolved, drop it in a terminal with \"git stash drop stash@{{{position}}}\". Its number can change, \"git stash list\" shows it."),
+            Err(_) => "The stash is not in the list any more, another program dropped it.".to_string(),
+        };
         return Err(GitError::new(
             GitErrorKind::Conflict,
             format!(
-                "The stash was applied, and these files have conflicts to resolve: {}. The stash was kept. When they are resolved, drop it in a terminal with \"git stash drop stash@{{{position}}}\". Its number can change, \"git stash list\" shows it.",
+                "The stash was applied, and these files have conflicts to resolve: {}. {next}",
                 quoted(&conflicts)
             ),
         ));
     }
-    drop_stash(&reader, stash, None).map_err(|error| {
+    let dropped = drop_stash(&reader, stash, None);
+    if dropped.is_err() && position_of(repo, stash).is_err() {
+        // Another checkout popped or dropped the same stash in the meantime.
+        return Ok(());
+    }
+    dropped.map_err(|error| {
         let error = GitError::from_git2(error);
         let context = format!(
             "Every file is back, but the stash is still listed: {}",
@@ -152,7 +163,59 @@ fn names_not_there(
         };
         !(is_file && entries.iter().any(is_same))
     });
+    if !names.is_empty() {
+        // Without an answer they count as missing, and the stash stays.
+        let written = written_by_git(repo, entries, &names).unwrap_or_default();
+        names.retain(|name| !written.contains(name));
+    }
     Ok(names)
+}
+
+/// Those of [names] that hold byte for byte what Git writes for [entries] with
+/// the attributes of this checkout, which can change every line ending.
+fn written_by_git(
+    repo: &Repository,
+    entries: &[IndexEntry],
+    names: &BTreeSet<Vec<u8>>,
+) -> Result<BTreeSet<Vec<u8>>, GitError> {
+    let look = tempfile::Builder::new()
+        .prefix("alera-look-")
+        .tempdir_in(repo.path())
+        .map_err(GitError::from_io)?;
+    let files = look.path().join("files");
+    std::fs::create_dir(&files).map_err(GitError::from_io)?;
+    let index = repo.index().map_err(GitError::from_git2)?;
+    let mut expected = index
+        .iter()
+        .map(|entry| (entry.path.clone(), entry))
+        .collect::<Entries>();
+    let wanted = entries.iter().filter(|entry| names.contains(&entry.path));
+    expected.extend(wanted.map(|entry| (entry.path.clone(), copy_of(entry))));
+    let mut checkout = CheckoutBuilder::new();
+    checkout.force().update_index(false);
+    restrict_checkout(&mut checkout, names.iter().cloned().collect())?;
+    view_of(path_text(repo)?, &files, &expected)?
+        .checkout_index(None, Some(&mut checkout))
+        .map_err(GitError::from_git2)?;
+    let root = super::workdir(repo)?;
+    let is_same = |name: &&Vec<u8>| {
+        let Ok(name) = git_path(name) else {
+            return false;
+        };
+        let is_file = |path: &Path| path.symlink_metadata().is_ok_and(|it| it.is_file());
+        let (written, found) = (files.join(name), root.join(name));
+        is_file(&written)
+            && is_file(&found)
+            && matches!((std::fs::read(written), std::fs::read(found)), (Ok(one), Ok(other)) if one == other)
+    };
+    Ok(names.iter().filter(is_same).cloned().collect())
+}
+
+fn copy_of(entry: &IndexEntry) -> IndexEntry {
+    IndexEntry {
+        path: entry.path.clone(),
+        ..*entry
+    }
 }
 
 /// A conflict keeps the version of the stash in the index, where a person can
@@ -178,8 +241,8 @@ fn lost_conflicts(repo: &Repository, merged: &Index) -> Result<BTreeSet<Vec<u8>>
         .collect())
 }
 
-/// What can refuse a pop before its first change. libgit2 passes over a file that Git was told
-/// not to look at, and it can remove a new file again.
+/// What can refuse a pop before its first change. libgit2 passes over a file that
+/// Git was told not to look at, and it can remove a new file again.
 fn prepare_pop(repo: &Repository, stash: &Commit<'_>) -> Result<(), GitError> {
     let conflicts = open_conflicts(repo)?;
     if !conflicts.is_empty() {
@@ -200,7 +263,37 @@ fn prepare_pop(repo: &Repository, stash: &Commit<'_>) -> Result<(), GitError> {
         .collect::<Vec<_>>();
     reject_unseen(&unseen, "the stash changes them")?;
     reject_new_files_without_place(repo, stash)?;
+    reject_files_already_back(repo, stash)?;
     prepare_places(repo, &places)
+}
+
+/// A pop that was stopped halfway leaves new files of the stash behind.
+fn reject_files_already_back(repo: &Repository, stash: &Commit<'_>) -> Result<(), GitError> {
+    let Ok(tree) = stash.parent(2).and_then(|commit| commit.tree()) else {
+        return Ok(());
+    };
+    let root = super::workdir(repo)?;
+    let is_taken = |entry: &IndexEntry| {
+        git_path(&entry.path).is_ok_and(|name| root.join(name).symlink_metadata().is_ok())
+    };
+    let new_files = entries_of(&tree)?.into_values().filter(is_taken);
+    let new_files = new_files.collect::<Vec<_>>();
+    let not_there = names_not_there(repo, &new_files)?;
+    let back = new_files
+        .iter()
+        .filter(|entry| !not_there.contains(&entry.path))
+        .map(|entry| String::from_utf8_lossy(&entry.path))
+        .collect::<Vec<_>>();
+    if back.is_empty() {
+        return Ok(());
+    }
+    Err(GitError::new(
+        GitErrorKind::Conflict,
+        format!(
+            "Nothing was changed, because these new files of the stash are already here with the same content: {}. An earlier pop may have stopped halfway. Compare the other changes with \"git stash show\" in a terminal, or move these files away and pop the stash again.",
+            quoted(&back)
+        ),
+    ))
 }
 
 /// libgit2 writes the new files of a stash first. Then it writes and removes the

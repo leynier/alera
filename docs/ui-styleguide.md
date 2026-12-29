@@ -119,7 +119,7 @@ Typography and sizing:
 - Agent status in sidebar rows: a working run keeps its spinner and gets no label, waiting shows `Needs Input` (attention), blocked shows `Blocked` (error), and done shows `Done` (success). An interrupted run keeps its cancel glyph. While a badge names the state, the leading status slot shows a muted dot so the color is not repeated. At narrow widths the badge outranks the agent glyph and inline metadata trays.
 - Loading and empty lists share `AleraEmptyState` (`loading: true` shows a small spinner in its icon slot).
 - Multi-step work (installs, setup pipelines) uses `AleraProgressSteps`: one row per stage with a 14px glyph joined by a `borderSubtle` connector. Pending shows a faint circle, active an `accent` `AleraPacedProgressIndicator` (`strokeSm`) with an optional progress bar, done a muted check, failed an `error` glyph with the reason as detail, and skipped a faint cancel glyph.
-- A toast with an action (`actionLabel`/`onAction` on `AleraToast.show`) is the only toast that takes pointer input; pressing the action also dismisses it.
+- A toast with an action (`actionLabel`/`onAction` on `AleraToast.show`) takes pointer input; pressing the action also dismisses it. An error longer than `AleraToast.glanceableLength` characters stays until it is closed, with **Copy** (when it has no action of its own) and **Close**, because it cannot be read, or a command in it copied, in the long duration. When every visible toast stays open, the oldest makes room for the next one. Other toasts take no pointer input.
 - Default Material button shape uses `radiusLg`.
 - Default Material button minimum height is `34`.
 - Confirmation dialogs use equal-width secondary and primary footer actions.

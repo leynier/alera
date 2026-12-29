@@ -17,6 +17,8 @@ use crate::git::{
 
 #[path = "transfer_stash_random_tests.rs"]
 mod random_tests;
+#[path = "transfer_stash_recovery_tests.rs"]
+mod recovery_tests;
 
 const RELOCATION: &str = "4b2f0f6e-31f5-4b9c-9d7a-6a8f0f1c2d3e";
 
