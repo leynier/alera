@@ -244,6 +244,55 @@ fn a_submodule_that_was_taken_out_of_the_index_is_refused() {
 }
 
 #[test]
+fn a_stash_keeps_what_is_in_the_place_of_a_submodule() {
+    for (name, place) in [
+        ("sub", "sub"),
+        ("deps/sub", "deps/sub"),
+        ("deps/sub", "deps"),
+    ] {
+        for flag in ["", "--skip-worktree", "--assume-unchanged", "removed"] {
+            for is_link in [false, true] {
+                let checkout = checkout(&["a.txt"]);
+                add_submodule(&checkout, name);
+                checkout.write("a.txt", "edited work");
+                let git = |arguments: &[&str]| git_in_dir(&checkout.root, arguments).unwrap();
+                match flag {
+                    "" => {}
+                    "removed" => drop(git(&["rm", "-q", "--cached", name])),
+                    flag => drop(git(&["update-index", flag, name])),
+                }
+                let path = checkout.root.join(place);
+                std::fs::remove_dir_all(&path).unwrap();
+                match is_link {
+                    true => symlink("keep.txt", &path).unwrap(),
+                    false => std::fs::write(&path, "new work").unwrap(),
+                }
+                assert_refused(&checkout, &[name], || git_stash(checkout.path()));
+                assert!(git_list_stashes(checkout.path()).unwrap().is_empty());
+
+                std::fs::rename(&path, checkout.outer.path().join("moved")).unwrap();
+                git_stash(checkout.path()).unwrap();
+                assert_eq!(checkout.content("a.txt").as_deref(), Some("old"));
+            }
+        }
+    }
+    // Its own files do not stop a stash, and neither does another folder there.
+    for is_own in [true, false] {
+        let checkout = checkout(&["a.txt"]);
+        add_submodule(&checkout, "deps/sub");
+        if !is_own {
+            std::fs::remove_dir_all(checkout.root.join("deps/sub")).unwrap();
+        }
+        checkout.write("deps/sub/new.txt", "new work");
+        checkout.write("a.txt", "edited work");
+        let mut before = checkout.disk();
+        git_stash(checkout.path()).unwrap();
+        before.insert(b"one/two/a.txt".to_vec(), b"old".to_vec());
+        assert!(checkout.disk() == before);
+    }
+}
+
+#[test]
 fn a_pop_refuses_where_it_would_replace_an_unsaved_file() {
     for (stashed, unsaved) in [
         ("n.log", "n.log"),

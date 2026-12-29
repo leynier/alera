@@ -59,6 +59,11 @@ pub(crate) fn check_stash(
     let mut places = BTreeSet::new();
     let index = repo.index().map_err(GitError::from_git2)?;
     let mut replaced = Vec::new();
+    let mut submodules = index
+        .iter()
+        .filter(|entry| entry.mode & 0o170000 == 0o160000)
+        .map(|entry| entry.path)
+        .collect::<BTreeSet<_>>();
     for change in exact_changes(repo, &GitPathContext::repository_root(), None)? {
         // Status can also list an untracked file as the new name of a rename.
         let is_new = change.entry.area != GitChangeArea::Staged;
@@ -85,10 +90,29 @@ pub(crate) fn check_stash(
         {
             replaced.push(String::from_utf8_lossy(&change.path).into_owned());
         }
-        let names = change.old_path.into_iter().chain([change.path]);
-        places.extend(names.filter(|name| is_file_in(head.as_ref(), name)));
+        for name in change.old_path.into_iter().chain([change.path]) {
+            if is_file_in(head.as_ref(), &name) {
+                places.insert(name);
+            } else {
+                submodules.insert(name);
+            }
+        }
     }
     replaced.extend(unsaved_places(workdir, &places, &saved)?);
+    // Git makes the folder of every committed submodule again, in the place of
+    // what is there. The stash of a move leaves the disk alone.
+    if !includes_untracked {
+        submodules.retain(|name| is_submodule_in(head.as_ref(), name));
+        let is_file = |name: &[u8]| {
+            let path = git_path(name).map(|name| workdir.join(name).symlink_metadata());
+            matches!(path, Ok(Ok(metadata)) if !metadata.is_dir())
+        };
+        let is_taken = |name: &&Vec<u8>| is_file(name) || folders_above(name).any(is_file);
+        let taken = submodules.iter().filter(is_taken);
+        replaced.extend(taken.map(|name| String::from_utf8_lossy(name).into_owned()));
+        replaced.sort();
+        replaced.dedup();
+    }
     reject(replaced)?;
     reject_links(workdir, head.as_ref(), &places)?;
     Ok(places)
