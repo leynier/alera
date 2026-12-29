@@ -73,10 +73,23 @@ fn change_files(checkout: &Checkout, random: &mut Random) {
     }
 }
 
+/// One of [NAMES], most often one that is there.
+fn pick_name(checkout: &Checkout, random: &mut Random) -> &'static str {
+    let is_there = |name: &&str| {
+        let metadata = checkout.root.join(name).symlink_metadata();
+        metadata.is_ok_and(|metadata| !metadata.is_dir())
+    };
+    let there = NAMES.into_iter().filter(is_there).collect::<Vec<_>>();
+    match there.is_empty() || random.below(4) == 0 {
+        true => NAMES[random.below(NAMES.len())],
+        false => there[random.below(there.len())],
+    }
+}
+
 /// Files that become links or executable, and the reverse.
 fn change_kinds(checkout: &Checkout, random: &mut Random) {
     for _ in 0..random.below(4) {
-        let place = checkout.root.join(NAMES[random.below(NAMES.len())]);
+        let place = checkout.root.join(pick_name(checkout, random));
         let Ok(metadata) = place.symlink_metadata() else {
             continue;
         };
@@ -97,7 +110,7 @@ fn change_kinds(checkout: &Checkout, random: &mut Random) {
 /// last step, because the steps before would write through them.
 fn add_links(checkout: &Checkout, random: &mut Random) {
     for _ in 0..random.below(4) {
-        let name = NAMES[random.below(NAMES.len())];
+        let name = pick_name(checkout, random);
         let targets = [
             "top",
             "p/a",
