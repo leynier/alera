@@ -146,14 +146,13 @@ pub(super) fn drop_stash(
     let position = position.ok_or_else(|| git2::Error::from_str("the stash is not listed"))?;
     log.remove(position, true)?;
     let newest = log.get(0).map(|entry| entry.id_new());
+    // Also when nothing is left: the log outlives the reference, and the next
+    // stash would bring its entries back.
+    transaction.set_reflog(LIST, log)?;
     match newest {
         None => transaction.remove(LIST)?,
-        Some(newest) => {
-            transaction.set_reflog(LIST, log)?;
-            if position == 0 {
-                transaction.set_target(LIST, newest, None, "")?;
-            }
-        }
+        Some(newest) if position == 0 => transaction.set_target(LIST, newest, None, "")?,
+        Some(_) => {}
     }
     transaction.commit()
 }

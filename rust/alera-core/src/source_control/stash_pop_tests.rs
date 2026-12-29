@@ -251,3 +251,20 @@ fn git_itself_brings_back_a_new_file_that_was_a_folder() {
     assert_eq!(checkout.content("p").as_deref(), Some("new work"));
     assert_eq!(stashes(&checkout), [stash]);
 }
+
+#[test]
+fn a_popped_stash_does_not_come_back_with_the_next_one() {
+    for count in [1, 3] {
+        let checkout = checkout(&["a"]);
+        for number in 0..count {
+            checkout.write(&format!("new{number}"), "work");
+            save(&checkout);
+        }
+        for _ in 0..count {
+            git_stash_pop(checkout.path(), 0).unwrap();
+        }
+        assert_eq!(stashes(&checkout).len(), 0);
+        save(&checkout);
+        assert_eq!(stashes(&checkout).len(), 1);
+    }
+}
