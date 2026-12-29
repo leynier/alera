@@ -173,7 +173,14 @@ class const SourceControlCommandRunner({
         .run(write);
     messenger
       ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(error ?? successMessage)));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(error ?? successMessage),
+          // An error can name files and a command, so a person closes it.
+          persist: error != null,
+          showCloseIcon: error != null,
+        ),
+      );
     return error == null;
   }
 
