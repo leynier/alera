@@ -309,6 +309,7 @@ abstract class RustLibApi extends BaseApi {
   Future<void> crateApiGitGitStashPop({
     required String path,
     required int stashIndex,
+    String? stashOid,
   });
 
   Future<GitStatusResult> crateApiGitGitStatus({required String path});
@@ -2118,6 +2119,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Future<void> crateApiGitGitStashPop({
     required String path,
     required int stashIndex,
+    String? stashOid,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -2125,6 +2127,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(path, serializer);
           sse_encode_u_32(stashIndex, serializer);
+          sse_encode_opt_String(stashOid, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
@@ -2137,7 +2140,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_git_error,
         ),
         constMeta: kCrateApiGitGitStashPopConstMeta,
-        argValues: [path, stashIndex],
+        argValues: [path, stashIndex, stashOid],
         apiImpl: this,
       ),
     );
@@ -2145,7 +2148,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   TaskConstMeta get kCrateApiGitGitStashPopConstMeta => const TaskConstMeta(
     debugName: "git_stash_pop",
-    argNames: ["path", "stashIndex"],
+    argNames: ["path", "stashIndex", "stashOid"],
   );
 
   @override

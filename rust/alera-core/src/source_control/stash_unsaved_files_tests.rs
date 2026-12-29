@@ -213,13 +213,13 @@ fn a_pop_does_not_pass_over_a_file_that_git_was_told_not_to_look_at() {
                 None => std::fs::remove_file(checkout.root.join("config.txt")).unwrap(),
             }
             assert_refused(&checkout, &["config.txt"], || {
-                git_stash_pop(checkout.path(), 0)
+                git_stash_pop(checkout.path(), 0, None)
             });
             assert_refused(&checkout, &["config.txt"], || stash_pop(&checkout.path()));
             tell("--no-skip-worktree");
             tell("--no-assume-unchanged");
             checkout.write("config.txt", "old");
-            git_stash_pop(checkout.path(), 0).unwrap();
+            git_stash_pop(checkout.path(), 0, None).unwrap();
             assert_eq!(checkout.content("config.txt").as_deref(), Some("stashed"));
         }
     }
@@ -260,14 +260,16 @@ fn a_pop_refuses_where_it_would_replace_an_unsaved_file() {
         index.write().unwrap();
         let stash = stash_for_handoff(&checkout.path()).unwrap().unwrap();
         checkout.write(unsaved, "later work");
-        assert_refused(&checkout, &[stashed], || git_stash_pop(checkout.path(), 0));
+        assert_refused(&checkout, &[stashed], || {
+            git_stash_pop(checkout.path(), 0, None)
+        });
         assert_refused(&checkout, &[stashed], || stash_pop(&checkout.path()));
         assert_refused(&checkout, &[stashed], || {
             apply_handoff_stash(&checkout.path(), &stash)
         });
         let first = checkout.root.join(unsaved.split('/').next().unwrap());
         std::fs::rename(first, checkout.outer.path().join("moved")).unwrap();
-        git_stash_pop(checkout.path(), 0).unwrap();
+        git_stash_pop(checkout.path(), 0, None).unwrap();
         assert_eq!(checkout.content(stashed).as_deref(), Some("stashed"));
         assert!(git_list_stashes(checkout.path()).unwrap().is_empty());
     }
@@ -303,7 +305,7 @@ fn an_ordinary_stash_and_pop_work_as_before() {
     ] {
         assert!(checkout.content(name).is_some(), "{name}");
     }
-    git_stash_pop(checkout.path(), 0).unwrap();
+    git_stash_pop(checkout.path(), 0, None).unwrap();
     assert!(checkout.disk() == before);
 }
 
@@ -340,7 +342,7 @@ fn a_stash_and_a_pop_leave_other_names_and_files_behind_links_alone() {
         );
         std::fs::remove_file(&other).unwrap();
         std::fs::hard_link(&place, &other).unwrap();
-        git_stash_pop(checkout.path(), 0).unwrap();
+        git_stash_pop(checkout.path(), 0, None).unwrap();
         assert_eq!(checkout.content("a.txt").as_deref(), Some("edited work"));
         assert_eq!(checkout.content("../same.txt").as_deref(), Some("old"));
     }
@@ -355,6 +357,6 @@ fn a_stash_and_a_pop_leave_other_names_and_files_behind_links_alone() {
     let before = checkout.disk();
     git_stash(checkout.path()).unwrap();
     assert_eq!(std::fs::read_link(&link).unwrap(), Path::new("a.txt"));
-    git_stash_pop(checkout.path(), 0).unwrap();
+    git_stash_pop(checkout.path(), 0, None).unwrap();
     assert!(checkout.disk() == before);
 }

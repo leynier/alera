@@ -442,8 +442,12 @@ pub fn git_stash(path: String) -> Result<(), GitError> {
     source_control::git_stash(path)
 }
 
-pub fn git_stash_pop(path: String, stash_index: u32) -> Result<(), GitError> {
-    source_control::git_stash_pop(path, stash_index)
+pub fn git_stash_pop(
+    path: String,
+    stash_index: u32,
+    stash_oid: Option<String>,
+) -> Result<(), GitError> {
+    source_control::git_stash_pop(path, stash_index, stash_oid)
 }
 
 /// Adds a linked worktree at `path` for `target_branch`. By default this creates

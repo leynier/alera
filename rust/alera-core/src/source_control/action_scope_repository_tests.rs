@@ -53,11 +53,11 @@ fn a_stash_refuses_files_git_mixes_up() {
     git_stash(checkout.path()).unwrap();
     set_ignore_case(true);
     let stashed = (checkout.index(), checkout.disk());
-    git_stash_pop(checkout.path(), 0).unwrap_err();
+    git_stash_pop(checkout.path(), 0, None).unwrap_err();
     assert!((checkout.index(), checkout.disk()) == stashed);
     assert_eq!(git_list_stashes(checkout.path()).unwrap().len(), 1);
     set_ignore_case(false);
-    git_stash_pop(checkout.path(), 0).unwrap();
+    git_stash_pop(checkout.path(), 0, None).unwrap();
     assert!(checkout.disk() == before.1);
 }
 

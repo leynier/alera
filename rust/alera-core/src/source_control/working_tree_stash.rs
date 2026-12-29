@@ -36,10 +36,38 @@ pub fn git_stash(path: String) -> Result<(), GitError> {
     Ok(())
 }
 
-pub fn git_stash_pop(path: String, stash_index: u32) -> Result<(), GitError> {
+/// Pops the stash at [stash_index]. Every checkout of the repository can change
+/// the list, so [stash_oid] says which stash a person saw there. A caller that
+/// does not know it gets the one that is there now.
+pub fn git_stash_pop(
+    path: String,
+    stash_index: u32,
+    stash_oid: Option<String>,
+) -> Result<(), GitError> {
     let mut repo = open_repo(&path)?;
-    let stash = reject_unsafe_stash_pop(&mut repo, &path, stash_index)?;
+    let stash = chosen_stash(&mut repo, stash_index, stash_oid.as_deref())?;
+    reject_unsafe_stash_pop(&repo, &path, stash)?;
     pop_stash(&mut repo, stash, &mut StashApplyOptions::new())
+}
+
+fn chosen_stash(
+    repo: &mut Repository,
+    stash_index: u32,
+    stash_oid: Option<&str>,
+) -> Result<Oid, GitError> {
+    let found = stash_at(repo, stash_index)?;
+    let is_chosen = |stash: &Oid| stash_oid.is_none_or(|oid| stash.to_string() == oid);
+    match found {
+        Some(stash) if is_chosen(&stash) => Ok(stash),
+        None if stash_oid.is_none() => Err(GitError::new(
+            GitErrorKind::Internal,
+            "The stash was not found.",
+        )),
+        _ => Err(GitError::new(
+            GitErrorKind::Conflict,
+            "Nothing was changed, because the list of stashes changed after it was shown. Choose the stash again.",
+        )),
+    }
 }
 
 /// A stash takes every tracked change of the repository, so each has to belong
@@ -60,13 +88,12 @@ fn reject_unsafe_tracked_changes(repo: &Repository, workspace_path: &str) -> Res
 }
 
 fn reject_unsafe_stash_pop(
-    repo: &mut Repository,
+    repo: &Repository,
     workspace_path: &str,
-    stash_index: u32,
-) -> Result<Oid, GitError> {
+    stash: Oid,
+) -> Result<(), GitError> {
     let scope = workspace_repo_relative_path(repo, workspace_path)?;
-    let stash_oid = stash_oid(repo, stash_index)?;
-    let stash = repo.find_commit(stash_oid).map_err(GitError::from_git2)?;
+    let stash = repo.find_commit(stash).map_err(GitError::from_git2)?;
     let tree = stash.tree().map_err(GitError::from_git2)?;
     let head = stash.parent(0).map_err(GitError::from_git2)?;
     let head_tree = head.tree().map_err(GitError::from_git2)?;
@@ -90,8 +117,7 @@ fn reject_unsafe_stash_pop(
         reject_names_out_of_scope(&names, &scope, context)?;
         groups.extend(names);
     }
-    reject_confused_names(repo, &groups)?;
-    Ok(stash_oid)
+    reject_confused_names(repo, &groups)
 }
 
 fn reject_names_out_of_scope(
@@ -112,7 +138,7 @@ fn reject_names_out_of_scope(
     }
 }
 
-fn stash_oid(repo: &mut Repository, stash_index: u32) -> Result<Oid, GitError> {
+fn stash_at(repo: &mut Repository, stash_index: u32) -> Result<Option<Oid>, GitError> {
     let mut oid = None;
     repo.stash_foreach(|index, _, stash_oid| {
         if index as u32 == stash_index {
@@ -122,7 +148,7 @@ fn stash_oid(repo: &mut Repository, stash_index: u32) -> Result<Oid, GitError> {
         true
     })
     .map_err(GitError::from_git2)?;
-    oid.ok_or_else(|| GitError::new(GitErrorKind::Internal, "The stash was not found."))
+    Ok(oid)
 }
 
 /// Drops one stash by its commit. Other checkouts share the list and can add to

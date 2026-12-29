@@ -51,7 +51,7 @@ enum GitWrite {
     Push,
     Sync,
     Stash,
-    StashPop(u32),
+    StashPop(u32, Option<String>),
     Checkout(String),
     CreateBranch(String),
 }
@@ -180,6 +180,7 @@ fn parse_write(request_type: &str, payload: &Value) -> HostResult<GitWrite> {
                 .and_then(Value::as_u64)
                 .and_then(|index| u32::try_from(index).ok())
                 .ok_or_else(|| HostError::format("stashIndex is required."))?,
+            optional_string_key(payload, "stashOid"),
         ),
         "mobile.git.checkout" => GitWrite::Checkout(require_string_key(payload, "branch")?),
         "mobile.git.createBranch" => {
@@ -235,8 +236,8 @@ fn run_write(root: &str, operation: GitWrite) -> Result<Option<String>, GitError
         GitWrite::Push => source_control::git_push(root_string()).map(|_| None),
         GitWrite::Sync => sync(root).map(|_| None),
         GitWrite::Stash => source_control::git_stash(root_string()).map(|_| None),
-        GitWrite::StashPop(index) => {
-            source_control::git_stash_pop(root_string(), index).map(|_| None)
+        GitWrite::StashPop(index, oid) => {
+            source_control::git_stash_pop(root_string(), index, oid).map(|_| None)
         }
         GitWrite::Checkout(branch) => core_git::checkout_branch(root, &branch).map(|_| None),
         GitWrite::CreateBranch(branch) => {

@@ -493,11 +493,16 @@ class FakeGitBackend
   }
 
   @override
-  Future<void> stashPop({required String path, required int stashIndex}) async {
+  Future<void> stashPop({
+    required String path,
+    required int stashIndex,
+    required String stashOid,
+  }) async {
     calls.add(
       GitBackendCall('stashPop', <String, Object?>{
         'path': path,
         'stashIndex': stashIndex,
+        'stashOid': stashOid,
       }),
     );
     final error = stashPopError;

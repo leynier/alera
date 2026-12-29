@@ -22,10 +22,15 @@ class const MobileGitRepositoryState({
 class const MobileGitStash({
   required final int index,
   final String message = '',
+
+  /// The commit of the stash, which its place in the list does not tell. Null
+  /// from an older runtime.
+  final String? oid,
 }) {
   factory fromJson(Map<String, Object?> json) => MobileGitStash(
     index: (json['index'] as num?)?.toInt() ?? 0,
     message: json.optionalString('message') ?? '',
+    oid: json.optionalString('oid'),
   );
 }
 
@@ -262,9 +267,13 @@ class const MobileGitWrite._({
 
   factory stash() => const MobileGitWrite._(action: .stash);
 
-  factory stashPop(int stashIndex) => MobileGitWrite._(
+  /// Without a commit the runtime pops whatever is at that place by then.
+  factory stashPop(MobileGitStash stash) => MobileGitWrite._(
     action: .stashPop,
-    arguments: <String, Object?>{'stashIndex': stashIndex},
+    arguments: <String, Object?>{
+      'stashIndex': stash.index,
+      'stashOid': ?stash.oid,
+    },
   );
 
   factory checkout(String branch) => MobileGitWrite._(

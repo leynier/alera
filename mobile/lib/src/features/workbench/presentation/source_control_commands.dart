@@ -226,14 +226,14 @@ class const SourceControlCommandRunner({
     if (stashes.isEmpty) {
       return;
     }
-    final index = stashes.length == 1
-        ? stashes.single.index
-        : await showAleraActionSheet<int>(
+    final stash = stashes.length == 1
+        ? stashes.single
+        : await showAleraActionSheet<MobileGitStash>(
             context,
-            entries: <AleraActionSheetEntry<int>>[
+            entries: <AleraActionSheetEntry<MobileGitStash>>[
               for (final stash in stashes)
-                AleraActionSheetEntry<int>(
-                  value: stash.index,
+                AleraActionSheetEntry<MobileGitStash>(
+                  value: stash,
                   label: stash.message.isEmpty
                       ? 'stash@{${stash.index}}'
                       : 'stash@{${stash.index}}: ${stash.message}',
@@ -241,10 +241,10 @@ class const SourceControlCommandRunner({
                 ),
             ],
           );
-    if (index == null || !context.mounted) {
+    if (stash == null || !context.mounted) {
       return;
     }
-    await write(MobileGitWrite.stashPop(index), successMessage: 'Stash popped');
+    await write(MobileGitWrite.stashPop(stash), successMessage: 'Stash popped');
   }
 
   void _show(String message) {
