@@ -15,6 +15,8 @@ use super::{
 
 #[path = "git_commit_diff_files.rs"]
 mod git_commit_diff_files;
+#[path = "git_diff_changes.rs"]
+mod git_diff_changes;
 #[path = "git_diff_combined.rs"]
 mod git_diff_combined;
 #[path = "git_diff_render.rs"]
@@ -28,9 +30,10 @@ pub(crate) mod git_reading_diff_patch;
 #[path = "git_submodule_move.rs"]
 pub(super) mod git_submodule_move;
 
-use git_commit_diff_files::commit_diff_files;
+use git_commit_diff_files::{commit_diff_file_for_path, commit_diff_files};
+use git_diff_changes::{diff_changes, DiffChange};
 use git_diff_combined::{append_combined_diff_file, git_diff_all_for_file};
-use git_diff_render::{render_diff_for_path, RenderedDiff};
+use git_diff_render::render_diff_for_path;
 use git_diff_untracked::{build_untracked_patch, read_untracked_text_up_to, untracked_diff_file};
 use git_exact_changes::changes_with_options;
 
@@ -237,16 +240,10 @@ pub(super) fn git_commit_diff(
         let old_repo_path = old_path
             .as_deref()
             .map(|old_path| paths.to_repo_path(old_path));
-        let mut diff = diff_for_commit_range(
-            &repo,
-            parent_oid,
-            commit_oid,
-            &[repo_path.as_str(), old_repo_path.as_deref().unwrap_or("")],
-        )?;
         let file = commit_diff_file_for_path(
             &repo,
             &paths,
-            &mut diff,
+            (parent_oid, commit_oid),
             &repo_path,
             old_repo_path.as_deref(),
         )?;
@@ -473,8 +470,8 @@ fn diff_file_outside_submodules(
             let Some(selection) = selected_delta_for_area(repo, &file_path, area)? else {
                 return Ok(None);
             };
-            let mut diff = diff_for_selection(repo, &selection, area)?;
-            diff_file_for_selection(paths, &selection, area, &mut diff)
+            let diff = diff_for_selection(repo, &selection, area)?;
+            diff_file_for_selection(paths, &selection, area, &diff)
         }
     }
 }
@@ -522,9 +519,9 @@ fn commit_change_entries(
     let paths = GitPathContext::new(repo, workspace_path)?;
     let mut diff = diff_for_commit_range(repo, parent_oid, commit_oid, &[])?;
     let stats = commit_diff_stats_by_path(&mut diff)?;
-    let selections = commit_diff_selections(&diff)?;
+    let changes = diff_changes(&diff, GitChangeArea::Staged)?;
     let mut entries = Vec::new();
-    for selection in selections {
+    for DiffChange { selection, .. } in changes {
         let Some(path) = visible_workspace_path(
             &paths,
             &selection.path,
@@ -548,69 +545,6 @@ fn commit_change_entries(
     }
     entries.sort_by(|a, b| a.path.cmp(&b.path));
     Ok(entries)
-}
-
-fn commit_diff_file_for_path(
-    _repo: &Repository,
-    paths: &GitPathContext,
-    diff: &mut Diff<'_>,
-    repo_path: &str,
-    old_repo_path: Option<&str>,
-) -> Result<Option<GitDiffFile>, GitError> {
-    let selections = commit_diff_selections(diff)?;
-    let selection = selections
-        .iter()
-        .find(|selection| {
-            selected_delta_matches_path(
-                delta_for_status(selection.status),
-                &selection.path,
-                selection.old_path.as_deref(),
-                repo_path,
-            )
-        })
-        .or_else(|| {
-            old_repo_path.and_then(|old_repo_path| {
-                selections.iter().find(|selection| {
-                    selection.status == GitChangeStatus::Renamed
-                        && selection.old_path.as_deref() == Some(old_repo_path)
-                })
-            })
-        });
-    let Some(selection) = selection else {
-        return Ok(None);
-    };
-    let rendered = render_diff_for_path(diff, &selection.path)?;
-    Ok(commit_diff_file(paths, selection, rendered))
-}
-
-fn commit_diff_file(
-    paths: &GitPathContext,
-    selection: &DiffSelection,
-    rendered: RenderedDiff,
-) -> Option<GitDiffFile> {
-    let path = visible_workspace_path(
-        paths,
-        &selection.path,
-        selection.old_path.as_deref(),
-        selection.status,
-    )?;
-    Some(GitDiffFile {
-        path,
-        old_path: selection
-            .old_path
-            .as_deref()
-            .and_then(|old_path| paths.to_workspace_path(old_path)),
-        area: GitChangeArea::Staged,
-        status: selection.status,
-        lines: rendered.lines,
-        added: Some(rendered.added),
-        removed: Some(rendered.removed),
-        is_binary: rendered.is_binary,
-        is_large: false,
-        is_gitlink: false,
-        truncated: rendered.truncated,
-        line_preview_truncated: rendered.line_preview_truncated,
-    })
 }
 
 fn diff_for_commit_range<'repo>(
@@ -647,20 +581,6 @@ fn diff_for_commit_range<'repo>(
     Ok(diff)
 }
 
-fn commit_diff_selections(diff: &Diff<'_>) -> Result<Vec<DiffSelection>, GitError> {
-    let mut selections = Vec::new();
-    for delta in diff.deltas() {
-        let path = delta_path(&delta, false)?;
-        let old_path = old_path_for_delta(&delta)?;
-        selections.push(DiffSelection {
-            path,
-            old_path,
-            status: change_status_for_delta(delta.status(), GitChangeArea::Staged),
-        });
-    }
-    Ok(selections)
-}
-
 fn commit_diff_stats_by_path(diff: &mut Diff<'_>) -> Result<CommitDiffLineStatsByPath, GitError> {
     let mut stats = HashMap::<String, (u32, u32)>::new();
     diff.print(DiffFormat::Patch, |delta, _hunk, line| {
@@ -690,33 +610,8 @@ fn commit_diff_stats_by_path(diff: &mut Diff<'_>) -> Result<CommitDiffLineStatsB
         .collect())
 }
 
-fn delta_for_status(status: GitChangeStatus) -> Delta {
-    match status {
-        GitChangeStatus::Added | GitChangeStatus::Untracked => Delta::Added,
-        GitChangeStatus::Deleted => Delta::Deleted,
-        GitChangeStatus::Renamed => Delta::Renamed,
-        GitChangeStatus::Copied => Delta::Copied,
-        GitChangeStatus::Modified => Delta::Modified,
-    }
-}
-
 fn short_oid(oid: Oid) -> String {
     oid.to_string().chars().take(7).collect()
-}
-
-struct DiffSelection {
-    path: String,
-    old_path: Option<String>,
-    status: GitChangeStatus,
-}
-
-fn selected_delta_matches_path(
-    delta_status: Delta,
-    new_path: &str,
-    old_path: Option<&str>,
-    file_path: &str,
-) -> bool {
-    new_path == file_path || (delta_status == Delta::Renamed && old_path == Some(file_path))
 }
 
 fn visible_workspace_path(
