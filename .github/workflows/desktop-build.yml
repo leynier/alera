@@ -105,8 +105,9 @@ jobs:
           - platform: windows
             os: windows-latest
             timeout_minutes: 120
+          # The oldest Ubuntu we support: a newer one links a newer glibc.
           - platform: linux
-            os: ubuntu-latest
+            os: ubuntu-24.04
             timeout_minutes: 90
     runs-on: ${{ matrix.os }}
     steps:

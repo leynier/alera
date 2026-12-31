@@ -190,7 +190,7 @@ void main() {
       expect(
         appJob,
         contains(
-          'platform: linux\n            os: ubuntu-latest\n            native_arch: x64',
+          'platform: linux\n            os: ubuntu-24.04\n            native_arch: x64',
         ),
       );
       expect(

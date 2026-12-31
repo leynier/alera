@@ -338,8 +338,9 @@ jobs:
           - platform: windows
             os: windows-latest
             native_arch: x64
+          # The oldest Ubuntu we support: a newer one links a newer glibc.
           - platform: linux
-            os: ubuntu-latest
+            os: ubuntu-24.04
             native_arch: x64
     runs-on: ${{ matrix.os }}
     env:
@@ -667,10 +668,11 @@ jobs:
             target: aarch64-pc-windows-msvc
             os: windows-latest
             binary: alera.exe
+          # The oldest Ubuntu we support: a newer one links a newer glibc.
           - platform: linux
             arch: arm64
             target: aarch64-unknown-linux-gnu
-            os: ubuntu-latest
+            os: ubuntu-24.04
             binary: alera
     runs-on: ${{ matrix.os }}
     env:
@@ -742,7 +744,9 @@ jobs:
           $ninja = Join-Path `
             $installationPath `
             'Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe'
-          $clangCl = (Get-Command clang-cl.exe -ErrorAction Stop).Source
+          # The Clang that Visual Studio ships, not the runner's own LLVM: the
+          # MSVC headers refuse a Clang older than the one they came with.
+          $clangCl = Join-Path $installationPath 'VC\Tools\Llvm\x64\bin\clang-cl.exe'
           foreach ($path in @($linker, $ninja, $clangCl)) {
             if (-not (Test-Path $path -PathType Leaf)) {
               throw "Required Windows ARM64 tool is unavailable: $path"
@@ -798,6 +802,9 @@ jobs:
           input_root="runtime-cross-input/$PLATFORM/$ARCH"
           mkdir -p "$input_root"
           cp "$binary_path" "$input_root/$BINARY_NAME"
+          if [[ "$PLATFORM" == "linux" ]]; then
+            bash tool/release/verify_linux_glibc.sh "$input_root"
+          fi
           tar -czf "runtime-cross-${PLATFORM}-${ARCH}.tar.gz" \
             -C runtime-cross-input "$PLATFORM"
 

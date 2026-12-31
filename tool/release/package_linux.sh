@@ -11,6 +11,7 @@ if [[ ! -d "$bundle_dir" ]]; then
   echo "::error::Missing Linux bundle directory: $bundle_dir" >&2
   exit 1
 fi
+bash "$(dirname "$0")/verify_linux_glibc.sh" "$bundle_dir"
 mkdir -p "$output_dir"
 package_version="${artifact_version}"
 package_release="${build_number}"

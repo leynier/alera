@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "sourceSha": "6fe02cd9e882604c0d97b47d2ac5fc3e687332dc",
+  "sourceSha": "82f8cd51cd7e381f1d28a2a736db3a45d3d85af1",
   "channel": "stable",
   "desktop": {
     "shouldRelease": true,
     "artifactVersion": "0.110.0",
     "releaseVersion": "0.110.0",
-    "buildNumber": 576,
+    "buildNumber": 580,
     "tag": "v0.110.0",
     "previousTag": "v0.109.0"
   },
