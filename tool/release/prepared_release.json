@@ -1,21 +1,21 @@
 {
   "schemaVersion": 1,
-  "sourceSha": "0f533a4cf3ec602daa8d2b18003ef42c5236f635",
+  "sourceSha": "6fe02cd9e882604c0d97b47d2ac5fc3e687332dc",
   "channel": "stable",
   "desktop": {
     "shouldRelease": true,
-    "artifactVersion": "0.109.0",
-    "releaseVersion": "0.109.0",
-    "buildNumber": 567,
-    "tag": "v0.109.0",
-    "previousTag": "v0.108.0"
+    "artifactVersion": "0.110.0",
+    "releaseVersion": "0.110.0",
+    "buildNumber": 576,
+    "tag": "v0.110.0",
+    "previousTag": "v0.109.0"
   },
   "mobile": {
-    "shouldRelease": true,
-    "artifactVersion": "0.52.0",
-    "releaseVersion": "0.52.0",
-    "buildNumber": 567,
-    "tag": "v0.52.0-mobile",
-    "previousTag": "v0.51.0-mobile"
+    "shouldRelease": false,
+    "artifactVersion": "",
+    "releaseVersion": "",
+    "buildNumber": 0,
+    "tag": "",
+    "previousTag": ""
   }
 }
