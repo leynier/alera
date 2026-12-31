@@ -1,6 +1,7 @@
 import 'package:alera/src/features/error_reporting/presentation/action_failure_toast.dart';
 
 import 'dart:async';
+import 'dart:collection';
 
 import 'package:alera/src/features/error_reporting/application/user_facing_error_message.dart';
 import 'package:alera/src/app/providers.dart';
@@ -169,21 +170,26 @@ class _WorkspaceExplorerState extends ConsumerState<WorkspaceExplorer> {
     }
   }
 
+  Future<List<native.WorkspaceFileEntry>> _listDirectory(
+    String relativePath,
+  ) async {
+    final rawChildren = await _workspaceFiles.listWorkspaceChildren(
+      workspace: widget.workspace,
+      relativePath: relativePath,
+      hideIgnored: widget.mode == WorkspaceExplorerMode.hideIgnored,
+    );
+    return _workspaceFiles.applyGitStatusSnapshot(
+      rawChildren,
+      _gitStatusSnapshot,
+    );
+  }
+
   Future<void> _loadDirectory(String relativePath, {int? generation}) async {
     final operationGeneration = generation ?? _explorerGeneration;
     if (!_isCurrentExplorerGeneration(operationGeneration)) {
       return;
     }
-    final workspace = widget.workspace;
-    final rawChildren = await _workspaceFiles.listWorkspaceChildren(
-      workspace: workspace,
-      relativePath: relativePath,
-      hideIgnored: widget.mode == WorkspaceExplorerMode.hideIgnored,
-    );
-    final children = _workspaceFiles.applyGitStatusSnapshot(
-      rawChildren,
-      _gitStatusSnapshot,
-    );
+    final children = await _listDirectory(relativePath);
     if (!_isCurrentExplorerGeneration(operationGeneration)) {
       return;
     }
@@ -219,15 +225,6 @@ class _WorkspaceExplorerState extends ConsumerState<WorkspaceExplorer> {
     }
     final next = _buildTreeData();
     _controller.rebuild(next, tryPreserveState: tryPreserveState);
-  }
-
-  int _compareDirectoryDepth(String left, String right) {
-    final depthComparison = _directoryDepth(left)
-        .compareTo(_directoryDepth(right));
-    if (depthComparison != 0) {
-      return depthComparison;
-    }
-    return left.compareTo(right);
   }
 
   int _directoryDepth(String relativePath) {

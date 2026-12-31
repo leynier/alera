@@ -5,10 +5,9 @@ use git2::{ErrorCode, Oid, Repository, Submodule, SubmoduleIgnore, SubmoduleStat
 use super::git_submodule_move::SubmoduleMove;
 use super::{
     super::git_diff_paths::exact_path_bytes, commit_change_entries, commit_diff_file_for_path,
-    diff_file_for_area, diff_for_commit_range, git_diff_render::diff_lines_from_patch, git_status,
-    git_status_for_path, status_result_from_entries, GitChangeArea, GitChangeEntry,
-    GitChangeStatus, GitDiffFile, GitError, GitErrorKind, GitPathContext, GitStatusResult,
-    GitSubmoduleStatus,
+    diff_file_for_area, git_diff_render::diff_lines_from_patch, git_status, git_status_for_path,
+    status_result_from_entries, GitChangeArea, GitChangeEntry, GitChangeStatus, GitDiffFile,
+    GitError, GitErrorKind, GitPathContext, GitStatusResult, GitSubmoduleStatus,
 };
 
 // git2 0.21 exposes every SubmoduleStatus predicate except WD_INDEX_MODIFIED.
@@ -180,16 +179,10 @@ pub(super) fn diff_file_for_submodule(
     let child_paths = GitPathContext::new(&child, &child_path)?;
     let file = match range {
         (Some(from_oid), Some(to_oid)) if area == GitChangeArea::Staged && from_oid != to_oid => {
-            let mut diff = diff_for_commit_range(
-                &child,
-                Some(from_oid),
-                to_oid,
-                &[resolved.inner_path.as_str()],
-            )?;
             let mut file = commit_diff_file_for_path(
                 &child,
                 &child_paths,
-                &mut diff,
+                (Some(from_oid), to_oid),
                 &resolved.inner_path,
                 None,
             )?;
@@ -209,16 +202,10 @@ pub(super) fn diff_file_for_submodule(
                     diff_file_for_area(&child, &child_paths, &resolved.inner_path, area)?
                 }
                 (Some(from_oid), Some(to_oid)) if from_oid != to_oid => {
-                    let mut diff = diff_for_commit_range(
-                        &child,
-                        Some(from_oid),
-                        to_oid,
-                        &[resolved.inner_path.as_str()],
-                    )?;
                     let mut file = commit_diff_file_for_path(
                         &child,
                         &child_paths,
-                        &mut diff,
+                        (Some(from_oid), to_oid),
                         &resolved.inner_path,
                         None,
                     )?;

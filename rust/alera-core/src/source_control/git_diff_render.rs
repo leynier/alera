@@ -101,9 +101,16 @@ pub(super) fn render_diff_for_path(
     diff: &mut Diff<'_>,
     repo_path: &str,
 ) -> Result<RenderedDiff, GitError> {
+    render_diff_where(diff, |delta| delta_matches_repo_path(delta, repo_path))
+}
+
+pub(super) fn render_diff_where(
+    diff: &mut Diff<'_>,
+    is_shown: impl Fn(&git2::DiffDelta<'_>) -> bool,
+) -> Result<RenderedDiff, GitError> {
     let mut renderer = DiffRenderer::default();
     let printed = diff.print(DiffFormat::Patch, |delta, _hunk, line| {
-        if delta_matches_repo_path(&delta, repo_path) {
+        if is_shown(&delta) {
             renderer.push(&line);
         }
         true

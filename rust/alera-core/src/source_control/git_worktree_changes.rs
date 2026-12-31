@@ -3,11 +3,13 @@ use std::path::{Component, Path, PathBuf};
 
 use git2::{Diff, Repository};
 
+use super::git_diff_changes::{
+    deltas_for_selection, diff_changes, find_change, DiffChange, DiffSelection,
+};
 use super::{
-    change_status_for_delta, delta_path, diff_file_for_area, diff_file_outside_submodules,
-    diff_for_area, git_diff_render::render_diff_for_path, old_path_for_delta,
-    selected_delta_matches_path, visible_workspace_path, DiffSelection, GitChangeArea,
-    GitChangeStatus, GitDiffFile, GitError, GitPathContext,
+    diff_file_for_area, diff_file_outside_submodules, diff_for_area,
+    git_diff_render::render_diff_deltas, visible_workspace_path, GitChangeArea, GitChangeStatus,
+    GitDiffFile, GitError, GitPathContext,
 };
 
 /// What the combined diff learns from scanning the whole repository, kept so
@@ -46,11 +48,11 @@ impl WorktreeChanges {
         let Some(selection) = selections.find(&repo_path) else {
             return Ok(None);
         };
-        let mut diff = diff_for_selection(repo, selection, area)?;
+        let diff = diff_for_selection(repo, selection, area)?;
         if changed_since_scan(&diff, selection, area)? {
             return diff_file_outside_submodules(repo, paths, workspace_file_path, area);
         }
-        diff_file_for_selection(paths, selection, area, &mut diff)
+        diff_file_for_selection(paths, selection, area, &diff)
     }
 
     fn is_in_submodule(&mut self, repo: &Repository, repo_path: &str) -> Result<bool, GitError> {
@@ -69,20 +71,8 @@ pub(super) fn selected_delta_for_area(
     file_path: &str,
     area: GitChangeArea,
 ) -> Result<Option<DiffSelection>, GitError> {
-    let diff = diff_for_area(repo, &[], area)?;
-    for delta in diff.deltas() {
-        let new_path = delta_path(&delta, false)?;
-        let old_path = old_path_for_delta(&delta)?;
-        let delta_status = delta.status();
-        if selected_delta_matches_path(delta_status, &new_path, old_path.as_deref(), file_path) {
-            return Ok(Some(DiffSelection {
-                path: new_path,
-                old_path,
-                status: change_status_for_delta(delta_status, area),
-            }));
-        }
-    }
-    Ok(None)
+    let changes = diff_changes(&diff_for_area(repo, &[], area)?, area)?;
+    Ok(find_change(&changes, file_path).map(|change| change.selection.clone()))
 }
 
 pub(super) fn diff_for_selection<'repo>(
@@ -101,9 +91,9 @@ pub(super) fn diff_file_for_selection(
     paths: &GitPathContext,
     selection: &DiffSelection,
     area: GitChangeArea,
-    diff: &mut Diff<'_>,
+    diff: &Diff<'_>,
 ) -> Result<Option<GitDiffFile>, GitError> {
-    let rendered = render_diff_for_path(diff, &selection.path)?;
+    let rendered = render_diff_deltas(diff, &deltas_for_selection(diff, selection)?)?;
     if rendered.lines.is_empty() {
         return Ok(None);
     }
@@ -153,40 +143,34 @@ fn submodule_paths(repo: &Repository) -> Result<Vec<PathBuf>, GitError> {
 }
 
 struct AreaSelections {
-    selections: Vec<DiffSelection>,
+    changes: Vec<DiffChange>,
     by_path: HashMap<String, usize>,
 }
 
 impl AreaSelections {
     fn scan(repo: &Repository, area: GitChangeArea) -> Result<Self, GitError> {
-        let diff = diff_for_area(repo, &[], area)?;
-        let mut selections = Vec::new();
+        let changes = diff_changes(&diff_for_area(repo, &[], area)?, area)?;
         let mut by_path = HashMap::new();
-        for (index, delta) in diff.deltas().enumerate() {
-            let selection = DiffSelection {
-                path: delta_path(&delta, false)?,
-                old_path: old_path_for_delta(&delta)?,
-                status: change_status_for_delta(delta.status(), area),
-            };
-            // The first delta that names a path wins, as in `selected_delta_for_area`.
-            by_path.entry(selection.path.clone()).or_insert(index);
+        // The same order as in `find_change`.
+        for (index, change) in changes.iter().enumerate() {
+            by_path
+                .entry(change.selection.path.clone())
+                .or_insert(index);
+        }
+        for (index, DiffChange { selection, .. }) in changes.iter().enumerate() {
             if selection.status == GitChangeStatus::Renamed {
                 if let Some(old_path) = &selection.old_path {
                     by_path.entry(old_path.clone()).or_insert(index);
                 }
             }
-            selections.push(selection);
         }
-        Ok(Self {
-            selections,
-            by_path,
-        })
+        Ok(Self { changes, by_path })
     }
 
     fn find(&self, repo_path: &str) -> Option<&DiffSelection> {
         self.by_path
             .get(repo_path)
-            .map(|index| &self.selections[*index])
+            .map(|index| &self.changes[*index].selection)
     }
 }
 
@@ -197,14 +181,17 @@ fn changed_since_scan(
     selection: &DiffSelection,
     area: GitChangeArea,
 ) -> Result<bool, GitError> {
-    for delta in diff.deltas() {
-        if delta_path(&delta, false)? != selection.path {
+    for change in diff_changes(diff, area)? {
+        if change.selection.path != selection.path {
             continue;
         }
-        let status = change_status_for_delta(delta.status(), area);
-        // Alone with its source, a copy of a renamed file reads as the rename.
+        let status = change.selection.status;
         return Ok(status != selection.status
-            && (selection.status, status) != (GitChangeStatus::Copied, GitChangeStatus::Renamed));
+            // Alone with its source, a copy of a renamed file reads as the rename.
+            && (selection.status, status) != (GitChangeStatus::Copied, GitChangeStatus::Renamed)
+            // Without the new place of the old file, a name that was taken again
+            // reads as a change of its type.
+            && !(selection.status == GitChangeStatus::Added && change.is_type_change()));
     }
     Ok(false)
 }

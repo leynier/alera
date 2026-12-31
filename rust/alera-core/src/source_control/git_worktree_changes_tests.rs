@@ -245,6 +245,47 @@ fn combined_diff_keeps_renames_copies_and_replaced_paths() {
     assert!(statuses.contains(&("copy.txt", GitChangeArea::Staged, GitChangeStatus::Copied)));
 }
 
+#[cfg(unix)]
+#[test]
+fn a_staged_link_in_the_place_of_a_file_is_shown_once() {
+    use GitChangeArea::Staged;
+    use GitChangeStatus::{Added, Modified, Renamed};
+    let link = |fixture: &Fixture, target: &str| {
+        let place = fixture.root().join("m.txt");
+        std::os::unix::fs::symlink(target, place).unwrap();
+        fixture.git(&["add", "-A"]);
+    };
+    for new_name in ["a.txt", "z.txt"] {
+        let fixture = Fixture::empty();
+        fixture.write("m.txt", text(20, 0));
+        fixture.commit_all();
+        fixture.git(&["mv", "m.txt", new_name]);
+        link(&fixture, new_name);
+
+        let result = assert_unchanged(&fixture.path());
+
+        let mut expected = [(new_name, Staged, Renamed), ("m.txt", Staged, Added)];
+        expected.sort_by_key(|(path, ..)| *path);
+        assert_eq!(summary(&result), expected);
+        let shown = result.files.iter().find(|file| file.path == "m.txt");
+        let shown = shown.unwrap();
+        assert_eq!(shown.removed, Some(0));
+        let target = format!("+{new_name}");
+        assert!(shown.lines.iter().any(|line| line.text == target));
+    }
+
+    let fixture = Fixture::empty();
+    fixture.write("m.txt", text(20, 0));
+    fixture.commit_all();
+    fixture.remove("m.txt");
+    link(&fixture, "elsewhere");
+    let result = assert_unchanged(&fixture.path());
+    assert_eq!(summary(&result), [("m.txt", Staged, Modified)]);
+    let shown = &result.files[0];
+    assert_eq!(shown.removed, Some(20));
+    assert!(shown.lines.iter().any(|line| line.text == "+elsewhere"));
+}
+
 #[test]
 fn combined_diff_keeps_conflicts() {
     let fixture = Fixture::with_files(6);
