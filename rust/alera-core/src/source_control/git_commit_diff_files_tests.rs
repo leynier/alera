@@ -1,9 +1,9 @@
 use std::path::Path;
 
-use git2::{IndexEntry, IndexTime, Oid, Repository, Signature};
+use git2::{Delta, DiffDelta, IndexEntry, IndexTime, Oid, Repository, Signature};
 
-use super::super::git_diff_render::{LOADED_DELTAS, MAX_DIFF_PATCH_BYTES};
-use super::super::{commit_diff_file_for_path, diff_for_commit_range};
+use super::super::git_diff_render::{render_diff_where, LOADED_DELTAS, MAX_DIFF_PATCH_BYTES};
+use super::super::{git_commit_compare, git_commit_diff, GitChangeStatus, GitDiffLineKind};
 use super::*;
 
 const FILE: u32 = 0o100644;
@@ -63,24 +63,39 @@ fn commit(repo: &Repository, entries: &[Entry<'_>], parents: &[Oid]) -> Oid {
     .unwrap()
 }
 
-/// The previous algorithm: search and print the whole diff again for each file.
+/// The slow way: print the whole diff again for each change, and keep the lines
+/// of the deltas with its exact name.
 fn whole_diff_per_file(
-    repo: &Repository,
     paths: &GitPathContext,
     diff: &mut Diff<'_>,
 ) -> Result<GitDiffResult, GitError> {
+    let exact_name = |delta: &DiffDelta<'_>| {
+        let file = if delta.status() == Delta::Deleted {
+            delta.old_file()
+        } else {
+            delta.new_file()
+        };
+        file.path_bytes().unwrap().to_vec()
+    };
     let mut files = Vec::new();
     let mut total_bytes = 0usize;
     let mut truncated = false;
-    for selection in commit_diff_selections(diff)? {
-        let Some(file) = commit_diff_file_for_path(
-            repo,
-            paths,
-            diff,
-            &selection.path,
-            selection.old_path.as_deref(),
-        )?
-        else {
+    let deltas = diff.deltas().collect::<Vec<_>>();
+    let deltas = deltas
+        .iter()
+        .map(|delta| (exact_name(delta), delta.status()))
+        .collect::<Vec<_>>();
+    for (position, change) in diff_changes(diff, GitChangeArea::Staged)?
+        .iter()
+        .enumerate()
+    {
+        let (name, _) = &deltas[change.deltas[0]];
+        // One change for each name, at the place of its first delta.
+        let earlier = &deltas[..change.deltas[0]];
+        assert!(!earlier.iter().any(|(other, _)| other == name));
+        assert!(position <= change.deltas[0]);
+        let rendered = render_diff_where(diff, |delta| exact_name(delta) == *name)?;
+        let Some(file) = commit_diff_file(paths, &change.selection, rendered) else {
             continue;
         };
         if append_combined_diff_file(&mut files, &mut total_bytes, &mut truncated, file) {
@@ -97,7 +112,7 @@ fn render(repo: &Repository, from: Option<Oid>, to: Oid) -> GitDiffResult {
     let mut results = ["pkg/app", ""].map(|folder| {
         let paths = workspace(folder);
         let mut diff = diff_for_commit_range(repo, from, to, &[]).unwrap();
-        let expected = whole_diff_per_file(repo, &paths, &mut diff).unwrap();
+        let expected = whole_diff_per_file(&paths, &mut diff).unwrap();
         let diff = diff_for_commit_range(repo, from, to, &[]).unwrap();
         let actual = commit_diff_files(&paths, &diff).unwrap();
         assert_eq!(
@@ -181,19 +196,108 @@ fn each_file_matches_the_whole_diff_rendering() {
     assert!(render(&repo, Some(other), other).files.is_empty());
 }
 
+fn summary(files: &[GitDiffFile]) -> Vec<(&str, Option<&str>, GitChangeStatus)> {
+    files
+        .iter()
+        .map(|file| (file.path.as_str(), file.old_path.as_deref(), file.status))
+        .collect()
+}
+
+fn changed_lines(file: &GitDiffFile) -> Vec<&str> {
+    let lines = file.lines.iter();
+    lines
+        .filter(|line| line.kind != GitDiffLineKind::Header)
+        .map(|line| line.text.as_str())
+        .filter(|line| line.starts_with(['+', '-']))
+        .collect()
+}
+
+/// The full diff, after checking that the list of changes has the same files and
+/// that each one opens alone as the full diff shows it.
+fn full_diff_like_each_file(repo: &Repository, from: Oid, to: Oid) -> Vec<GitDiffFile> {
+    let root = repo.workdir().unwrap().to_str().unwrap().to_string();
+    let files = render(repo, Some(from), to).files;
+    let list = git_commit_compare(root.clone(), to.to_string()).unwrap();
+    let list = list.entries.iter();
+    let list = list.map(|entry| (entry.path.as_str(), entry.old_path.as_deref(), entry.status));
+    assert_eq!(list.collect::<Vec<_>>(), summary(&files));
+    for file in &files {
+        let alone = git_commit_diff(
+            root.clone(),
+            to.to_string(),
+            Some(from.to_string()),
+            Some(file.path.clone()),
+            file.old_path.clone(),
+        );
+        assert_eq!(
+            serde_json::to_value(&alone.unwrap().files).unwrap(),
+            serde_json::to_value([file]).unwrap()
+        );
+    }
+    files
+}
+
 #[test]
-fn type_change_beside_a_rename_matches_the_whole_diff_rendering() {
+fn a_link_in_the_place_of_a_renamed_file_is_shown_once() {
+    use GitChangeStatus::{Added, Renamed};
     let (_dir, repo) = fixture();
     let body = numbered(40, 1);
     let root = commit(&repo, &[(b"m.txt", FILE, &body)], &[]);
-    for renamed in [b"a.txt", b"z.txt"] {
+    for new_name in ["a.txt", "z.txt"] {
         let next = commit(
             &repo,
-            &[(b"m.txt", SYMLINK, b"target"), (renamed, FILE, &body)],
+            &[
+                (b"m.txt", SYMLINK, new_name.as_bytes()),
+                (new_name.as_bytes(), FILE, &body),
+            ],
             &[root],
         );
-        assert_eq!(render(&repo, Some(root), next).files.len(), 2);
+        let files = full_diff_like_each_file(&repo, root, next);
+        let mut expected = [(new_name, Some("m.txt"), Renamed), ("m.txt", None, Added)];
+        expected.sort_by_key(|(path, ..)| *path);
+        assert_eq!(summary(&files), expected);
+        let link = files.iter().find(|file| file.path == "m.txt").unwrap();
+        assert_eq!(changed_lines(link), [format!("+{new_name}")]);
     }
+}
+
+#[test]
+fn a_file_that_became_a_link_is_one_modified_file() {
+    let (_dir, repo) = fixture();
+    let body = numbered(3, 1);
+    let file = commit(&repo, &[(b"m.txt", FILE, &body)], &[]);
+    let link = commit(&repo, &[(b"m.txt", SYMLINK, b"target")], &[file]);
+    let back = commit(&repo, &[(b"m.txt", FILE, &body)], &[link]);
+    let (added, removed) = (["+target"], ["-target"]);
+    let text = |sign: &str| {
+        let lines = std::str::from_utf8(&body).unwrap().lines();
+        lines
+            .map(|line| format!("{sign}{line}"))
+            .collect::<Vec<_>>()
+    };
+    for (from, to, lines) in [
+        (file, link, [text("-"), added.map(String::from).to_vec()]),
+        (link, back, [removed.map(String::from).to_vec(), text("+")]),
+    ] {
+        let files = full_diff_like_each_file(&repo, from, to);
+        assert_eq!(
+            summary(&files),
+            [("m.txt", None, GitChangeStatus::Modified)]
+        );
+        assert_eq!(changed_lines(&files[0]), lines.concat());
+    }
+}
+
+#[test]
+fn names_that_are_shown_as_the_same_text_keep_their_own_changes() {
+    let (_dir, repo) = fixture();
+    let root = commit(&repo, &[(b"bad\xfe", FILE, b"1\n")], &[]);
+    let next = commit(&repo, &[(b"bad\xff", FILE, b"other\n")], &[root]);
+    let files = render(&repo, Some(root), next).files;
+    let statuses = files.iter().map(|file| file.status).collect::<Vec<_>>();
+    assert_eq!(statuses, [GitChangeStatus::Deleted, GitChangeStatus::Added]);
+    assert_eq!((files[0].added, files[0].removed), (Some(0), Some(1)));
+    assert_eq!((files[1].added, files[1].removed), (Some(1), Some(0)));
 }
 
 #[test]
