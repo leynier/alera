@@ -61,6 +61,6 @@ Actions confirm in a toast such as "Committed", "Branch published", or "Switched
 ## Limits
 
 - Fetch, pull, and push run `git` with your credential helper and cannot answer a password prompt, so keep credentials in a helper or your SSH agent.
-- Commits are written by Alera's built-in Git library: hooks such as `pre-commit` do not run and commits are not signed. Commit from a terminal when you need either.
+- Commits run `git` too, with the hooks, Git LFS, and signing of the repository. A hook that fails stops the commit and its output is shown. Nothing can answer a passphrase prompt in a terminal, so unlock a signing key in its agent first.
 - There is no conflict editor. Resolve conflicts in a terminal or hand them to an agent.
 - For a workspace on a [remote host](/docs/remote-hosts), everything runs on that host.
