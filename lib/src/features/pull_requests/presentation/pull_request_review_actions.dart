@@ -22,8 +22,12 @@ class const _PullRequestReviewActions({
       _PullRequestReviewActionsState();
 }
 
-class _PullRequestReviewActionsState extends State<_PullRequestReviewActions> {
+class _PullRequestReviewActionsState extends State<_PullRequestReviewActions>
+    with SubjectBoundQuestions<_PullRequestReviewActions> {
   _PullRequestReviewAction? _selectedAction;
+
+  @override
+  Object questionSubject(_PullRequestReviewActions widget) => widget.review.url;
 
   List<_PullRequestReviewAction> get _availableActions {
     final review = widget.review;
@@ -165,12 +169,15 @@ class _PullRequestReviewActionsState extends State<_PullRequestReviewActions> {
 
   Future<void> _confirmMerge(ReviewMergeMethod method) async {
     final onMerge = widget.onMerge;
-    if (await confirmPullRequestMerge(
-      context,
-      review: widget.review,
-      stack: widget.stack,
-      method: method,
-    )) {
+    final confirmed = await askAboutSubject(
+      () => confirmPullRequestMerge(
+        context,
+        review: widget.review,
+        stack: widget.stack,
+        method: method,
+      ),
+    );
+    if (confirmed == true) {
       await onMerge(method);
     }
   }
@@ -183,15 +190,17 @@ class _PullRequestReviewActionsState extends State<_PullRequestReviewActions> {
         stack!.entries.any(
           (entry) => entry.position > currentPosition && entry.review.isOpen,
         );
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (_) => AleraConfirmDialog(
-        title: 'Close Pull Request #${widget.review.number}?',
-        message: hasOpenMembersAbove
-            ? 'This will close the pull request without merging it and block the open stack members above it until the chain is repaired.'
-            : 'This will close the pull request without merging it.',
-        confirmLabel: 'Close Pull Request',
-        destructive: true,
+    final confirmed = await askAboutSubject(
+      () => showDialog<bool>(
+        context: context,
+        builder: (_) => AleraConfirmDialog(
+          title: 'Close Pull Request #${widget.review.number}?',
+          message: hasOpenMembersAbove
+              ? 'This will close the pull request without merging it and block the open stack members above it until the chain is repaired.'
+              : 'This will close the pull request without merging it.',
+          confirmLabel: 'Close Pull Request',
+          destructive: true,
+        ),
       ),
     );
     if (confirmed == true) {
@@ -200,15 +209,17 @@ class _PullRequestReviewActionsState extends State<_PullRequestReviewActions> {
   }
 
   Future<void> _confirmUnlink() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (_) => AleraConfirmDialog(
-        title: 'Unlink Pull Request #${widget.review.number}?',
-        message:
-            'This will remove the pull request link from this workspace. '
-            'The pull request on ${widget.review.provider.label} will not be '
-            'changed.',
-        confirmLabel: 'Unlink Pull Request',
+    final confirmed = await askAboutSubject(
+      () => showDialog<bool>(
+        context: context,
+        builder: (_) => AleraConfirmDialog(
+          title: 'Unlink Pull Request #${widget.review.number}?',
+          message:
+              'This will remove the pull request link from this workspace. '
+              'The pull request on ${widget.review.provider.label} will not be '
+              'changed.',
+          confirmLabel: 'Unlink Pull Request',
+        ),
       ),
     );
     if (confirmed == true) {
@@ -218,11 +229,14 @@ class _PullRequestReviewActionsState extends State<_PullRequestReviewActions> {
 
   Future<void> _confirmDraftStatus({required bool draft}) async {
     final onChanged = widget.onDraftStatusChanged;
-    if (await confirmPullRequestDraftStatus(
-      context,
-      review: widget.review,
-      draft: draft,
-    )) {
+    final confirmed = await askAboutSubject(
+      () => confirmPullRequestDraftStatus(
+        context,
+        review: widget.review,
+        draft: draft,
+      ),
+    );
+    if (confirmed == true) {
       await onChanged(draft);
     }
   }

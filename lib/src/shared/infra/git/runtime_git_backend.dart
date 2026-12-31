@@ -442,8 +442,14 @@ class RuntimeGitBackend
   Future<void> stash(String path) => _request('git.stash', path);
 
   @override
-  Future<void> stashPop({required String path, required int stashIndex}) =>
-      _request('git.stashPop', path, {'stashIndex': stashIndex});
+  Future<void> stashPop({
+    required String path,
+    required int stashIndex,
+    required String stashOid,
+  }) => _request('git.stashPop', path, {
+    'stashIndex': stashIndex,
+    'stashOid': stashOid,
+  });
 
   @override
   Future<Object?> _request(

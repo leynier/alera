@@ -1,9 +1,15 @@
-use git2::{ErrorCode, RepositoryState, Signature, StashFlags};
+use git2::{ErrorCode, RepositoryState};
 
 use super::{open_repo, GitError, GitErrorKind};
+use crate::source_control::transfer_stash::{save_transfer_stash, take_stashed_changes, Take};
+use crate::source_control::unsaved_places::{
+    check_stash, is_left_out, left_out_files, prepare_unstash, reject_move_over_unsaved_files,
+    repositories_inside, stash_pop::pop_stash,
+};
+use crate::source_control::working_tree_left::quoted;
 
 /// Stashes staged, unstaged, and untracked files. Returns whether a stash was
-/// created. Ignored files stay in place.
+/// created. Ignored files and other repositories stay in place.
 pub fn stash_include_untracked(path: &str) -> Result<bool, GitError> {
     Ok(stash_for_handoff(path)?.is_some())
 }
@@ -23,6 +29,29 @@ pub fn validate_handoff_state(path: &str) -> Result<(), GitError> {
     Ok(())
 }
 
+/// Everything that can refuse to move the local changes of [path], for a check
+/// before anything of the move is written down. [destination] exists already
+/// when the changes go to the main checkout.
+pub fn validate_handoff_changes(path: &str, destination: Option<&str>) -> Result<(), GitError> {
+    let source = open_repo(path)?;
+    check_stash(&source, true)?;
+    let Some(destination) = destination else {
+        return Ok(());
+    };
+    // The source goes away after the move, with everything that stays in it.
+    let repositories = repositories_inside(&source)?;
+    if !repositories.is_empty() {
+        return Err(GitError::new(
+            GitErrorKind::Conflict,
+            format!(
+                "Nothing was moved, because this worktree holds other repositories: {}. Move them to a safe location first.",
+                quoted(&repositories)
+            ),
+        ));
+    }
+    reject_move_over_unsaved_files(&source, &open_repo(destination)?)
+}
+
 /// The OID belongs to this operation even if another worktree adds a stash.
 pub fn stash_for_handoff(path: &str) -> Result<Option<String>, GitError> {
     validate_handoff_state(path)?;
@@ -33,16 +62,12 @@ pub fn stash_for_handoff(path: &str) -> Result<Option<String>, GitError> {
             "finish or abort the in-progress git operation before moving work",
         ));
     }
-    let signature = Signature::now("Alera", "alera@example.com").map_err(GitError::from_git2)?;
-    match repo.stash_save(
-        &signature,
-        "alera handoff recovery (includes index and untracked files)",
-        Some(StashFlags::INCLUDE_UNTRACKED),
-    ) {
-        Ok(oid) => Ok(Some(oid.to_string())),
-        Err(error) if error.code() == ErrorCode::NotFound => Ok(None),
-        Err(error) => Err(GitError::from_git2(error)),
+    let message = "alera handoff recovery (includes index and untracked files)";
+    let stash = save_transfer_stash(&mut repo, message)?;
+    if let Some(stash) = stash {
+        take_stashed_changes(&repo, stash, None, Take::New)?;
     }
+    Ok(stash.map(|stash| stash.to_string()))
 }
 
 /// Apply an immutable stash commit. libgit2 only exposes stack-index application.
@@ -57,6 +82,7 @@ pub fn apply_handoff_stash(path: &str, oid: &str) -> Result<(), GitError> {
             "Invalid handoff recovery stash",
         ));
     }
+    prepare_unstash(&repo, &commit)?;
     crate::git_cli::git_in_dir(
         std::path::Path::new(path),
         &["stash", "apply", "--index", &expected.to_string()],
@@ -79,11 +105,11 @@ pub fn validate_handoff_removal(path: &str) -> Result<(), GitError> {
         .include_ignored(true)
         .include_untracked(true)
         .recurse_untracked_dirs(true);
-    if !repo
+    let statuses = repo
         .statuses(Some(&mut options))
-        .map_err(GitError::from_git2)?
-        .is_empty()
-    {
+        .map_err(GitError::from_git2)?;
+    let left_out = left_out_files(&repo)?;
+    if !statuses.iter().all(|entry| is_left_out(&left_out, &entry)) {
         return Err(GitError::new(GitErrorKind::Conflict,
             format!("Worktree {path} contains local or ignored files. Move them to a safe location before removing it; nothing was deleted")));
     }
@@ -110,8 +136,9 @@ pub fn stash_pop(path: &str) -> Result<(), GitError> {
     let mut repo = open_repo(path)?;
     let mut options = git2::StashApplyOptions::new();
     options.reinstantiate_index();
-    repo.stash_pop(0, Some(&mut options))
-        .map_err(GitError::from_git2)
+    let latest = repo.find_reference("refs/stash");
+    let stash = latest.and_then(|latest| latest.peel_to_commit().map(|stash| stash.id()));
+    pop_stash(&mut repo, stash.map_err(GitError::from_git2)?, &mut options)
 }
 
 /// Detaches HEAD at the current commit without touching the index or files.

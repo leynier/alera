@@ -88,7 +88,9 @@ class const _WorkspacePaneMenuButton({
   Widget build(BuildContext context) {
     return AleraIconButton(
       tooltip: 'Pane Actions',
-      onPressed: () => unawaited(_openMenu(context)),
+      onPressed: () => unawaited(
+        askAboutEnclosingSubject(context, () => _openMenu(context)),
+      ),
       icon: AleraIcons.more,
       minSize: 28,
     );
@@ -203,8 +205,12 @@ class const _WorkspacePanelToolChip({
   Widget build(BuildContext context) {
     final color = active ? AleraTokens.foreground : AleraTokens.foregroundMuted;
     return GestureDetector(
-      onSecondaryTapDown: (details) =>
-          unawaited(_openMenu(context, details.globalPosition)),
+      onSecondaryTapDown: (details) => unawaited(
+        askAboutEnclosingSubject(
+          context,
+          () => _openMenu(context, details.globalPosition),
+        ),
+      ),
       child: Material(
         color: active ? AleraTokens.surfaceElevated : AleraTokens.surface,
         borderRadius: BorderRadius.circular(AleraTokens.radiusSm),
@@ -359,7 +365,9 @@ class const _WorkspacePanelAddButton({
       minSize: 28,
       hoverColor: AleraTokens.surfaceElevated,
       borderRadius: AleraTokens.radiusSm,
-      onPressed: () => unawaited(_openMenu(context)),
+      onPressed: () => unawaited(
+        askAboutEnclosingSubject(context, () => _openMenu(context)),
+      ),
     );
   }
 }

@@ -346,6 +346,7 @@ fn parse_list_output(stdout: &str, relative_path: &str) -> Result<Vec<WorkspaceE
             format!("{relative_path}/{name}")
         };
         entries.push(WorkspaceExplorerEntry {
+            exact_relative_path: child.clone().into(),
             relative_path: child,
             name: name.to_string(),
             kind,

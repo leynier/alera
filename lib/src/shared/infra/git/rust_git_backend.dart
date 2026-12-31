@@ -460,6 +460,15 @@ class const RustGitBackend()
   Future<void> stash(String path) => _guard(() => rust.gitStash(path: path));
 
   @override
-  Future<void> stashPop({required String path, required int stashIndex}) =>
-      _guard(() => rust.gitStashPop(path: path, stashIndex: stashIndex));
+  Future<void> stashPop({
+    required String path,
+    required int stashIndex,
+    required String stashOid,
+  }) => _guard(
+    () => rust.gitStashPop(
+      path: path,
+      stashIndex: stashIndex,
+      stashOid: stashOid,
+    ),
+  );
 }

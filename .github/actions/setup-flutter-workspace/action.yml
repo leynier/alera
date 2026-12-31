@@ -57,6 +57,13 @@ runs:
       with:
         paths: ${{ inputs.submodules }}
 
+    # flutter-action unpacks the SDK with unzip, which the Windows runner image
+    # no longer has in Git Bash.
+    - name: Make unzip available on Windows
+      if: runner.os == 'Windows'
+      shell: bash
+      run: command -v unzip || choco install unzip --version 6.0 --yes --no-progress
+
     # Track patches within the compatible release line without moving every
     # platform's SDK cache when a new Flutter minor release ships.
     - name: Setup Flutter

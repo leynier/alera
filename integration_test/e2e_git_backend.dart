@@ -332,5 +332,6 @@ class const E2eGitBackend() implements GitBackend {
   Future<void> stashPop({
     required String path,
     required int stashIndex,
+    required String stashOid,
   }) async {}
 }

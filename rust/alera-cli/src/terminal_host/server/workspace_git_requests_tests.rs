@@ -238,3 +238,34 @@ fn workspace_details_rpc_keeps_comparison_and_selected_commit_consistent() {
     .unwrap();
     assert!(committed.as_str().is_some());
 }
+
+#[test]
+fn stash_pop_takes_the_commit_of_the_stash_that_was_shown() {
+    use super::super::mobile_source_control_snapshot::tests::{init_repo, run_git};
+    let repo = tempfile::tempdir().unwrap();
+    init_repo(repo.path());
+    let path = repo.path().to_string_lossy().into_owned();
+    let stash = |content: &str| {
+        std::fs::write(repo.path().join("tracked.txt"), content).unwrap();
+        run_git(repo.path(), &["stash", "push", "-q"]);
+    };
+    stash("two\n");
+    let shown = run_git_verb("git.listStashes", path.clone(), &json!({})).unwrap();
+    stash("three\n");
+
+    // The stash moved to the second place, and is still the one that is meant.
+    let payload = json!({ "stashIndex": 0, "stashOid": shown[0]["oid"] });
+    run_git_verb("git.stashPop", path.clone(), &payload).unwrap();
+    let content = || std::fs::read_to_string(repo.path().join("tracked.txt")).unwrap();
+    assert_eq!(content(), "two\n");
+    let error = run_git_verb("git.stashPop", path.clone(), &payload).unwrap_err();
+    assert!(
+        error.to_string().contains("not in the list any more"),
+        "{error}"
+    );
+    run_git(repo.path(), &["checkout", "-q", "tracked.txt"]);
+
+    // An older hub knows only the place.
+    run_git_verb("git.stashPop", path, &json!({ "stashIndex": 0 })).unwrap();
+    assert_eq!(content(), "three\n");
+}

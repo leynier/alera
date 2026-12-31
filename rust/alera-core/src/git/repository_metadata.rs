@@ -1,4 +1,5 @@
 use super::{head_branch_name, open_repo, GitError};
+use crate::source_control::unsaved_places::{is_left_out, left_out_files};
 
 pub fn current_branch(path: &str) -> Result<String, GitError> {
     Ok(head_branch_name(&open_repo(path)?))
@@ -39,6 +40,26 @@ pub fn is_worktree_clean(path: &str) -> Result<bool, GitError> {
         .map_err(GitError::from_git2)?
         .is_empty();
     Ok(clean)
+}
+
+/// Like [is_worktree_clean], for a checkout whose changes were moved: other
+/// repositories inside it stay there.
+pub fn has_no_changes_to_move(path: &str) -> Result<bool, GitError> {
+    let repo = open_repo(path)?;
+    let mut options = git2::StatusOptions::new();
+    options.include_untracked(true).recurse_untracked_dirs(true);
+    let statuses = repo
+        .statuses(Some(&mut options))
+        .map_err(GitError::from_git2)?;
+    // Git lists a folder only when it is another repository.
+    let is_repository = |entry: &git2::StatusEntry<'_>| {
+        entry.status() == git2::Status::WT_NEW && entry.path_bytes().ends_with(b"/")
+    };
+    let left_out = left_out_files(&repo)?;
+    let is_clean = statuses
+        .iter()
+        .all(|entry| is_repository(&entry) || is_left_out(&left_out, &entry));
+    Ok(is_clean)
 }
 
 pub fn repository_remote_url(path: &str) -> Result<Option<String>, GitError> {

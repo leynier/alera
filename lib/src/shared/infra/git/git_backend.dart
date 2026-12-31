@@ -301,5 +301,12 @@ abstract interface class GitBackend {
   /// Stashes tracked changes for the repository containing [path].
   Future<void> stash(String path);
 
-  Future<void> stashPop({required String path, required int stashIndex});
+  /// Pops the stash [stashOid], also when it is not at [stashIndex] any more:
+  /// every checkout of the repository can change the list after it was read. An
+  /// older runtime knows only the place.
+  Future<void> stashPop({
+    required String path,
+    required int stashIndex,
+    required String stashOid,
+  });
 }

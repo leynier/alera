@@ -65,6 +65,30 @@ void main() {
     );
   });
 
+  test('stash pop sends the commit that the list showed', () async {
+    final client = _FakeRuntimeHostClient()
+      ..responses['git.listStashes'] = <Object?>[
+        <String, Object?>{
+          'index': 1,
+          'reference': 'stash@{1}',
+          'message': 'wip',
+          'oid': 'abc123',
+        },
+      ];
+    final backend = RuntimeGitBackend(client, workspaceId: 'workspace-1');
+
+    final stash = (await backend.listStashes('/remote/checkout')).single;
+    await backend.stashPop(
+      path: '/remote/checkout',
+      stashIndex: stash.index,
+      stashOid: stash.oid,
+    );
+
+    final payload = client.payloads['git.stashPop']!.single;
+    expect(payload['stashIndex'], 1);
+    expect(payload['stashOid'], 'abc123');
+  });
+
   test('history decodes refs and epoch millisecond timestamps', () async {
     final client = _FakeRuntimeHostClient()
       ..responses['git.history'] = <String, Object?>{
