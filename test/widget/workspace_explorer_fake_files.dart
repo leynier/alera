@@ -33,6 +33,7 @@ class _FakeWorkspaceFileService({
       <String, Completer<void>>{};
   final List<String> projectionCallDirectories = <String>[];
   int _projectionCallCount = 0;
+  int get projectionCallCount => _projectionCallCount;
   final List<Completer<void>> watcherUpdateGates = <Completer<void>>[];
   int watcherUpdateCallCount = 0;
   int startWatcherCalls = 0;

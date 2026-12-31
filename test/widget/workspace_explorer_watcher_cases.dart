@@ -96,15 +96,10 @@ void _registerWorkspaceExplorerWatcherTests() {
     expect(firstDirectory, anyOf('one', 'two'));
     (firstDirectory == 'one' ? oneProjectionGate : twoProjectionGate)
         .complete();
-    await tester.pump();
-
-    expect(service.projectionCallDirectories, hasLength(2));
-    final secondDirectory = service.projectionCallDirectories.last;
-    expect(secondDirectory, isNot(firstDirectory));
-    (secondDirectory == 'one' ? oneProjectionGate : twoProjectionGate)
-        .complete();
     await tester.pumpAndSettle();
 
+    // Both were waiting, so one projection added them.
+    expect(service.projectionCallDirectories, hasLength(1));
     expect(find.text('first.dart'), findsOneWidget);
     expect(find.text('second.dart'), findsOneWidget);
   });

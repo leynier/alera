@@ -39,26 +39,14 @@ extension _WorkspaceExplorerRefresh on _WorkspaceExplorerState {
     if (!_isCurrentExplorerGeneration(generation)) {
       return;
     }
-    final loadedDirectories =
-        _childrenByDirectory.keys
-            .where((relativePath) => relativePath.isNotEmpty)
-            .toList(growable: false)
-          ..sort(_compareDirectoryDepth);
+    final loadedDirectories = _childrenByDirectory.keys.toList(growable: false);
     _setLoading(true);
     try {
       _resetExplorerProjection();
       await _refreshGitStatusSnapshot(generation: generation);
       await _syncWatchedDirectories(generation: generation);
       await _loadDirectory('', generation: generation);
-      for (final relativePath in loadedDirectories) {
-        if (!_isCurrentExplorerGeneration(generation)) {
-          return;
-        }
-        if (!_isDirectoryEntry(_entryByPath[relativePath])) {
-          continue;
-        }
-        await _loadDirectory(relativePath, generation: generation);
-      }
+      await _loadDirectories(loadedDirectories, generation: generation);
       if (!_isCurrentExplorerGeneration(generation)) {
         return;
       }
@@ -99,6 +87,56 @@ extension _WorkspaceExplorerRefresh on _WorkspaceExplorerState {
     await _revealPendingPath(generation: generation);
   }
 
+  /// Lists one depth of folders after the other and projects each depth once:
+  /// every projection sends all loaded entries through the bridge and back.
+  Future<void> _loadDirectories(
+    Iterable<String> relativePaths, {
+    required int generation,
+    bool skipFailures = false,
+  }) async {
+    final pathsByDepth = SplayTreeMap<int, List<String>>();
+    for (final path in relativePaths) {
+      pathsByDepth.putIfAbsent(_directoryDepth(path), () => []).add(path);
+    }
+    for (final paths in pathsByDepth.values) {
+      final childrenByPath = <String, List<native.WorkspaceFileEntry>>{};
+      for (final path in paths) {
+        if (!_isDirectoryEntry(_entryByPath[path]) ||
+            _childrenByDirectory.containsKey(path)) {
+          continue;
+        }
+        try {
+          childrenByPath[path] = await _listDirectory(path);
+        } catch (_) {
+          if (!skipFailures) {
+            rethrow;
+          }
+        }
+        if (!_isCurrentExplorerGeneration(generation)) {
+          return;
+        }
+      }
+      await Future.wait(<Future<void>>[
+        for (final MapEntry(:key, :value) in childrenByPath.entries)
+          _replaceDirectoryChildren(key, value, generation: generation),
+      ]);
+      if (!_isCurrentExplorerGeneration(generation)) {
+        return;
+      }
+    }
+  }
+
+  Iterable<String> _withAncestors(String relativePath) sync* {
+    for (
+      var end = relativePath.indexOf('/');
+      end >= 0;
+      end = relativePath.indexOf('/', end + 1)
+    ) {
+      yield relativePath.substring(0, end);
+    }
+    yield relativePath;
+  }
+
   Future<void> _restoreSession({required int generation}) async {
     if (!_isCurrentExplorerGeneration(generation)) {
       return;
@@ -108,28 +146,14 @@ extension _WorkspaceExplorerRefresh on _WorkspaceExplorerState {
       _sessionReady = true;
       return;
     }
-    final paths =
-        session.expandedRelativePaths
-            .where((relativePath) => relativePath.isNotEmpty)
-            .toList(growable: false)
-          ..sort(_compareDirectoryDepth);
-    for (final relativePath in paths) {
-      if (!_isCurrentExplorerGeneration(generation)) {
-        return;
-      }
-      try {
-        await _ensureAncestorsLoaded(relativePath, generation: generation);
-        if (!_isCurrentExplorerGeneration(generation)) {
-          return;
-        }
-        if (_isDirectoryEntry(_entryByPath[relativePath]) &&
-            !_childrenByDirectory.containsKey(relativePath)) {
-          await _loadDirectory(relativePath, generation: generation);
-        }
-      } catch (_) {
-        continue;
-      }
-    }
+    final paths = session.expandedRelativePaths
+        .where((relativePath) => relativePath.isNotEmpty)
+        .toList(growable: false);
+    await _loadDirectories(
+      <String>{for (final path in paths) ..._withAncestors(path)},
+      generation: generation,
+      skipFailures: true,
+    );
     if (!_isCurrentExplorerGeneration(generation)) {
       return;
     }
@@ -153,82 +177,6 @@ extension _WorkspaceExplorerRefresh on _WorkspaceExplorerState {
       return;
     }
     await _bootstrapExplorer(generation: generation);
-  }
-
-  Future<void> _replaceDirectoryChildren(
-    String relativePath,
-    List<native.WorkspaceFileEntry> children, {
-    int? generation,
-  }) {
-    final operationGeneration = generation ?? _explorerGeneration;
-    if (!_isCurrentExplorerGeneration(operationGeneration)) {
-      return Future<void>.value();
-    }
-    final waiter = Completer<void>();
-    final pending = _pendingDirectoryReplacements[relativePath];
-    if (pending != null && pending.generation == operationGeneration) {
-      pending.children = children;
-      pending.waiters.add(waiter);
-    } else {
-      pending?.complete();
-      _pendingDirectoryReplacements[relativePath] =
-          _PendingExplorerDirectoryReplacement(
-            generation: operationGeneration,
-            children: children,
-            waiters: <Completer<void>>[waiter],
-          );
-    }
-    if (!_directoryReplacementRunning) {
-      _directoryReplacementRunning = true;
-      unawaited(_drainDirectoryReplacementQueue());
-    }
-    return waiter.future;
-  }
-
-  Future<void> _drainDirectoryReplacementQueue() async {
-    try {
-      while (_pendingDirectoryReplacements.isNotEmpty) {
-        final relativePath = _pendingDirectoryReplacements.keys.first;
-        final pending = _pendingDirectoryReplacements.remove(relativePath)!;
-        final projectionRequestId = ++_projectionRequestId;
-        try {
-          if (!_isCurrentExplorerGeneration(pending.generation)) {
-            pending.complete();
-            continue;
-          }
-          final projection = await _workspaceFiles.projectExplorerTree(
-            workspaceName: widget.workspace.name,
-            workspacePath: widget.workspace.path,
-            directories: _directorySnapshots(),
-            replacement: native.WorkspaceExplorerDirectoryChildren(
-              relativePath: relativePath,
-              children: pending.children,
-            ),
-          );
-          if (_isCurrentExplorerGeneration(pending.generation) &&
-              projectionRequestId == _projectionRequestId) {
-            _applyProjection(projection);
-            unawaited(_syncWatchedDirectories(generation: pending.generation));
-          }
-          pending.complete();
-        } catch (error, stackTrace) {
-          pending.completeError(error, stackTrace);
-        }
-      }
-    } finally {
-      _directoryReplacementRunning = false;
-      if (_pendingDirectoryReplacements.isNotEmpty && mounted) {
-        _directoryReplacementRunning = true;
-        unawaited(_drainDirectoryReplacementQueue());
-      }
-    }
-  }
-
-  void _resetPendingDirectoryReplacements() {
-    for (final pending in _pendingDirectoryReplacements.values) {
-      pending.complete();
-    }
-    _pendingDirectoryReplacements.clear();
   }
 
   void _resetPendingWatcherUpdate() {
