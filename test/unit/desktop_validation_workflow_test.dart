@@ -69,7 +69,7 @@ void main() {
     expect(
       {for (final row in platforms) row['platform']: row['os']},
       {
-        'linux': 'ubuntu-latest',
+        'linux': 'ubuntu-24.04',
         'macos': 'macos-latest',
         'windows': 'windows-latest',
       },

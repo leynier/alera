@@ -49,7 +49,8 @@ void main() {
     final temp = await Directory.systemTemp.createTemp('alera-linux-package-');
     addTearDown(() => temp.deleteSync(recursive: true));
     final bundle = Directory(p.join(temp.path, 'bundle'))..createSync();
-    File(p.join(bundle.path, 'alera')).writeAsStringSync('binary');
+    File(p.join(bundle.path, 'alera'))
+        .writeAsStringSync('binary for GLIBC_2.39');
     final output = Directory(p.join(temp.path, 'output'))..createSync();
     final fakeBin = Directory(p.join(temp.path, 'bin'))..createSync();
     final capturedSpec = File(p.join(temp.path, 'alera.spec'));
@@ -103,6 +104,25 @@ printf 'rpm fixture\\n' >"\$topdir/RPMS/x86_64/alera-test.rpm"
       File(p.join(output.path, 'alera-1.2.3-rc.0-linux.rpm')).lengthSync(),
       greaterThan(0),
     );
+  }, skip: !Platform.isLinux);
+
+  test('refuses a build that needs a newer glibc than we support', () async {
+    final temp = await Directory.systemTemp.createTemp('alera-linux-glibc-');
+    addTearDown(() => temp.deleteSync(recursive: true));
+    Future<ProcessResult> verify() => Process.run('bash', <String>[
+      'tool/release/verify_linux_glibc.sh',
+      temp.path,
+    ]);
+
+    // Nothing to look at is not a proof.
+    expect((await verify()).exitCode, isNot(0));
+    File(p.join(temp.path, 'app')).writeAsStringSync('GLIBC_2.4 GLIBC_2.39');
+    expect((await verify()).exitCode, 0);
+    File(p.join(temp.path, 'plugin.so')).writeAsStringSync('GLIBC_2.43');
+    final refused = await verify();
+    expect(refused.exitCode, isNot(0));
+    expect(refused.stderr, contains('plugin.so needs glibc 2.43'));
+    expect(refused.stderr, isNot(contains('/app needs')));
   }, skip: !Platform.isLinux);
 
   group('build_linux_repositories.sh', () {

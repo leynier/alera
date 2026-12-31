@@ -52,8 +52,9 @@ jobs:
             os: macos-latest
           - platform: windows
             os: windows-latest
+          # The oldest Ubuntu we support: a newer one links a newer glibc.
           - platform: linux
-            os: ubuntu-latest
+            os: ubuntu-24.04
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout
