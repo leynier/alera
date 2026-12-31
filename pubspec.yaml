@@ -1,7 +1,7 @@
 name: alera
 description: "Alera desktop agentic development environment for workspace terminals"
 publish_to: 'none'
-version: 0.110.0+576
+version: 0.110.0+580
 
 environment:
   sdk: ^3.13.7
