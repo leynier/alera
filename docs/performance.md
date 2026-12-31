@@ -11,6 +11,7 @@ Alera treats performance as a product contract. Optimization work starts with a 
 - `AleraMarkdownView` keeps one `GptMarkdownThemeData` by the value of the text theme it is built from. The package parses a document again when that object changes, and `Theme.of` returns equal but new instances as soon as a few other themes are in use, so caching it per `ThemeData` instance parsed long mixed text at every rebuild.
 - Filesystem watchers prefer native events, use low-frequency polling only as a recovery watchdog, and discard generated/build-tree churn before it reaches Dart.
 - The explorer computes one Git status snapshot per workspace refresh and reuses it for expanded directories.
+- The explorer restores its open folders one depth at a time and projects the tree once per depth, because each projection sends every loaded entry through the bridge and back.
 - The full diff of a commit loads each changed file once and stops loading at the combined 512 KiB preview limit, so its cost grows with the files it shows rather than with their square. `render_diff_for_path` prints a whole diff to find one path and is only for a diff already limited to that path.
 - An open delegated chat task reads its child when an event may change what it decides on, and every 5 seconds otherwise, instead of ten times a second. Streamed text wakes nothing. A new thing the task's monitor decides on needs a wake of its own; `chat_orchestration/readme.md` lists each one.
 - Obsolete workspace searches are cancelled in Rust as soon as the query generation changes.

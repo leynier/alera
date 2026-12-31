@@ -93,4 +93,80 @@ void _registerWorkspaceExplorerSessionCacheTests() {
     final restored = tester.state<ScrollableState>(listFinder).position.pixels;
     expect(restored, closeTo(scrolled, 1));
   });
+
+  testWidgets('restores many open folders with one projection per depth', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(400, 2000)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const folders = 12;
+    final service = _FakeWorkspaceFileService()
+      ..childrenByDirectory[''] = <native.WorkspaceFileEntry>[
+        for (var i = 0; i < folders; i++)
+          _directory('d$i', hasChildrenHint: true),
+      ];
+    for (var i = 0; i < folders; i++) {
+      service.childrenByDirectory['d$i'] = <native.WorkspaceFileEntry>[
+        _directory('d$i/in', hasChildrenHint: true),
+      ];
+      service.childrenByDirectory['d$i/in'] = <native.WorkspaceFileEntry>[
+        _file('d$i/in/leaf-$i.txt'),
+      ];
+    }
+    // One folder that cannot be read does not close the others.
+    service.failingListChildrenCalls.add(
+      const _ListChildrenCall(relativePath: 'd3', hideIgnored: true),
+    );
+    final sessions = WorkspaceExplorerSessionStore()
+      ..save(
+        _workspace().id,
+        WorkspaceExplorerSession(
+          expandedRelativePaths: <String>{
+            // d1 itself was closed, with an open folder in it.
+            for (var i = 0; i < folders; i++) ...[if (i != 1) 'd$i', 'd$i/in'],
+            'gone/in',
+          },
+          scrollOffset: 0,
+        ),
+      );
+
+    await tester.pumpWidget(
+      _withWorkspaceFiles(
+        service,
+        sessionStore: sessions,
+        child: MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 320,
+              height: 2000,
+              child: _ExplorerVisibilityHarness(workspace: _workspace()),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    for (var i = 0; i < folders; i++) {
+      expect(
+        find.text('leaf-$i.txt'),
+        i == 1 || i == 3 ? findsNothing : findsOneWidget,
+      );
+    }
+    // The root, the folders in it, and the folders in those.
+    expect(service.projectionCallCount, 3);
+    expect(
+      service.listChildrenCalls.map((call) => call.relativePath),
+      unorderedEquals(<String>[
+        '',
+        for (var i = 0; i < folders; i++) ...['d$i', if (i != 3) 'd$i/in'],
+      ]),
+    );
+
+    await tester.tap(find.text('d1'));
+    await tester.pumpAndSettle();
+    expect(find.text('leaf-1.txt'), findsOneWidget);
+  });
 }

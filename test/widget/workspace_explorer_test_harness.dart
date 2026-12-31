@@ -133,6 +133,7 @@ Widget _withWorkspaceFiles(
   EditorSessionRegistry? registry,
   WorkspaceFolderOpener? folderOpener,
   GitBackend? gitBackend,
+  WorkspaceExplorerSessionStore? sessionStore,
 }) {
   return ProviderScope(
     overrides: [
@@ -140,6 +141,8 @@ Widget _withWorkspaceFiles(
       workspaceFileServiceProvider.overrideWithValue(service),
       // ignore: riverpod_lint/scoped_providers_should_specify_dependencies
       gitBackendProvider.overrideWithValue(gitBackend ?? FakeGitBackend()),
+      if (sessionStore != null)
+        workspaceExplorerSessionStoreProvider.overrideWithValue(sessionStore),
       if (folderOpener != null)
         workspaceFolderOpenerProvider.overrideWithValue(folderOpener),
       if (registry != null)
