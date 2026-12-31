@@ -4,7 +4,7 @@ import 'package:alera/src/design_system/feedback/alera_toast.dart';
 import 'package:alera/src/design_system/feedback/alera_toast_host.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 String _long(String lead) =>
     '$lead: drop it in a terminal with "git stash drop stash@{0}". '.padRight(

@@ -173,14 +173,7 @@ class const SourceControlCommandRunner({
         .run(write);
     messenger
       ?..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(error ?? successMessage),
-          // An error can name files and a command, so a person closes it.
-          persist: error != null,
-          showCloseIcon: error != null,
-        ),
-      );
+      ..showSnackBar(SnackBar(content: Text(error ?? successMessage)));
     return error == null;
   }
 
@@ -233,14 +226,14 @@ class const SourceControlCommandRunner({
     if (stashes.isEmpty) {
       return;
     }
-    final stash = stashes.length == 1
-        ? stashes.single
-        : await showAleraActionSheet<MobileGitStash>(
+    final index = stashes.length == 1
+        ? stashes.single.index
+        : await showAleraActionSheet<int>(
             context,
-            entries: <AleraActionSheetEntry<MobileGitStash>>[
+            entries: <AleraActionSheetEntry<int>>[
               for (final stash in stashes)
-                AleraActionSheetEntry<MobileGitStash>(
-                  value: stash,
+                AleraActionSheetEntry<int>(
+                  value: stash.index,
                   label: stash.message.isEmpty
                       ? 'stash@{${stash.index}}'
                       : 'stash@{${stash.index}}: ${stash.message}',
@@ -248,10 +241,10 @@ class const SourceControlCommandRunner({
                 ),
             ],
           );
-    if (stash == null || !context.mounted) {
+    if (index == null || !context.mounted) {
       return;
     }
-    await write(MobileGitWrite.stashPop(stash), successMessage: 'Stash popped');
+    await write(MobileGitWrite.stashPop(index), successMessage: 'Stash popped');
   }
 
   void _show(String message) {
