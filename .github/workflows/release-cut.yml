@@ -742,7 +742,9 @@ jobs:
           $ninja = Join-Path `
             $installationPath `
             'Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe'
-          $clangCl = (Get-Command clang-cl.exe -ErrorAction Stop).Source
+          # The Clang that Visual Studio ships, not the runner's own LLVM: the
+          # MSVC headers refuse a Clang older than the one they came with.
+          $clangCl = Join-Path $installationPath 'VC\Tools\Llvm\x64\bin\clang-cl.exe'
           foreach ($path in @($linker, $ninja, $clangCl)) {
             if (-not (Test-Path $path -PathType Leaf)) {
               throw "Required Windows ARM64 tool is unavailable: $path"
