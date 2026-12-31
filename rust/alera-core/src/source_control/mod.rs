@@ -32,7 +32,6 @@ mod exact_file_names_tests;
 mod explorer_status;
 #[path = "git_ancestry_impl.rs"]
 mod git_ancestry_impl;
-#[path = "git_commit_state_impl.rs"]
 mod git_commit_state_impl;
 #[path = "git_diff_impl.rs"]
 pub(crate) mod git_diff_impl;
@@ -47,6 +46,7 @@ mod repository_state;
 mod source_control_actions;
 pub(crate) mod transfer_stash;
 pub(crate) mod unsaved_places;
+mod user_git;
 mod working_tree_aside;
 mod working_tree_case_names;
 mod working_tree_commit;

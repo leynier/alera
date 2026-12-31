@@ -3,7 +3,7 @@ mod file_patch;
 mod kept_comparisons;
 mod memory_objects;
 #[cfg(test)]
-mod read_hook;
+pub(super) mod read_hook;
 mod stored_objects;
 #[cfg(test)]
 mod tests;
@@ -20,7 +20,7 @@ use git2::{
 };
 use serde::{Deserialize, Serialize};
 
-pub(super) use self::stored_objects::require_stored_commit;
+pub(super) use self::stored_objects::require_stored_tree;
 
 use self::checkout::{
     patch_counts, read_checkout, ComparisonLimits, DroppedFile, LineCounts, COMPARISON_LIMITS,

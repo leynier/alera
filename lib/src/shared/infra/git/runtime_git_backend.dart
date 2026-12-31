@@ -28,6 +28,9 @@ const String runtimeGitErrorCode = 'gitError';
 const Duration _gitRequestTimeout = Duration(minutes: 2);
 const Duration _gitNetworkTimeout = Duration(minutes: 5);
 
+/// The hooks of a repository can run its tests.
+const Duration _gitCommitTimeout = Duration(minutes: 5);
+
 /// [GitBackend] for a workspace whose checkout lives on another host. Every
 /// call becomes a `git.*` request the runtime forwards over that host's link;
 /// the satellite runs the same `alera_core::source_control` code the bridge
@@ -366,7 +369,11 @@ class RuntimeGitBackend
     required String path,
     required String message,
   }) async => _string(
-    _map(await _request('git.commit', path, {'message': message}))['oid'],
+    _map(
+      await _request('git.commit', path, {
+        'message': message,
+      }, _gitCommitTimeout),
+    )['oid'],
   );
 
   @override
@@ -374,7 +381,11 @@ class RuntimeGitBackend
     required String path,
     required String message,
   }) async => _string(
-    _map(await _request('git.commitAmend', path, {'message': message}))['oid'],
+    _map(
+      await _request('git.commitAmend', path, {
+        'message': message,
+      }, _gitCommitTimeout),
+    )['oid'],
   );
 
   @override

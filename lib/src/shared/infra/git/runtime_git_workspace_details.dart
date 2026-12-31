@@ -60,7 +60,7 @@ mixin _RuntimeGitWorkspaceDetails implements GitBackend {
         'snapshot': snapshot.toJson(),
         'filePaths': filePaths,
         'message': message,
-      }),
+      }, _gitCommitTimeout),
     );
   }
 

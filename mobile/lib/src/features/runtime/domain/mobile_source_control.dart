@@ -286,11 +286,10 @@ class const MobileGitWrite._({
     arguments: <String, Object?>{'branch': branch},
   );
 
-  /// Whether the write talks to a remote, which can take far longer than a
-  /// local index update.
-  bool get usesNetwork => switch (action) {
-    .fetch || .pull || .push || .sync => true,
-    .commit => arguments.containsKey('then'),
+  /// Whether the write can take far longer than a local index update: it talks
+  /// to a remote, or runs the hooks of the repository.
+  bool get canTakeLong => switch (action) {
+    .fetch || .pull || .push || .sync || .commit => true,
     _ => false,
   };
 

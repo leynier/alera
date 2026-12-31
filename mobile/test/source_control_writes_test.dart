@@ -79,10 +79,10 @@ void main() {
       'message': 'msg',
       'then': 'push',
     });
-    expect(commit.usesNetwork, isTrue);
-    expect(MobileGitWrite.commit('msg', amend: true).usesNetwork, isFalse);
-    expect(MobileGitWrite.fetch().usesNetwork, isTrue);
-    expect(MobileGitWrite.discard(path: 'a').usesNetwork, isFalse);
+    expect(commit.canTakeLong, isTrue);
+    expect(MobileGitWrite.commit('msg', amend: true).canTakeLong, isTrue);
+    expect(MobileGitWrite.fetch().canTakeLong, isTrue);
+    expect(MobileGitWrite.discard(path: 'a').canTakeLong, isFalse);
   });
 
   testWidgets('an older runtime keeps the panel read-only', (tester) async {

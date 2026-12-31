@@ -7,12 +7,11 @@ pub(super) fn repository_has_conflicts(repo: &Repository) -> Result<bool, GitErr
     Ok(index.has_conflicts())
 }
 
-pub(super) fn commit_parent_commits(
-    repo: &Repository,
-) -> Result<(Vec<git2::Commit<'_>>, bool), GitError> {
+/// The parents of the next commit, in the states where Git can make one.
+pub(super) fn commit_parent_commits(repo: &Repository) -> Result<Vec<git2::Commit<'_>>, GitError> {
     let head = current_head_commit(repo)?;
     match repo.state() {
-        RepositoryState::Clean => Ok((head.into_iter().collect(), false)),
+        RepositoryState::Clean => Ok(head.into_iter().collect()),
         RepositoryState::Merge => {
             let head = head.ok_or_else(|| {
                 GitError::new(GitErrorKind::Conflict, "merge state has no HEAD commit")
@@ -21,13 +20,13 @@ pub(super) fn commit_parent_commits(
             for oid in merge_head_oids(repo)? {
                 parents.push(repo.find_commit(oid).map_err(GitError::from_git2)?);
             }
-            Ok((parents, true))
+            Ok(parents)
         }
         RepositoryState::CherryPick | RepositoryState::Revert => {
             let head = head.ok_or_else(|| {
                 GitError::new(GitErrorKind::Conflict, "operation state has no HEAD commit")
             })?;
-            Ok((vec![head], true))
+            Ok(vec![head])
         }
         _ => Err(GitError::new(
             GitErrorKind::Conflict,

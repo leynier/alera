@@ -185,7 +185,18 @@ fn no_reference_moves_to_an_object_that_is_only_in_memory() {
     checkout.write("a.txt", "one\n");
     let parent = checkout.commit();
     let path = checkout.path();
-    require_stored_commit(&path, parent).unwrap();
+    let trees = |commit: Oid| {
+        let commit = checkout.repo().find_commit(commit).ok().map(|commit| {
+            let parent = commit.parent(0).ok().map(|parent| parent.tree_id());
+            (parent, commit.tree_id())
+        });
+        commit.unwrap_or((None, Oid::ZERO_SHA1))
+    };
+    let is_stored = |commit| {
+        let (parent, tree) = trees(commit);
+        require_stored_tree(&path, parent, tree).is_ok()
+    };
+    assert!(is_stored(parent));
 
     let commit_in = |repo: &Repository, blob: Oid| {
         let mut builder = repo.treebuilder(None).unwrap();
@@ -218,13 +229,13 @@ fn no_reference_moves_to_an_object_that_is_only_in_memory() {
     let objects = ComparisonObjects::open(&path).unwrap();
     let blob = objects.add(ObjectType::Blob, b"two\n").unwrap();
     let commit = commit_in(objects.repo(), blob);
-    assert!(require_stored_commit(&path, commit).is_err());
+    assert!(!is_stored(commit));
 
     // The commit and its tree are stored, and only the file is missing.
     let repo = checkout.repo();
     let blob = repo.blob(b"three\n").unwrap();
     let commit = commit_in(&repo, blob);
-    require_stored_commit(&path, commit).unwrap();
+    assert!(is_stored(commit));
     let name = blob.to_string();
     let file = repo
         .path()
@@ -232,7 +243,7 @@ fn no_reference_moves_to_an_object_that_is_only_in_memory() {
         .join(&name[..2])
         .join(&name[2..]);
     fs::remove_file(file).unwrap();
-    assert!(require_stored_commit(&path, commit).is_err());
+    assert!(!is_stored(commit));
 }
 
 #[test]
@@ -264,7 +275,7 @@ fn a_branch_does_not_move_to_a_commit_with_a_missing_file() {
         .full(".git/objects")
         .join(&name[..2])
         .join(&name[2..]);
-    // The object goes after the commit was made and before it is checked.
+    // The object goes after the file was stored and before it is checked.
     read_hook::set(move |path| {
         if path == Path::new(".git") {
             fs::remove_file(&object).unwrap();

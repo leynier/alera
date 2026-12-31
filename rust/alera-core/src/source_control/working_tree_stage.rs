@@ -1,6 +1,7 @@
 //! Stage, unstage and discard for a workspace, including its submodule rules.
 
 use super::git_diff_impl::git_exact_changes::{exact_changes, ExactChange};
+use super::user_git::ExternalFilters;
 use super::working_tree_case_names::CaseNames;
 use super::working_tree_discard::discard_changes;
 use super::working_tree_left::{left_error, LeftChange, LeftReason};
@@ -221,7 +222,19 @@ fn stage_changes(action: &ScopedAction, mut changes: Vec<ExactChange>) -> Result
     if !changes.is_empty() {
         workspace_repo_relative_path(repo, &action.workspace_path)?;
     }
+    let filters = ExternalFilters::new(repo)?;
+    let mut filtered = Vec::new();
+    for change in &changes {
+        let repo_path = action.repo_path(&change.path);
+        if filters.applies_to(git_path(&repo_path)?)? {
+            filtered.push(repo_path);
+        }
+    }
+    let filtered = filtered.iter().map(Vec::as_slice).collect::<Vec<_>>();
+    let filtered = filters.store(&filtered)?;
     let mut index = repo.index().map_err(GitError::from_git2)?;
+    // A filter can take long, and other programs stage meanwhile.
+    index.read(false).map_err(GitError::from_git2)?;
     for change in &changes {
         if let Some(old_path) = &change.old_path {
             let old_path = action.repo_path(old_path);
@@ -232,6 +245,8 @@ fn stage_changes(action: &ScopedAction, mut changes: Vec<ExactChange>) -> Result
         if change.entry.status == GitChangeStatus::Deleted || !repo_workdir_path_exists(repo, path)?
         {
             remove_index_path_if_present(&mut index, path)?;
+        } else if let Some(entry) = filtered.get(&repo_path) {
+            index.add(entry).map_err(GitError::from_git2)?;
         } else {
             index.add_path(path).map_err(GitError::from_git2)?;
         }

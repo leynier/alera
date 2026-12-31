@@ -1313,7 +1313,8 @@ fn git_commit_amend_uses_staged_tree_and_edited_message() {
     let oid = git_commit_amend(path_str(repo.path()), "amended message".to_string()).unwrap();
 
     assert!(!oid.is_empty());
-    assert_eq!(head_commit_message(repo.path()), "amended message");
+    // Git ends a message with a line break.
+    assert_eq!(head_commit_message(repo.path()), "amended message\n");
     assert_eq!(
         std::fs::read_to_string(repo.path().join("README.md")).unwrap(),
         "amended\n"

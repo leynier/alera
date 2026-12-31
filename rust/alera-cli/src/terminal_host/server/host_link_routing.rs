@@ -202,7 +202,7 @@ pub(crate) async fn forward_workspace_scoped_request(
 }
 
 /// Network git verbs wait on the remote's credential helper and transfer, so
-/// they get the same budget mobile gives its own fetch, pull and push.
+/// they get the same budget the apps give their own fetch, pull, push and commit.
 fn forwarded_request_timeout(request_type: &str) -> std::time::Duration {
     if request_type == super::host_process_requests::HOST_PROCESS_RUN {
         // The satellite enforces its own budget per request; the link waits
@@ -221,7 +221,12 @@ fn forwarded_request_timeout(request_type: &str) -> std::time::Duration {
         | "mobile.git.push"
         | "mobile.git.sync"
         | "mobile.pullRequest.create"
-        | "mobile.pullRequest.ship" => std::time::Duration::from_secs(5 * 60),
+        | "mobile.pullRequest.ship"
+        // The hooks of a repository can run its tests.
+        | "git.commit"
+        | "git.commitAmend"
+        | "git.commitSelected"
+        | "mobile.git.commit" => std::time::Duration::from_secs(5 * 60),
         _ => crate::terminal_host::host_link::DEFAULT_REQUEST_TIMEOUT,
     }
 }

@@ -1,4 +1,5 @@
-//! Commit and amend, refusing staged changes outside the workspace.
+//! Commit and amend, refusing staged changes outside the workspace. The commit
+//! itself is made by the installed Git, which runs the hooks and signs.
 
 use super::*;
 
@@ -19,11 +20,10 @@ pub fn git_commit(path: String, message: String) -> Result<String, GitError> {
     }
 
     let mut index = repo.index().map_err(GitError::from_git2)?;
-    let (parents, cleanup_state) = commit_parent_commits(&repo)?;
+    let parents = commit_parent_commits(&repo)?;
     let first_parent = parents.first();
     reject_out_of_scope_staged_entries(&repo, &path, first_parent, &index)?;
     let tree_id = index.write_tree().map_err(GitError::from_git2)?;
-    let tree = repo.find_tree(tree_id).map_err(GitError::from_git2)?;
     if let Some(parent) = first_parent {
         if parent.tree_id() == tree_id {
             return Err(GitError::new(
@@ -32,22 +32,9 @@ pub fn git_commit(path: String, message: String) -> Result<String, GitError> {
             ));
         }
     }
-    let signature = git_signature(&repo)?;
-    let parents = parents.iter().collect::<Vec<_>>();
-    let oid = repo
-        .commit(
-            Some("HEAD"),
-            &signature,
-            &signature,
-            message,
-            &tree,
-            &parents,
-        )
-        .map_err(GitError::from_git2)?;
-    if cleanup_state {
-        repo.cleanup_state().map_err(GitError::from_git2)?;
-    }
-    Ok(oid.to_string())
+    require_identity(&repo)?;
+    user_git::commit(Path::new(&path), message, false, None)?;
+    head_oid(&repo)
 }
 
 pub fn git_commit_amend(path: String, message: String) -> Result<String, GitError> {
@@ -88,20 +75,15 @@ pub fn git_commit_amend(path: String, message: String) -> Result<String, GitErro
             "no staged changes",
         ));
     }
-    let tree = repo.find_tree(tree_id).map_err(GitError::from_git2)?;
-    let author = head.author();
-    let committer = git_signature(&repo)?;
-    let oid = head
-        .amend(
-            Some("HEAD"),
-            Some(&author),
-            Some(&committer),
-            None,
-            Some(message),
-            Some(&tree),
-        )
-        .map_err(GitError::from_git2)?;
-    Ok(oid.to_string())
+    require_identity(&repo)?;
+    user_git::commit(Path::new(&path), message, true, None)?;
+    head_oid(&repo)
+}
+
+fn head_oid(repo: &Repository) -> Result<String, GitError> {
+    let head = current_head_commit(repo)?;
+    head.map(|commit| commit.id().to_string())
+        .ok_or_else(|| GitError::new(GitErrorKind::Internal, "Git made no commit"))
 }
 
 fn reject_out_of_scope_staged_entries(
@@ -140,8 +122,8 @@ fn reject_out_of_scope_staged_entries(
     Ok(())
 }
 
-fn git_signature(repo: &Repository) -> Result<Signature<'_>, GitError> {
-    repo.signature().map_err(|_| {
+pub(super) fn require_identity(repo: &Repository) -> Result<(), GitError> {
+    repo.signature().map(drop).map_err(|_| {
         GitError::new(
             GitErrorKind::MissingIdentity,
             "Configure Git user.name and user.email before committing.",
