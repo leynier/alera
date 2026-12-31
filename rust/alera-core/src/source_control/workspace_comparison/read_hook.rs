@@ -8,11 +8,11 @@ thread_local! {
     static HOOK: RefCell<Option<Hook>> = const { RefCell::new(None) };
 }
 
-pub(super) fn set(hook: impl FnMut(&Path) + 'static) {
+pub(in crate::source_control) fn set(hook: impl FnMut(&Path) + 'static) {
     HOOK.with(|slot| *slot.borrow_mut() = Some(Box::new(hook)));
 }
 
-pub(super) fn clear() {
+pub(in crate::source_control) fn clear() {
     HOOK.with(|slot| *slot.borrow_mut() = None);
 }
 

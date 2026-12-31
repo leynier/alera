@@ -2,7 +2,7 @@ part of 'mobile_runtime_client.dart';
 
 const Duration _workspaceSearchTimeout = Duration(minutes: 2);
 const Duration _workspacePanelTimeout = Duration(seconds: 45);
-const Duration _gitNetworkTimeout = Duration(minutes: 5);
+const Duration _gitLongTimeout = Duration(minutes: 5);
 
 /// The runtime caps an agent run at 600 seconds; this leaves room for the
 /// staged diff to be read before the agent starts.
@@ -222,7 +222,7 @@ mixin MobileRuntimeWorkspacePanelRequests
       await requestMap(
         write.action.verb,
         write.payload(workspaceId),
-        write.usesNetwork ? _gitNetworkTimeout : _workspacePanelTimeout,
+        write.canTakeLong ? _gitLongTimeout : _workspacePanelTimeout,
       ),
     );
   }

@@ -140,7 +140,7 @@ void main() {
   });
 
   test(
-    'mutations send their fields and network verbs use a longer timeout',
+    'mutations send their fields and slow verbs use a longer timeout',
     () async {
       final client = _FakeRuntimeHostClient()
         ..responses['git.commit'] = <String, Object?>{'oid': 'deadbeef'};
@@ -161,10 +161,13 @@ void main() {
       expect(client.payloads['git.stageArea']!.single['filePath'], 'notes.md');
       expect(client.payloads['git.commit']!.single['message'], 'feat: notes');
       expect(oid, 'deadbeef');
-      expect(
-        client.timeouts['git.push']!.single,
-        greaterThan(client.timeouts['git.commit']!.single!),
-      );
+      // A push waits for the network, a commit for the hooks of the repository.
+      for (final slow in ['git.push', 'git.commit']) {
+        expect(
+          client.timeouts[slow]!.single,
+          greaterThan(client.timeouts['git.stageArea']!.single!),
+        );
+      }
     },
   );
 

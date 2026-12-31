@@ -1,10 +1,13 @@
 //! Invocation of the system `git` binary for the operations libgit2 cannot
-//! serve: the networked ones, which need the user's credential helper.
+//! serve: the networked ones, which need the user's credential helper, and those
+//! that run the user's own programs (hooks, filters such as Git LFS, signing).
 //!
 //! Spawning goes through [`windowless_command`] so these calls never open a
 //! console window on Windows.
 
+use std::ffi::OsStr;
 use std::fmt;
+use std::io::{Read, Seek, Write};
 use std::path::Path;
 use std::process::{Output, Stdio};
 
@@ -59,6 +62,60 @@ pub fn git_in_dir_with_environment(
         });
     }
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+/// Runs `git <args>` with `input` on its standard input, for what must not be
+/// in the arguments: free text, and names that are not UTF-8.
+///
+/// The output goes to files instead of pipes. A hook can leave a program in the
+/// background that keeps them open, and only Git itself is waited for.
+pub fn git_in_dir_with_input<K, V>(
+    dir: &Path,
+    args: &[&str],
+    environment: impl IntoIterator<Item = (K, V)>,
+    input: &[u8],
+) -> Result<(), GitCliError>
+where
+    K: AsRef<OsStr>,
+    V: AsRef<OsStr>,
+{
+    let run = || -> std::io::Result<Output> {
+        let mut files = [tempfile::tempfile()?, tempfile::tempfile()?];
+        let mut child = windowless_command("git")
+            .args(args)
+            .envs(environment)
+            .current_dir(dir)
+            .stdin(Stdio::piped())
+            .stdout(files[0].try_clone()?)
+            .stderr(files[1].try_clone()?)
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .spawn()?;
+        if let Some(mut stdin) = child.stdin.take() {
+            // Git can end without reading all of it, and then says why itself.
+            let _ = stdin.write_all(input);
+        }
+        let status = child.wait()?;
+        let [stdout, stderr] = files.each_mut().map(|file| {
+            let mut content = Vec::new();
+            file.rewind()
+                .and_then(|()| file.read_to_end(&mut content))
+                .map(|_| content)
+        });
+        Ok(Output {
+            status,
+            stdout: stdout?,
+            stderr: stderr?,
+        })
+    };
+    let output = run().map_err(|error| GitCliError {
+        message: format!("failed to run {}: {error}", describe(args)),
+    })?;
+    if !output.status.success() {
+        return Err(GitCliError {
+            message: failure_message(args, &output),
+        });
+    }
+    Ok(())
 }
 
 /// Runs a network command while draining both pipes and emitting bounded,

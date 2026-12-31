@@ -61,21 +61,21 @@ impl ComparedFiles<'_> {
     }
 }
 
-/// Fails unless a repository opened just now has [commit] and every object that
-/// it adds to its parent.
-pub(in crate::source_control) fn require_stored_commit(
+/// Fails unless a repository opened just now has [tree] and every object that
+/// it adds to [parent].
+pub(in crate::source_control) fn require_stored_tree(
     path: &str,
-    commit: Oid,
+    parent: Option<Oid>,
+    tree: Oid,
 ) -> Result<(), GitError> {
     #[cfg(test)]
     super::read_hook::run(Path::new(".git"));
     let repo = open_repo(path)?;
-    let commit = repo.find_commit(commit).map_err(GitError::from_git2)?;
-    let tree = commit.tree().map_err(GitError::from_git2)?;
-    let parent = commit.parent(0).and_then(|parent| parent.tree()).ok();
+    let find = |tree| repo.find_tree(tree).map_err(GitError::from_git2);
+    let parent = parent.map(find).transpose()?;
     // Reads every folder that changed, and asks for every file that did.
     let diff = repo
-        .diff_tree_to_tree(parent.as_ref(), Some(&tree), None)
+        .diff_tree_to_tree(parent.as_ref(), Some(&find(tree)?), None)
         .map_err(GitError::from_git2)?;
     let odb = repo.odb().map_err(GitError::from_git2)?;
     for delta in diff.deltas() {
